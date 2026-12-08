@@ -355,13 +355,23 @@ class SecurityAndQualityAuditTests(unittest.TestCase):
                 encoding='utf-8',
             )
             (root / '.codex-plugin/plugin.json').write_text(
-                '{"name":"demo","version":"2.0.0","description":"ok","skills":"./skills/"}\n',
+                '{"name":"demo","version":"2.0.0","description":"ok","skills":"./skills/","apps":{}}\n',
+                encoding='utf-8',
+            )
+            (root / '.claude-plugin/marketplace.json').write_text(
+                '{"name":"other-name","metadata":{"version":"1.0.0","repository":"https://example.com"},'
+                '"plugins":[{"name":"demo","source":"./","version":"1.0.0"}]}\n',
                 encoding='utf-8',
             )
             (root / '.mcp.json').write_text('{"mcpServers":{}}\n', encoding='utf-8')
+            (root / '.app.json').write_text('{}\n', encoding='utf-8')
             errs = audit.audit_repo(root)['errors']
             self.assertTrue(any('.mcp.json' in e for e in errs), errs)
-            self.assertTrue(any('disallowed plugin manifest key(s)' in e for e in errs), errs)
+            self.assertTrue(any('.app.json' in e for e in errs), errs)
+            self.assertTrue(any('disallowed plugin manifest key(s)' in e and 'hooks' in e for e in errs), errs)
+            self.assertTrue(any('disallowed plugin manifest key(s)' in e and 'apps' in e for e in errs), errs)
+            self.assertTrue(any('unknown `metadata` key(s): repository' in e for e in errs), errs)
+            self.assertTrue(any('disagree on `name`' in e for e in errs), errs)
             self.assertTrue(any('must point cleanly to `./skills`' in e for e in errs), errs)
             self.assertTrue(any('disagree on `version`' in e for e in errs), errs)
 

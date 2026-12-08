@@ -371,7 +371,7 @@ def _collect_sensitive_diff(repo_root: Path, diff_base: str):
         rel = line.strip()
         if rel and (
             rel.startswith(('.github/', '.claude-plugin/', '.codex-plugin/', '.antigravity-plugin/', 'scripts/'))
-            or rel in {'.mcp.json', 'hooks/hooks.json'}
+            or rel in {'.mcp.json', '.app.json', 'hooks/hooks.json'}
             or (rel.startswith('skills/') and '/scripts/' in rel)
         ):
             sensitive.append(rel)

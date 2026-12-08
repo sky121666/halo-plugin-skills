@@ -433,7 +433,8 @@ def iter_html_comments_linear(text: str):
 
 _SPEC_NAME_RE = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
 _SEMVER_RE = re.compile(r'^\d+\.\d+\.\d+$')
-_FORBIDDEN_PLUGIN_KEYS = frozenset({'hooks', 'mcpServers', 'lspServers', 'commands'})
+_FORBIDDEN_PLUGIN_KEYS = frozenset({'hooks', 'mcpServers', 'lspServers', 'commands', 'apps'})
+_ALLOWED_MARKETPLACE_META_KEYS = frozenset({'description', 'version', 'pluginRoot'})
 _PLUGIN_MANIFEST_FILES = (
     '.claude-plugin/plugin.json',
     '.codex-plugin/plugin.json',
@@ -443,7 +444,7 @@ _PLUGIN_MANIFEST_FILES = (
 
 def check_plugin_manifests_and_skill_spec(all_rel_paths: set, validated_texts: dict, errors: list):
     """Validate optional bundle manifests (no hooks/MCP injection, synced versions) & agentskills.io names."""
-    for forbidden_root in ('.mcp.json', 'hooks/hooks.json'):
+    for forbidden_root in ('.mcp.json', '.app.json', 'hooks/hooks.json'):
         if forbidden_root in all_rel_paths:
             errors.append(f'{forbidden_root}: disallowed execution/MCP manifest in pure-skills repository')
 
@@ -487,13 +488,24 @@ def check_plugin_manifests_and_skill_spec(all_rel_paths: set, validated_texts: d
             errors.append(f'{mkt_rel}: invalid JSON: {exc.msg}')
             mkt = None
         if isinstance(mkt, dict):
+            mname = mkt.get('name')
+            if not isinstance(mname, str) or not _SPEC_NAME_RE.fullmatch(mname) or len(mname) > 64:
+                errors.append(f'{mkt_rel}: invalid marketplace `name`: {mname!r}')
+            else:
+                seen_names[mkt_rel] = mname
             meta = mkt.get('metadata')
-            if isinstance(meta, dict) and 'version' in meta:
-                mv = meta.get('version')
-                if not isinstance(mv, str) or not _SEMVER_RE.fullmatch(mv):
-                    errors.append(f'{mkt_rel}: invalid `metadata.version`: {mv!r}')
-                else:
-                    seen_versions[f'{mkt_rel}#metadata'] = mv
+            if meta is not None and not isinstance(meta, dict):
+                errors.append(f'{mkt_rel}: `metadata` must be a JSON object')
+            elif isinstance(meta, dict):
+                unknown_meta = sorted(set(meta) - _ALLOWED_MARKETPLACE_META_KEYS)
+                if unknown_meta:
+                    errors.append(f'{mkt_rel}: unknown `metadata` key(s): {", ".join(unknown_meta)}')
+                if 'version' in meta:
+                    mv = meta.get('version')
+                    if not isinstance(mv, str) or not _SEMVER_RE.fullmatch(mv):
+                        errors.append(f'{mkt_rel}: invalid `metadata.version`: {mv!r}')
+                    else:
+                        seen_versions[f'{mkt_rel}#metadata'] = mv
             plugins = mkt.get('plugins')
             if not isinstance(plugins, list) or not plugins:
                 errors.append(f'{mkt_rel}: `plugins` must be a non-empty array')
@@ -507,8 +519,11 @@ def check_plugin_manifests_and_skill_spec(all_rel_paths: set, validated_texts: d
                         errors.append(f'{mkt_rel}: disallowed key(s) in plugins[{idx}]: {", ".join(bad_keys)}')
                     if entry.get('source') not in {'./', '.'}:
                         errors.append(f'{mkt_rel}: plugins[{idx}].source must be `./` (got {entry.get("source")!r})')
-                    if isinstance(entry.get('name'), str):
-                        seen_names[f'{mkt_rel}#plugins[{idx}]'] = entry['name']
+                    ename = entry.get('name')
+                    if not isinstance(ename, str) or not _SPEC_NAME_RE.fullmatch(ename) or len(ename) > 64:
+                        errors.append(f'{mkt_rel}: invalid plugins[{idx}].name: {ename!r}')
+                    else:
+                        seen_names[f'{mkt_rel}#plugins[{idx}]'] = ename
                     if 'version' in entry:
                         ev = entry.get('version')
                         if not isinstance(ev, str) or not _SEMVER_RE.fullmatch(ev):

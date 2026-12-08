@@ -20,12 +20,17 @@ npx skills add sky121666/halo-plugin-skills
 npx skills add sky121666/halo-plugin-skills --skill halo-plugin-adaptation-contract
 npx skills add sky121666/halo-plugin-skills --skill halo-theme-plugin-contract
 
-# 方式 2：Magpie 整包插件导入（支持一键启停与整包更新）
+# 方式 2：Magpie 整包插件导入与更新（支持一键启停、自动增删改同步）
 magpie library plugin import sky121666/halo-plugin-skills
+magpie library plugin update halo-plugin-skills
+
+# 方式 3：Claude Code 插件市场一步安装（Claude Code 2.1.275+）
+/plugin install halo-plugin-skills --marketplace sky121666/halo-plugin-skills
 ```
 
-- **Magpie Skills 整目录导入（推荐，支持自动更新 + 自动补充新增技能）**：在 **Skills → 从 GitHub 导入** 填入 `sky121666/halo-plugin-skills`，**一次性全选全部技能导入**并开启自动更新（`autoUpdateSkills`）。Magpie 会记录 `WholeDirs` 与内容 `hash`，每 12 小时自动拉取已有技能更新，并自动补充 `skills/` 下新增的插件技能（若仅部分勾选或删除过其中某项，则新增技能会改为页面提示手动添加）。所有子插件技能已预设 `allow_implicit_invocation: false`，仅暴露 3 个顶层入口技能，**不挤占隐式上下文预算**。
-- **Claude Code / Codex 插件市场**：仓库已提供符合开放标准的 `.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json` 与 `.codex-plugin/plugin.json`（纯技能包，CI 门禁禁止 `hooks` / `mcpServers` 注入），可使用 `/plugin marketplace add sky121666/halo-plugin-skills` 安装。
+- **Magpie Skills 整目录导入（推荐，支持 12 小时自动更新 + 自动补充新增技能）**：在 **Skills → 从 GitHub 导入** 填入 `sky121666/halo-plugin-skills`，**一次性全选全部技能导入**并开启自动更新（`autoUpdateSkills`）。Magpie 会记录 `WholeDirs` 与内容 `hash`，每 12 小时自动拉取已有技能更新，并自动补充 `skills/` 下新增的插件技能（若仅部分勾选或删除过其中某项，则新增技能会改为页面提示手动添加）。所有子插件技能已预设 `allow_implicit_invocation: false`，仅暴露 3 个顶层入口技能，**不挤占隐式上下文预算**。
+- **Magpie 两种模式请二选一（旧版迁移提示）**：**Skills 整目录模式** 与 **Plugin 整包模式** 不要同时安装。若此前已通过 Skills 方式导入过独立的 `halo-plugin-*` / `halo-theme-plugin-contract` 技能并准备切换为 `magpie library plugin import`，请先移除旧的独立技能（`magpie library skill rm <name>`），否则 Magpie 会保留旧项并将冲突的插件内技能重命名为 `halo-plugin-skills-halo-plugin-*` 造成重复。
+- **Claude Code / Codex 插件市场**：仓库已提供符合开放标准的 `.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json` 与 `.codex-plugin/plugin.json`（纯技能包，CI 门禁禁止 `hooks` / `mcpServers` / `apps` 注入）。旧版 Claude Code 可分两步执行 `/plugin marketplace add sky121666/halo-plugin-skills` 后再 `/plugin install halo-plugin-skills@halo-plugin-skills`。
 
 ---
 
