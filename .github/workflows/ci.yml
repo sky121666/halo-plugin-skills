@@ -1,0 +1,59 @@
+name: Contracts & Purity CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Purity, Schema & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run open-source purity gate
+        run: python3 scripts/repo-purity-check.py
+
+      - name: Validate Halo plugin contract schemas & history snapshots
+        run: |
+          python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py > /tmp/contract-report.json
+          cat /tmp/contract-report.json
+
+      - name: Run all offline unit test suites
+        run: |
+          python3 scripts/test_repo_and_bot.py -v
+          python3 skills/halo-plugin-adaptation-contract/scripts/test_check_halo_contracts.py -v
+          python3 skills/halo-theme-plugin-contract/scripts/test_scan_theme_stamps.py -v
+          python3 skills/halo-plugin-skill-creator/scripts/test_scaffold_plugin_skill.py -v
+
+      - name: Publish Job Summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          p = Path("/tmp/contract-report.json")
+          if not p.is_file():
+              print("### ❌ 契约门禁未生成报告（请检查前序纯净度扫描错误）")
+          else:
+              r = json.loads(p.read_text(encoding="utf-8"))
+              icon = "✅" if not r["errors"] else "❌"
+              print(f"### {icon} Halo Plugin Skills 契约校验报告")
+              print(f"- **状态**：`{r['status']}`")
+              print(f"- **已纳管插件基线数**：`{len(r['records'])}`")
+              print(f"- **阻断错误数**：`{len(r['errors'])}`")
+              if r["errors"]:
+                  print("\n#### 阻断项")
+                  for err in r["errors"]:
+                      print(f"- `{err}`")
+          PY

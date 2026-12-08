@@ -1,8 +1,62 @@
 # Halo Plugin Skills
 
-面向 AI 编码代理（Codex / Claude Code / Magpie / Cursor）的 **Halo 2.x 插件适配契约与主题双向版本印章技能仓**。
+[![Contracts & Purity CI](https://github.com/sky121666/halo-plugin-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/sky121666/halo-plugin-skills/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Halo](https://img.shields.io/badge/Halo-2.20%2B%20%2F%202.27-4f46e5)](https://www.halo.run)
 
-只收敛**项目无关**的插件契约基线、版本选择规则与主题源码印章校验；站点实测记录与主题兼容矩阵保留在各自主题仓库中。
+面向 AI 编码代理（**Codex / Claude Code / Cursor / Magpie**）的 **Halo 2.x 插件适配契约基线与主题双向版本印章技能库**。
+
+只维护**固定版本源码核实过**的项目无关契约（真实 `haloPluginId`、Halo 版本要求、Finder 方法签名与空值边界、CSS 变量、JS/SSE SDK、Swup/PJAX 换页陷阱）；站点运行时观测与实测矩阵保留在各自主题仓库中。
+
+---
+
+## 快速安装
+
+```bash
+# 方式 1：使用 Skills CLI 按需或全量安装（支持 Codex / Claude Code / Cursor）
+npx skills add sky121666/halo-plugin-skills
+
+# 只安装核心总路由与主题兼容矩阵技能
+npx skills add sky121666/halo-plugin-skills --skill halo-plugin-adaptation-contract
+npx skills add sky121666/halo-plugin-skills --skill halo-theme-plugin-contract
+```
+
+- **Magpie 导入**：在 **Skills → 从 GitHub 导入** 填入 `sky121666/halo-plugin-skills`（所有子插件技能已预设 `allow_implicit_invocation: false`，仅暴露 3 个顶层入口技能，**不挤占隐式上下文预算**）。
+
+---
+
+## 架构与自动化闭环
+
+```mermaid
+flowchart LR
+  U["提交 Issue 贴链接<br/>Halo 应用市场 / GitHub"] --> B["Issue Triage Bot<br/>15s 穿透 plugin.yaml 与源码树"]
+  B -->|"维护者点 approved"| P["自动建分支 & Draft PR<br/>scaffold-plugin-skill.py"]
+  P -->|"补全源码核查 & 消 TODO"| C["CI 门禁<br/>纯净度 + Schema + 19 单测"]
+  C --> M["合入 main & 打标签<br/>PluginId@X.Y.Z"]
+  M --> T["主题源码自动印章<br/>@halo-contract + 秒扫升级差"]
+```
+
+## 目录结构
+
+```text
+halo-plugin-skills/
+├── .github/
+│   ├── ISSUE_TEMPLATE/          # 结构化插件纳管与版本追更表单
+│   ├── PULL_REQUEST_TEMPLATE.md # 源码契约核查清单
+│   └── workflows/               # CI 门禁 + Issue 自动探测 & Draft PR 机器人
+├── scripts/
+│   ├── repo-purity-check.py     # 开源纯净度门禁（拦截本地路径、Token 与二进制）
+│   └── github-issue-bot.py      # Issue 链接穿透探测与受控脚手架生成
+├── skills/
+│   ├── halo-plugin-adaptation-contract/ # 总路由、版本模型与契约一致性校验
+│   ├── halo-theme-plugin-contract/      # 主题兼容矩阵与 @halo-contract 印章扫描器
+│   ├── halo-plugin-skill-creator/       # 粘贴链接自动生成新插件技能的元技能
+│   └── halo-plugin-*/                   # 18 个已验证插件契约技能（含 history/* 历史快照）
+├── CONTRIBUTING.md
+└── LICENSE
+```
+
+---
 
 ## 技能目录（21 个）
 
@@ -37,28 +91,39 @@
 | `shiki` | `skills/halo-plugin-shiki` | `1.5.2` | `>=2.26.0` | `code-dom, script-injection, color-scheme` |
 | `steam` | `skills/halo-plugin-steam` | `1.0.0` | `>=2.22.1` | `route, template, finder, rest-api` |
 
+---
+
 ## 双向版本标签与主题源码印章（`@halo-contract`）
 
-1. **技能侧标签**：每个插件基线对应 `SOURCE.md`（含 `version`、`requiresHalo`、`surfaces` 及 `references/history/<oldVer>/` 历史快照），Git 标签遵循 `<haloPluginId>@<version>`（如 `PluginCommentWidget@3.5.1`）。
-2. **主题侧自动印章**：使用本仓技能开发或更新 Halo 主题时，代理在受影响源码顶部写入零泄漏版本印章：
-   - **Thymeleaf 模板**（服务端渲染时 100% 剥离，前端 HTML 零残留）：
+1. **技能侧标签**：每个插件基线对应 `SOURCE.md`（含 `version`、`requiresHalo`、`surfaces` 及 `references/history/<oldVer>/` 历史快照），Git 标签遵循 `<haloPluginId>@<version>`（如 `PluginCommentWidget@3.5.1`、`plugin-ncm@0.1.1`）。
+2. **主题侧自动印章**：使用本仓技能开发或更新 Halo 主题时，代理在受影响源码顶部自动写入**零泄漏**版本印章：
+   - **Thymeleaf 模板**（服务端渲染时 100% 剥离，前端 HTML 零字节残留）：
      ```html
      <!--/* @halo-contract plugin=PluginCommentWidget surface=template-tag,css-vars contract=3.5.1 */-->
      ```
    - **CSS / JS / TS 源码**（构建压缩自动剥离）：
      ```css
-     /* @halo-contract plugin=PluginCommentWidget surface=css-vars,color-scheme contract=3.5.1 */
+     /* @halo-contract plugin=plugin-ncm surface=css-vars,color-scheme contract=0.1.1 */
      ```
 
-## 离线校验命令
+---
+
+## 校验与开发命令
 
 ```bash
-# 1. 校验技能仓 16 个插件索引、SOURCE.md、切面与历史快照一致性
+# 1. 开源纯净度扫描（拦截本地路径、Token 与超限文件）
+python3 scripts/repo-purity-check.py
+
+# 2. 校验全部插件索引、SOURCE.md、切面、无 TODO 残留与多代历史快照一致性
 python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py
 
-# 2. 扫描任意 Halo 主题目录中的 @halo-contract 印章并输出可升级版本差 (oldContract -> newBaseline)
+# 3. 扫描任意 Halo 主题目录中的 @halo-contract 印章并计算可升级版本差
 python3 skills/halo-theme-plugin-contract/scripts/scan-theme-stamps.py --theme-dir /path/to/halo-theme
 
-# 3. 探测新插件链接（支持 GitHub 仓库、Halo 应用市场链接或官方文档页）
+# 4. 探测新插件链接（自动支持 Halo 应用市场穿透 GitHub 或闭源发行页）
 python3 skills/halo-plugin-skill-creator/scripts/inspect-plugin-url.py --url https://www.halo.run/store/apps/app-xxxxx
 ```
+
+## 贡献与反馈
+
+欢迎直接通过 **[Issue 表单提交新插件链接](../../issues/new/choose)** 或参阅 [CONTRIBUTING.md](CONTRIBUTING.md) 提交 PR。采用 [MIT License](LICENSE) 开源。

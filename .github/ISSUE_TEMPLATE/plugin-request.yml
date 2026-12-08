@@ -1,0 +1,26 @@
+name: "新增 Halo 插件技能纳管"
+description: "提交 Halo 应用市场或 GitHub 插件链接，自动触发机器人探测源码清单与主题适配切面"
+title: "[Plugin]: "
+labels: ["plugin-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        只需贴出 **Halo 应用市场链接**（`https://www.halo.run/store/apps/app-*`）或 **GitHub 仓库地址**。
+        提交后 GitHub Actions 机器人会在约 15 秒内自动穿透探测 `plugin.yaml`、稳定 Tag/Commit 与主题切面文件；维护者确认并添加 `approved` 标签后会自动生成脚手架 Draft PR。
+  - type: input
+    id: plugin_url
+    attributes:
+      label: "插件链接（Halo 应用市场或 GitHub 仓库）"
+      description: "例如 https://www.halo.run/store/apps/app-YXyaD 或 https://github.com/halo-dev/plugin-comment-widget"
+      placeholder: "https://www.halo.run/store/apps/app-..."
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: "重点关注的主题适配场景（可选）"
+      description: "如特定 Finder 方法、CSS 变量、Swup/PJAX 无刷新换页或暗色模式踩坑点"
+      placeholder: "可选填写..."
+    validations:
+      required: false

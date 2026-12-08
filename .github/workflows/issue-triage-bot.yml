@@ -1,0 +1,163 @@
+name: Issue Triage & Scaffold Bot
+
+on:
+  issues:
+    types: [opened, edited, labeled]
+
+jobs:
+  triage:
+    name: Auto-probe pasted plugin URL
+    if: >-
+      github.event.action != 'labeled' &&
+      (contains(github.event.issue.body, 'halo.run/store/apps/') ||
+       contains(github.event.issue.body, 'github.com/'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Probe upstream plugin metadata safely
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/github-issue-bot.py --mode triage --output-file /tmp/triage.json
+
+      - name: Post or update diagnostic comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const result = JSON.parse(fs.readFileSync('/tmp/triage.json', 'utf8'));
+            const marker = '<!-- halo-plugin-skills-bot -->';
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body: result.markdown,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body: result.markdown,
+              });
+            }
+
+  scaffold_draft_pr:
+    name: Scaffold Draft PR on maintainer approval
+    if: github.event.action == 'labeled' && github.event.label.name == 'approved'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Verify maintainer permission
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const actor = context.actor;
+            const { owner, repo } = context.repo;
+            const perm = await github.rest.repos.getCollaboratorPermissionLevel({
+              owner,
+              repo,
+              username: actor,
+            });
+            const allowed = ['admin', 'maintain', 'write'];
+            if (!allowed.includes(perm.data.permission)) {
+              core.setFailed(`Actor ${actor} lacks maintainer write permission (${perm.data.permission}).`);
+            }
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Scaffold skill branch and commit
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/github-issue-bot.py --mode scaffold --output-file /tmp/scaffold.json
+          BRANCH=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["branch"])')
+          SKILL=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["skill"])')
+          PID=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["pluginId"])')
+          VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["version"])')
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md \
+                  skills/halo-plugin-adaptation-contract/SOURCE.md \
+                  skills/halo-plugin-adaptation-contract/references/plugin-skill-index.md \
+                  "skills/${SKILL}"
+          git commit -m "chore(plugin): 初始化 ${PID} ${VER} 契约脚手架 (#${ISSUE_NUMBER})"
+          git push -u origin "${BRANCH}" --force-with-lease
+
+      - name: Open Draft Pull Request & notify Issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const data = JSON.parse(fs.readFileSync('/tmp/scaffold.json', 'utf8'));
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const { pluginId, version, skill } = data.scaffold;
+            const branch = data.branch;
+
+            const existingPrs = await github.rest.pulls.list({
+              owner,
+              repo,
+              head: `${owner}:${branch}`,
+              state: 'open',
+            });
+
+            let prUrl = existingPrs.data[0]?.html_url;
+            if (!prUrl) {
+              const pr = await github.rest.pulls.create({
+                owner,
+                repo,
+                title: `feat(plugin): 新增 ${pluginId} ${version} 插件适配技能`,
+                head: branch,
+                base: 'main',
+                draft: true,
+                body: [
+                  `自动响应 #${issue_number} 生成的契约脚手架（技能目录：\`skills/${skill}\`）。`,
+                  '',
+                  '### 合并前必做项（CI 当前会自动拦截 `TODO:` 占位符）',
+                  `- [ ] 核查固定版本源码并补全 \`skills/${skill}/references/contract.md\` 中的主题路由、Finder、CSS 变量与权限边界，移除全部 \`TODO:\``,
+                  `- [ ] 确认 \`surfaces\` 切面与实际源码一致`,
+                  '',
+                  `Closes #${issue_number}`,
+                ].join('\n'),
+              });
+              prUrl = pr.data.html_url;
+            }
+
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number,
+              body: `🚀 已根据维护者 \`approved\` 授权自动生成脚手架分支与 Draft PR：${prUrl}\n\n接下来可使用 \`halo-plugin-skill-creator\` 或 AI Agent 核查源码补全 \`contract.md\`（移除 \`TODO:\`）后转正合入。`,
+            });

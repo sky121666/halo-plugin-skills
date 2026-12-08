@@ -1,0 +1,27 @@
+name: "插件版本追更 / 契约纠偏"
+description: "反馈已纳管插件的新发版变化，或纠正现有 contract.md 与源码不一致之处"
+title: "[Update]: "
+labels: ["contract-update"]
+body:
+  - type: input
+    id: plugin_id
+    attributes:
+      label: "插件 ID 或链接"
+      description: "例如 PluginCommentWidget、plugin-ncm，或直接贴上游 Release / GitHub 链接"
+      placeholder: "PluginCommentWidget 或 https://github.com/..."
+    validations:
+      required: true
+  - type: input
+    id: target_version
+    attributes:
+      label: "目标版本号"
+      placeholder: "例如 3.5.2"
+    validations:
+      required: false
+  - type: textarea
+    id: delta
+    attributes:
+      label: "变更证据或契约差异说明"
+      description: "请尽量附带固定 Tag/Commit 的源码文件、Release Notes 或重现条件"
+    validations:
+      required: true
