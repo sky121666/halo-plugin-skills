@@ -52,14 +52,14 @@ halo-plugin-skills/
 │   ├── halo-plugin-adaptation-contract/ # 总路由、版本模型与契约一致性校验
 │   ├── halo-theme-plugin-contract/      # 主题兼容矩阵与 @halo-contract 印章扫描器
 │   ├── halo-plugin-skill-creator/       # 粘贴链接自动生成新插件技能的元技能
-│   └── halo-plugin-*/                   # 18 个已验证插件契约技能（含 history/* 历史快照）
+│   └── halo-plugin-*/                   # 19 个已验证插件契约技能（含 history/* 历史快照）
 ├── CONTRIBUTING.md
 └── LICENSE
 ```
 
 ---
 
-## 技能目录（21 个）
+## 技能目录（22 个）
 
 ### 路由、生成与主题契约（3 个）
 
@@ -69,7 +69,7 @@ halo-plugin-skills/
 | `skills/halo-theme-plugin-contract` | 主题兼容矩阵规范、`@halo-contract` 自动打标与扫描 | `scripts/scan-theme-stamps.py` |
 | `skills/halo-plugin-skill-creator` | 粘贴 GitHub 或 Halo 应用市场链接，自动探测源码清单、生成新插件技能并注册索引 | `scripts/inspect-plugin-url.py`、`scripts/scaffold-plugin-skill.py` |
 
-### 插件契约基线（18 个）
+### 插件契约基线（19 个）
 
 | Canonical Plugin ID | 技能目录 | 当前文档基线 | Halo 约束 | 适配切面 (`surfaces`) |
 | --- | --- | --- | --- | --- |
@@ -91,6 +91,7 @@ halo-plugin-skills/
 | `PluginSearchWidget` | `skills/halo-plugin-search-widget` | `1.8.0` | `>=2.26.0` | `availability-guard, js-api, css-vars, color-scheme` |
 | `shiki` | `skills/halo-plugin-shiki` | `1.5.2` | `>=2.26.0` | `code-dom, script-injection, color-scheme` |
 | `steam` | `skills/halo-plugin-steam` | `1.0.0` | `>=2.22.1` | `route, template, finder, rest-api` |
+| `steamview` | `skills/halo-plugin-steamview` | `1.2.0` | `>=2.27.0` | `route, template, availability-guard, css-vars, color-scheme, rest-api` |
 
 ---
 

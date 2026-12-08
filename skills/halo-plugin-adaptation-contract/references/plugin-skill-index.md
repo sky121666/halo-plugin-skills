@@ -22,9 +22,10 @@
 | `PluginSearchWidget` | [halo-plugin-search-widget](../../halo-plugin-search-widget/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-search-widget/blob/064ffbd7f0bdb6142c7e8cb66b6fd5e2e9749fe2/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
 | `shiki` | [halo-plugin-shiki](../../halo-plugin-shiki/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-shiki/blob/e55db72bf60c97338c97704dcf704cb4200f116f/README.md) |
 | `steam` | [halo-plugin-steam](../../halo-plugin-steam/SOURCE.md) | [主文档](https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/docs/usage-guide.md#%E4%B8%BB%E9%A2%98%E9%9B%86%E6%88%90) |
+| `steamview` | [halo-plugin-steamview](../../halo-plugin-steamview/SOURCE.md) | [主文档](https://www.halo.run/store/apps/app-hq8t1vfs) |
 
 `plugin-forum` 为显式排除项；请勿仅因应用上架 Halo 应用市场就自动创建活跃技能。版本选择规则见 [version-model.md](version-model.md)。
 
 ## 补充发行变化
 
-[2026-11 额外插件变化](additional-plugin-release-deltas-2026-11.md) 覆盖 `PluginBytemd`、`content-tools`、`data-studio`、`dishes`、`mcp-server`、`restricted-reading`、`seo-tools` 的指定版本区间。它们属于有限来源说明，不计入专属技能；上表 active skill 数量仍为 18。
+[2026-11 额外插件变化](additional-plugin-release-deltas-2026-11.md) 覆盖 `PluginBytemd`、`content-tools`、`data-studio`、`dishes`、`mcp-server`、`restricted-reading`、`seo-tools` 的指定版本区间。它们属于有限来源说明，不计入专属技能；上表 active skill 数量仍为 19。
