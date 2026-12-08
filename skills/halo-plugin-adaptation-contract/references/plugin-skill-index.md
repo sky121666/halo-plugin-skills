@@ -5,13 +5,17 @@
 | 规范插件 ID | 技能 / 来源记录 | 主契约文档证据 |
 | --- | --- | --- |
 | `ai-foundation` | [halo-plugin-ai-foundation](../../halo-plugin-ai-foundation/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-ai-foundation/blob/1f671e3516d6ebbe2dc64d5196fbcd6947bb2a82/dev/zh-CN/README.md) |
+| `ai-page-builder` | [halo-plugin-ai-page-builder](../../halo-plugin-ai-page-builder/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/README.md) |
 | `auth-passkey` | [halo-plugin-auth-passkey](../../halo-plugin-auth-passkey/SOURCE.md) | [主文档](https://github.com/iLay1678/halo-plugin-auth-passkey/blob/7f4acb5a9329bc3666dadad77c4f9ccfe8f24abf/README.md#api-%E6%96%87%E6%A1%A3) |
 | `plugin-bilibili-bangumi` | [halo-plugin-bilibili-bangumi](../../halo-plugin-bilibili-bangumi/SOURCE.md) | [主文档](https://github.com/Roozenlz/plugin-bilibili-bangumi/blob/87bcd652b6947b5bfd33035191ae5777e113ed01/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
 | `PluginCommentWidget` | [halo-plugin-comment-widget](../../halo-plugin-comment-widget/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-comment-widget/blob/46b91be1d5cbbbd0bb1720b65b322f599639c35f/dev/theme-integration.md) |
 | `plugin-docsme` | [halo-plugin-docsme](../../halo-plugin-docsme/SOURCE.md) | [主文档](https://www.halo.run/docs/docsme/develop/theme) |
 | `plugin-douban` | [halo-plugin-douban](../../halo-plugin-douban/SOURCE.md) | [主文档](https://github.com/chengzhongxue/plugin-douban/blob/a147403228d562e667d56abe4b496200990858e1/src/main/java/la/moony/douban/finders/DoubanFinder.java) |
+| `editor-hyperlink-card` | [halo-plugin-editor-hyperlink-card](../../halo-plugin-editor-hyperlink-card/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-editor-hyperlink-card/blob/dbec29e91fb22863b6baee03db8ae5509eded8e0/README.md) |
 | `equipment` | [halo-plugin-equipment](../../halo-plugin-equipment/SOURCE.md) | [主文档](https://docs.kunkunyu.com/docs/equipment) |
+| `PluginFeed` | [halo-plugin-feed](../../halo-plugin-feed/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-feed/blob/24131f1bc7d1c6bffcdf2a192127af886d0ac0bb/README.md) |
 | `plugin-friends` | [halo-plugin-friends](../../halo-plugin-friends/SOURCE.md) | [主文档](https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
+| `PluginHighlightJS` | [halo-plugin-highlightjs](../../halo-plugin-highlightjs/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-highlightjs/blob/ccfa480d6da12b36736f349d16f278488bfe47f8/README.md) |
 | `plugin-katex` | [halo-plugin-katex](../../halo-plugin-katex/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-katex/blob/07c18d120c43dd680390aebe112bd7c6a9565278/README.md) |
 | `PluginLightGallery` | [halo-plugin-lightgallery](../../halo-plugin-lightgallery/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-lightgallery/blob/d0fb02e0b78124bf3ddacf2f5958f34b3966c879/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
 | `link-submit` | [halo-plugin-link-submit](../../halo-plugin-link-submit/SOURCE.md) | [主文档](https://github.com/chengzhongxue/link-submit/blob/3a630b91323dbe0a4d3cd96802f6705c178df232/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
@@ -24,10 +28,11 @@
 | `shiki` | [halo-plugin-shiki](../../halo-plugin-shiki/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-shiki/blob/e55db72bf60c97338c97704dcf704cb4200f116f/README.md) |
 | `steam` | [halo-plugin-steam](../../halo-plugin-steam/SOURCE.md) | [主文档](https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/docs/usage-guide.md#%E4%B8%BB%E9%A2%98%E9%9B%86%E6%88%90) |
 | `steamview` | [halo-plugin-steamview](../../halo-plugin-steamview/SOURCE.md) | [主文档](https://www.halo.run/store/apps/app-hq8t1vfs) |
+| `text-diagram` | [halo-plugin-text-diagram](../../halo-plugin-text-diagram/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-text-diagram/blob/cf6f63354bf1a8b9e49b12ed1bf8772bcfcfd0e9/README.md) |
 | `PluginUmami` | [halo-plugin-umami](../../halo-plugin-umami/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-umami/blob/196a36de74da490436fec7e09edef65f47d6f4d2/README.md) |
 
 `plugin-forum` 为显式排除项；请勿仅因应用上架 Halo 应用市场就自动创建活跃技能。版本选择规则见 [version-model.md](version-model.md)。
 
 ## 补充发行变化
 
-[2026-11 额外插件变化](additional-plugin-release-deltas-2026-11.md) 覆盖 `PluginBytemd`、`content-tools`、`data-studio`、`dishes`、`mcp-server`、`restricted-reading`、`seo-tools` 的指定版本区间。它们属于有限来源说明，不计入专属技能；上表 active skill 数量仍为 21。
+[2026-11 额外插件变化](additional-plugin-release-deltas-2026-11.md) 覆盖 `PluginBytemd`、`content-tools`、`data-studio`、`dishes`、`mcp-server`、`restricted-reading`、`seo-tools` 的指定版本区间。它们属于有限来源说明，不计入专属技能；上表 active skill 数量仍为 26。

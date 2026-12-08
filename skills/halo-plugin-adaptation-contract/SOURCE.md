@@ -5,7 +5,7 @@ versionSource: local skill inventory
 policy: report-only
 sourceKind: local-skill-index
 lifecycle: active
-activeSkillCount: 21
+activeSkillCount: 26
 lastChecked: 2026-12-08
 contractReference: references/plugin-skill-index.md
 

@@ -55,14 +55,14 @@ halo-plugin-skills/
 │   ├── halo-plugin-adaptation-contract/ # 总路由、版本模型与契约一致性校验
 │   ├── halo-theme-plugin-contract/      # 主题兼容矩阵与 @halo-contract 印章扫描器
 │   ├── halo-plugin-skill-creator/       # 粘贴链接自动生成新插件技能的元技能
-│   └── halo-plugin-*/                   # 21 个已验证插件契约技能（含 history/* 历史快照）
+│   └── halo-plugin-*/                   # 26 个已验证插件契约技能（含 history/* 历史快照）
 ├── CONTRIBUTING.md
 └── LICENSE
 ```
 
 ---
 
-## 技能目录（24 个）
+## 技能目录（29 个）
 
 ### 路由、生成与主题契约（3 个）
 
@@ -72,18 +72,22 @@ halo-plugin-skills/
 | `skills/halo-theme-plugin-contract` | 主题兼容矩阵规范、`@halo-contract` 自动打标与扫描 | `scripts/scan-theme-stamps.py` |
 | `skills/halo-plugin-skill-creator` | 粘贴 GitHub 或 Halo 应用市场链接，自动探测源码清单、生成新插件技能并注册索引 | `scripts/inspect-plugin-url.py`、`scripts/scaffold-plugin-skill.py` |
 
-### 插件契约基线（21 个）
+### 插件契约基线（26 个）
 
 | Canonical Plugin ID | 技能目录 | 当前文档基线 | Halo 约束 | 适配切面 (`surfaces`) |
 | --- | --- | --- | --- | --- |
 | `ai-foundation` | `skills/halo-plugin-ai-foundation` | `1.4.0` | `>=2.26.0` | `availability-guard, js-api, rest-api, permission, plugin-sdk` |
+| `ai-page-builder` | `skills/halo-plugin-ai-page-builder` | `1.2.1` | `>=2.26.0` | `route, template, permission` |
 | `auth-passkey` | `skills/halo-plugin-auth-passkey` | `2.0.0` | `>=2.26.0` | `login-template, auth-flow, rest-api` |
 | `plugin-bilibili-bangumi` | `skills/halo-plugin-bilibili-bangumi` | `1.4.1` | `>=2.21.0` | `route, template, finder` |
 | `PluginCommentWidget` | `skills/halo-plugin-comment-widget` | `3.5.1` | `>=2.27.0` | `template-tag, css-vars, permalink, color-scheme` |
 | `plugin-docsme` | `skills/halo-plugin-docsme` | `1.10.3` | `>=2.26.0` | `route, template, fragment, finder, permission` |
 | `plugin-douban` | `skills/halo-plugin-douban` | `1.2.7` | `>=2.26.0` | `route, template, finder, rest-api` |
+| `editor-hyperlink-card` | `skills/halo-plugin-editor-hyperlink-card` | `1.9.2` | `>=2.22.0` | `script-injection, css-vars, color-scheme, rest-api` |
 | `equipment` | `skills/halo-plugin-equipment` | `1.1.1` | `>=2.22.0` | `route, template, fragment, finder` |
+| `PluginFeed` | `skills/halo-plugin-feed` | `1.5.0` | `>=2.21.0` | `route, rss-feed, rest-api, plugin-sdk` |
 | `plugin-friends` | `skills/halo-plugin-friends` | `1.4.6` | `>=2.22.0` | `route, template, finder, rest-api, rss-feed` |
+| `PluginHighlightJS` | `skills/halo-plugin-highlightjs` | `1.4.0` | `>=2.27.0` | `code-dom, script-injection, color-scheme` |
 | `plugin-katex` | `skills/halo-plugin-katex` | `3.0.0` | `>=2.22.2` | `dom-selector, script-injection` |
 | `PluginLightGallery` | `skills/halo-plugin-lightgallery` | `1.2.1` | `>=2.10.0` | `dom-selector, script-injection` |
 | `link-submit` | `skills/halo-plugin-link-submit` | `1.0.7` | `>=2.22.1` | `availability-guard, js-api, css-vars, rest-api` |
@@ -96,6 +100,7 @@ halo-plugin-skills/
 | `shiki` | `skills/halo-plugin-shiki` | `1.5.2` | `>=2.26.0` | `code-dom, script-injection, color-scheme` |
 | `steam` | `skills/halo-plugin-steam` | `1.0.0` | `>=2.22.1` | `route, template, finder, rest-api` |
 | `steamview` | `skills/halo-plugin-steamview` | `1.2.0` | `>=2.27.0` | `route, template, availability-guard, css-vars, color-scheme, rest-api` |
+| `text-diagram` | `skills/halo-plugin-text-diagram` | `1.5.2` | `>=2.11.0` | `dom-selector, script-injection, color-scheme` |
 | `PluginUmami` | `skills/halo-plugin-umami` | `1.5.0` | `>=2.20.11` | `script-injection, availability-guard` |
 
 ---
