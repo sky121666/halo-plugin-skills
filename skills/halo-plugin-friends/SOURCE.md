@@ -16,7 +16,7 @@ sourceCommit: edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea
 documentation: https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D
 apiDocumentation: https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/api-docs/openapi/v3_0/pluginFriendsApi.json
 releaseHistory: https://github.com/chengzhongxue/plugin-friends/tags
-lastChecked: 2026-11-06
+lastChecked: 2026-12-08
 contractReference: references/contract.md
 requiresHalo: >=2.22.0
 requirementsEvidence: https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/src/main/resources/plugin.yaml

@@ -15,7 +15,7 @@ sourceRef: v1.2.1
 sourceCommit: d0fb02e0b78124bf3ddacf2f5958f34b3966c879
 documentation: https://github.com/halo-sigs/plugin-lightgallery/blob/d0fb02e0b78124bf3ddacf2f5958f34b3966c879/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D
 releaseHistory: https://github.com/halo-sigs/plugin-lightgallery/releases
-lastChecked: 2026-11-06
+lastChecked: 2026-12-08
 contractReference: references/contract.md
 requiresHalo: >=2.10.0
 requirementsEvidence: https://github.com/halo-sigs/plugin-lightgallery/blob/d0fb02e0b78124bf3ddacf2f5958f34b3966c879/src/main/resources/plugin.yaml

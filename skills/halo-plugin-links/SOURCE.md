@@ -15,7 +15,7 @@ sourceCommit: 489c0528f7b4d4ec6fb9f71f72581348f073804d
 documentation: https://github.com/halo-sigs/plugin-links/blob/489c0528f7b4d4ec6fb9f71f72581348f073804d/dev/theme-api.md
 apiDocumentation: https://github.com/halo-sigs/plugin-links/blob/489c0528f7b4d4ec6fb9f71f72581348f073804d/api-docs/openapi/v3_0/linksV1alpha1Api.json
 releaseNotes: https://github.com/halo-sigs/plugin-links/releases/tag/v2.5.0
-lastChecked: 2026-11-06
+lastChecked: 2026-12-08
 latestRequiresHalo: >=2.26.0
 contractReference: references/contract.md
 requiresHalo: >=2.26.0

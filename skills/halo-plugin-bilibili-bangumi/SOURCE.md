@@ -15,7 +15,7 @@ sourceRef: 1.4.1
 sourceCommit: 87bcd652b6947b5bfd33035191ae5777e113ed01
 documentation: https://github.com/Roozenlz/plugin-bilibili-bangumi/blob/87bcd652b6947b5bfd33035191ae5777e113ed01/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D
 releaseNotes: https://github.com/Roozenlz/plugin-bilibili-bangumi/releases/tag/1.4.1
-lastChecked: 2026-11-06
+lastChecked: 2026-12-08
 contractReference: references/contract.md
 requiresHalo: >=2.21.0
 requirementsEvidence: https://github.com/Roozenlz/plugin-bilibili-bangumi/blob/87bcd652b6947b5bfd33035191ae5777e113ed01/src/main/resources/plugin.yaml

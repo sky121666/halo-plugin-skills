@@ -16,7 +16,7 @@ sourceCommit: 64e3b2faf38e265e52666d76b96452254dbfa5a0
 documentation: https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/dev/theme-api.md
 apiDocumentation: https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/api-docs/openapi/v3_0/photosApi.json
 releaseNotes: https://github.com/halo-sigs/plugin-photos/releases/tag/v2.1.2
-lastChecked: 2026-11-06
+lastChecked: 2026-12-08
 latestRequiresHalo: >=2.22.0
 contractReference: references/contract.md
 requiresHalo: >=2.22.0

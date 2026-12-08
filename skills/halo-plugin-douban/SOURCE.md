@@ -14,7 +14,7 @@ repository: https://github.com/chengzhongxue/plugin-douban
 documentationRef: git tag 1.2.7 at fixed source commit
 documentation: https://github.com/chengzhongxue/plugin-douban/blob/a147403228d562e667d56abe4b496200990858e1/src/main/java/la/moony/douban/finders/DoubanFinder.java
 releaseHistory: https://github.com/chengzhongxue/plugin-douban/releases
-lastChecked: 2026-11-06
+lastChecked: 2026-12-08
 contractReference: references/contract.md
 latestRequiresHalo: >=2.26.0
 requiresHalo: >=2.26.0

@@ -16,7 +16,7 @@ sourceCommit: 0f631c3f6ab9526c656b4210cb00014ff41bf9c6
 documentation: https://github.com/halo-sigs/plugin-moments/blob/0f631c3f6ab9526c656b4210cb00014ff41bf9c6/dev/theme-api.md
 apiDocumentation: https://github.com/halo-sigs/plugin-moments/blob/0f631c3f6ab9526c656b4210cb00014ff41bf9c6/api-docs/openapi/v3_0/momentsApi.json
 releaseNotes: https://github.com/halo-sigs/plugin-moments/releases/tag/v1.19.0
-lastChecked: 2026-11-06
+lastChecked: 2026-12-08
 contractReference: references/contract.md
 latestRequiresHalo: >=2.26.0
 historyReference: references/history/1.18.0/contract.md

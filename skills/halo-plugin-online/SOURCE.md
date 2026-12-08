@@ -15,7 +15,7 @@ sourceRef: 1.0.5
 sourceCommit: b8e9a1721716b7154280eb50199305e5c8207f74
 documentation: https://github.com/Zyx-2012/plugin-online/blob/b8e9a1721716b7154280eb50199305e5c8207f74/README.md#api
 releaseHistory: https://github.com/Zyx-2012/plugin-online/tags
-lastChecked: 2026-11-06
+lastChecked: 2026-12-08
 contractReference: references/contract.md
 requiresHalo: >=2.23.0
 requirementsEvidence: https://github.com/Zyx-2012/plugin-online/blob/b8e9a1721716b7154280eb50199305e5c8207f74/src/main/resources/plugin.yaml

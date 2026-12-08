@@ -14,7 +14,7 @@ sourceRef: v2.0.0
 sourceCommit: 7f4acb5a9329bc3666dadad77c4f9ccfe8f24abf
 documentation: https://github.com/iLay1678/halo-plugin-auth-passkey/blob/7f4acb5a9329bc3666dadad77c4f9ccfe8f24abf/README.md#api-%E6%96%87%E6%A1%A3
 releaseHistory: https://github.com/iLay1678/halo-plugin-auth-passkey/releases
-lastChecked: 2026-11-06
+lastChecked: 2026-12-08
 contractReference: references/contract.md
 requiresHalo: >=2.26.0
 requirementsEvidence: https://github.com/iLay1678/halo-plugin-auth-passkey/blob/7f4acb5a9329bc3666dadad77c4f9ccfe8f24abf/src/main/resources/plugin.yaml

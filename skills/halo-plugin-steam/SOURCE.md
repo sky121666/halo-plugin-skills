@@ -16,7 +16,7 @@ sourceCommit: 7bba0400405c50036acd64e807b586d93188c22e
 documentation: https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/docs/usage-guide.md
 apiDocumentation: https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/docs/steam-api-reference.md
 releaseNotes: https://github.com/Tim0x0/halo-plugin-steam/releases/tag/v1.0.0
-lastChecked: 2026-11-06
+lastChecked: 2026-12-08
 latestRequiresHalo: >=2.22.1
 contractReference: references/contract.md
 requiresHalo: >=2.22.1

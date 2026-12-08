@@ -33,10 +33,11 @@ class ThemeStampScannerTests(unittest.TestCase):
         self.assertEqual('upgrade-available', res['status'])
         self.assertEqual(1, res['summary']['upToDateCount'])
         self.assertEqual(1, res['summary']['upgradeAvailableCount'])
+        baselines, _ = scanner.load_skill_baselines(self.skills_root)
         up = res['upgrades'][0]
         self.assertEqual('PluginCommentWidget', up['plugin'])
         self.assertEqual('3.3.2', up['fromContract'])
-        self.assertEqual('3.5.0', up['toBaseline'])
+        self.assertEqual(baselines['PluginCommentWidget']['baselineVersion'], up['toBaseline'])
         self.assertTrue(up['historySnapshotExists'])
 
     def test_rejects_latest_contract_and_warns_plain_html_comment(self):

@@ -16,7 +16,7 @@ sourceCommit: cd2043cc3c7d299ca78e3021ee78a87a00d1fdd9
 documentation: https://docs.kunkunyu.com/docs/equipment
 pinnedReadme: https://github.com/chengzhongxue/plugin-equipment/blob/cd2043cc3c7d299ca78e3021ee78a87a00d1fdd9/README.md
 releaseHistory: https://github.com/chengzhongxue/plugin-equipment/tags
-lastChecked: 2026-11-06
+lastChecked: 2026-12-08
 contractReference: references/contract.md
 requiresHalo: >=2.22.0
 requirementsEvidence: https://github.com/chengzhongxue/plugin-equipment/blob/cd2043cc3c7d299ca78e3021ee78a87a00d1fdd9/src/main/resources/plugin.yaml
