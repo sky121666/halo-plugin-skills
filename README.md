@@ -4,7 +4,7 @@
 
 只收敛**项目无关**的插件契约基线、版本选择规则与主题源码印章校验；站点实测记录与主题兼容矩阵保留在各自主题仓库中。
 
-## 技能目录（19 个）
+## 技能目录（20 个）
 
 ### 路由、生成与主题契约（3 个）
 
@@ -14,7 +14,7 @@
 | `skills/halo-theme-plugin-contract` | 主题兼容矩阵规范、`@halo-contract` 自动打标与扫描 | `scripts/scan-theme-stamps.py` |
 | `skills/halo-plugin-skill-creator` | 粘贴 GitHub 或 Halo 应用市场链接，自动探测源码清单、生成新插件技能并注册索引 | `scripts/inspect-plugin-url.py`、`scripts/scaffold-plugin-skill.py` |
 
-### 插件契约基线（16 个）
+### 插件契约基线（17 个）
 
 | Canonical Plugin ID | 技能目录 | 当前文档基线 | Halo 约束 | 适配切面 (`surfaces`) |
 | --- | --- | --- | --- | --- |
@@ -29,6 +29,7 @@
 | `link-submit` | `skills/halo-plugin-link-submit` | `1.0.7` | `>=2.22.1` | `availability-guard, js-api, css-vars, rest-api` |
 | `PluginLinks` | `skills/halo-plugin-links` | `2.5.0` | `>=2.26.0` | `route, template, finder, rss-finder, rest-api, application-form` |
 | `PluginMoments` | `skills/halo-plugin-moments` | `1.19.0` | `>=2.26.0` | `route, template, finder, rest-api, rss-feed` |
+| `plugin-ncm` | `skills/halo-plugin-ncm` | `0.1.1` | `>=2.27.0` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
 | `online` | `skills/halo-plugin-online` | `1.0.5` | `>=2.23.0` | `script-injection, websocket, rest-api, reading-progress` |
 | `PluginPhotos` | `skills/halo-plugin-photos` | `2.1.2` | `>=2.22.0` | `route, template, finder, rest-api` |
 | `PluginSearchWidget` | `skills/halo-plugin-search-widget` | `1.8.0` | `>=2.26.0` | `availability-guard, js-api, css-vars, color-scheme` |

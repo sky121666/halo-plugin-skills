@@ -59,14 +59,15 @@ class ScaffoldPluginSkillTests(unittest.TestCase):
         return argparse.Namespace(**defaults)
 
     def test_scaffold_passes_full_contract_check_when_completed(self):
+        before = len(checker.inspect(self.skills)['records'])
         res = scaffolder.scaffold(self.make_args())
         self.assertEqual('halo-plugin-rss-demo', res['skill'])
-        self.assertEqual(17, res['activeSkillCount'])
+        self.assertEqual(before + 1, res['activeSkillCount'])
         self.assertFalse(res['hasTodoInContract'])
 
         report = checker.inspect(self.skills)
         self.assertEqual([], report['errors'])
-        self.assertEqual(17, len(report['records']))
+        self.assertEqual(before + 1, len(report['records']))
         self.assertIn('PluginRssDemo', (self.repo / 'README.md').read_text(encoding='utf-8'))
 
     def test_unfinished_todo_placeholder_is_blocked_by_contract_check(self):
