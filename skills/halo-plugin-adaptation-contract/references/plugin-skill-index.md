@@ -6,7 +6,7 @@ Accepted shared source skills only. Baseline/latest/review dates are authoritati
 | --- | --- | --- |
 | `auth-passkey` | [halo-plugin-auth-passkey](../../halo-plugin-auth-passkey/SOURCE.md) | [Documentation](https://github.com/iLay1678/halo-plugin-auth-passkey/blob/7f4acb5a9329bc3666dadad77c4f9ccfe8f24abf/README.md#api-%E6%96%87%E6%A1%A3) |
 | `plugin-bilibili-bangumi` | [halo-plugin-bilibili-bangumi](../../halo-plugin-bilibili-bangumi/SOURCE.md) | [Documentation](https://github.com/Roozenlz/plugin-bilibili-bangumi/blob/87bcd652b6947b5bfd33035191ae5777e113ed01/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
-| `PluginCommentWidget` | [halo-plugin-comment-widget](../../halo-plugin-comment-widget/SOURCE.md) | [Documentation](https://github.com/halo-dev/plugin-comment-widget/blob/82cf890f94821589e4231fb7fa874aee3ec48c76/dev/theme-integration.md) |
+| `PluginCommentWidget` | [halo-plugin-comment-widget](../../halo-plugin-comment-widget/SOURCE.md) | [Documentation](https://github.com/halo-dev/plugin-comment-widget/blob/46b91be1d5cbbbd0bb1720b65b322f599639c35f/dev/theme-integration.md) |
 | `plugin-docsme` | [halo-plugin-docsme](../../halo-plugin-docsme/SOURCE.md) | [Documentation](https://www.halo.run/docs/docsme/develop/theme) |
 | `plugin-douban` | [halo-plugin-douban](../../halo-plugin-douban/SOURCE.md) | [Documentation](https://github.com/chengzhongxue/plugin-douban/blob/a147403228d562e667d56abe4b496200990858e1/src/main/java/la/moony/douban/finders/DoubanFinder.java) |
 | `equipment` | [halo-plugin-equipment](../../halo-plugin-equipment/SOURCE.md) | [Documentation](https://docs.kunkunyu.com/docs/equipment) |
@@ -18,7 +18,7 @@ Accepted shared source skills only. Baseline/latest/review dates are authoritati
 | `online` | [halo-plugin-online](../../halo-plugin-online/SOURCE.md) | [Documentation](https://github.com/Zyx-2012/plugin-online/blob/b8e9a1721716b7154280eb50199305e5c8207f74/README.md#api) |
 | `PluginPhotos` | [halo-plugin-photos](../../halo-plugin-photos/SOURCE.md) | [Documentation](https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/dev/theme-api.md) |
 | `PluginSearchWidget` | [halo-plugin-search-widget](../../halo-plugin-search-widget/SOURCE.md) | [Documentation](https://github.com/halo-dev/plugin-search-widget/blob/064ffbd7f0bdb6142c7e8cb66b6fd5e2e9749fe2/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
-| `shiki` | [halo-plugin-shiki](../../halo-plugin-shiki/SOURCE.md) | [Documentation](https://github.com/halo-sigs/plugin-shiki/blob/a13a43f100d04f8739fc0b230cd3f8ef597bb0e1/README.md) |
+| `shiki` | [halo-plugin-shiki](../../halo-plugin-shiki/SOURCE.md) | [Documentation](https://github.com/halo-sigs/plugin-shiki/blob/e55db72bf60c97338c97704dcf704cb4200f116f/README.md) |
 | `steam` | [halo-plugin-steam](../../halo-plugin-steam/SOURCE.md) | [Documentation](https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/docs/usage-guide.md#主题集成) |
 
 `plugin-forum` is intentionally excluded. Do not create an active skill solely because an app appears in Halo Store.

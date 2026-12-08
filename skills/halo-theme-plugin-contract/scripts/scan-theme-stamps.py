@@ -32,7 +32,7 @@ def load_skill_baselines(skills_root):
     alias_to_id = {}
     for src in sorted(skills_root.glob('halo-plugin-*/SOURCE.md')):
         skill_dir = src.parent
-        if skill_dir.name in {'halo-plugin-adaptation-contract', 'halo-plugin-dev'}:
+        if skill_dir.name in {'halo-plugin-adaptation-contract', 'halo-plugin-dev', 'halo-plugin-skill-creator'}:
             continue
         text = src.read_text(encoding='utf-8', errors='replace')
         data = dict(re.findall(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', text, re.M))

@@ -7,6 +7,13 @@ import re
 from pathlib import Path
 
 
+NON_PLUGIN_SKILLS = {
+    'halo-plugin-adaptation-contract',
+    'halo-plugin-dev',
+    'halo-plugin-skill-creator',
+}
+
+
 def fields(path, errors):
     values = {}
     try:
@@ -45,9 +52,12 @@ def inspect(root):
     if len({pid for pid, _ in indexed}) != len(indexed):
         errors.append('index: duplicate canonical plugin ID')
     found = {p.name for p in root.glob('halo-plugin-*')
-             if p.is_dir() and p.name not in {'halo-plugin-adaptation-contract', 'halo-plugin-dev'}}
+             if p.is_dir() and p.name not in NON_PLUGIN_SKILLS}
     if set(names) != found:
         errors.append(f'index/inventory mismatch: {sorted(set(names) ^ found)}')
+    router_src = fields(router / 'SOURCE.md', errors)
+    if router_src.get('activeSkillCount') and router_src.get('activeSkillCount') != str(len(indexed)):
+        errors.append(f'router SOURCE.md activeSkillCount={router_src.get("activeSkillCount")} != {len(indexed)}')
     required = ['sourceSchemaVersion', 'version', 'latestVersion', 'knowledgeRevision',
                 'lastChecked', 'contentReviewedAt', 'reviewScope', 'applicability',
                 'haloPluginId', 'haloPluginAliases', 'surfaces', 'requiresHalo',
@@ -111,6 +121,8 @@ def inspect(root):
                 errors.append(f'{name}: contract baseline differs from SOURCE.md')
             if f'| Plugin ID | `{pid}` |' not in c:
                 errors.append(f'{name}: contract plugin ID differs from SOURCE.md')
+            if 'TODO:' in c:
+                errors.append(f'{name}: contract contains unfinished TODO placeholder')
         history_targets = []
         if d.get('historyReference'):
             history_targets.append(local_ref(base, d['historyReference'], errors))

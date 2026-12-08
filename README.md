@@ -4,14 +4,15 @@
 
 只收敛**项目无关**的插件契约基线、版本选择规则与主题源码印章校验；站点实测记录与主题兼容矩阵保留在各自主题仓库中。
 
-## 技能目录（18 个）
+## 技能目录（19 个）
 
-### 路由与主题契约（2 个）
+### 路由、生成与主题契约（3 个）
 
-| 技能 | 职责 | 离线校验脚本 |
+| 技能 | 职责 | 内置脚本 |
 | --- | --- | --- |
 | `skills/halo-plugin-adaptation-contract` | 插件契约总路由、版本归属模型与活跃索引 | `scripts/check-halo-contracts.py` |
 | `skills/halo-theme-plugin-contract` | 主题兼容矩阵规范、`@halo-contract` 自动打标与扫描 | `scripts/scan-theme-stamps.py` |
+| `skills/halo-plugin-skill-creator` | 粘贴 GitHub 或 Halo 应用市场链接，自动探测源码清单、生成新插件技能并注册索引 | `scripts/inspect-plugin-url.py`、`scripts/scaffold-plugin-skill.py` |
 
 ### 插件契约基线（16 个）
 
@@ -55,4 +56,7 @@ python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py
 
 # 2. 扫描任意 Halo 主题目录中的 @halo-contract 印章并输出可升级版本差 (oldContract -> newBaseline)
 python3 skills/halo-theme-plugin-contract/scripts/scan-theme-stamps.py --theme-dir /path/to/halo-theme
+
+# 3. 探测新插件链接（支持 GitHub 仓库、Halo 应用市场链接或官方文档页）
+python3 skills/halo-plugin-skill-creator/scripts/inspect-plugin-url.py --url https://www.halo.run/store/apps/app-xxxxx
 ```

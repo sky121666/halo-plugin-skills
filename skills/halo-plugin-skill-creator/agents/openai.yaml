@@ -1,0 +1,6 @@
+interface:
+  display_name: "Halo Plugin Skill Creator"
+  short_description: "Generate a verified Halo plugin contract skill from a GitHub or Halo Store URL"
+  default_prompt: "Use $halo-plugin-skill-creator to inspect the plugin URL, verify its manifest and theme surfaces, and scaffold a registered Halo plugin skill."
+policy:
+  allow_implicit_invocation: true
