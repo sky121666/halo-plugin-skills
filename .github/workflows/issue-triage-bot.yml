@@ -95,26 +95,52 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Scaffold skill branch and commit
+      - name: Scaffold skill branch or reuse existing remote branch
         env:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           ISSUE_BODY: ${{ github.event.issue.body }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 scripts/github-issue-bot.py --mode scaffold --output-file /tmp/scaffold.json
-          BRANCH=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["branch"])')
-          SKILL=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["skill"])')
-          PID=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["pluginId"])')
-          VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["version"])')
+          EXISTING_BRANCH=$(git ls-remote --heads origin "refs/heads/bot/plugin-*-issue-${ISSUE_NUMBER}" | awk '{print $2}' | sed 's#^refs/heads/##' | head -n 1)
+          if [ -n "${EXISTING_BRANCH}" ]; then
+            echo "Reusing existing remote branch ${EXISTING_BRANCH} to preserve prior commits and resume Draft PR creation."
+            git fetch origin "refs/heads/${EXISTING_BRANCH}:refs/remotes/origin/${EXISTING_BRANCH}"
+            git checkout -B "${EXISTING_BRANCH}" "origin/${EXISTING_BRANCH}"
+            python3 - "${EXISTING_BRANCH}" <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          branch = sys.argv[1]
+          m = re.match(r'^bot/plugin-(.+)-issue-\d+$', branch)
+          slug = m.group(1) if m else 'custom'
+          skill = f'halo-plugin-{slug}'
+          src = Path('skills') / skill / 'SOURCE.md'
+          fields = dict(re.findall(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', src.read_text(encoding='utf-8'), re.M)) if src.is_file() else {}
+          Path('/tmp/scaffold.json').write_text(json.dumps({
+              'branch': branch,
+              'reused': True,
+              'scaffold': {
+                  'skill': skill,
+                  'pluginId': fields.get('haloPluginId', slug),
+                  'version': fields.get('version', 'unknown'),
+              },
+          }, ensure_ascii=False), encoding='utf-8')
+          PY
+          else
+            python3 scripts/github-issue-bot.py --mode scaffold --output-file /tmp/scaffold.json
+            BRANCH=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["branch"])')
+            SKILL=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["skill"])')
+            PID=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["pluginId"])')
+            VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["version"])')
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md \
-                  skills/halo-plugin-adaptation-contract/SOURCE.md \
-                  skills/halo-plugin-adaptation-contract/references/plugin-skill-index.md \
-                  "skills/${SKILL}"
-          git commit -m "chore(plugin): 初始化 ${PID} ${VER} 契约脚手架 (#${ISSUE_NUMBER})"
-          git push -u origin "${BRANCH}" --force-with-lease
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add README.md \
+                    skills/halo-plugin-adaptation-contract/SOURCE.md \
+                    skills/halo-plugin-adaptation-contract/references/plugin-skill-index.md \
+                    "skills/${SKILL}"
+            git commit -m "chore(plugin): 初始化 ${PID} ${VER} 契约脚手架 (#${ISSUE_NUMBER})"
+            git push -u origin "${BRANCH}" --force-with-lease
+          fi
 
       - name: Open Draft Pull Request & notify Issue
         uses: actions/github-script@v7

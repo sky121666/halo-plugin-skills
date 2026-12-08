@@ -166,6 +166,22 @@ class ContractChecks(unittest.TestCase):
             readme.write_text('\n'.join(indented_lines) + '\n', encoding='utf-8')
             self.assertTrue(any('missing required section heading' in e for e in check.inspect(skills_dir)['errors']))
 
+            # 3c. Removing the GFM header or separator row under `### 插件契约基线` is blocked
+            without_header = orig_txt.replace(
+                '| Canonical Plugin ID | 技能目录 | 当前文档基线 | Halo 约束 | 适配切面 (`surfaces`) |\n'
+                '| --- | --- | --- | --- | --- |\n',
+                '',
+            )
+            readme.write_text(without_header, encoding='utf-8')
+            self.assertTrue(any('baseline table header' in e or 'GFM separator' in e for e in check.inspect(skills_dir)['errors']))
+
+            # 3d. local_ref returns None for escaping paths so callers never read outside the skill dir
+            escape_errs = []
+            outside = repo_dir / 'outside-secret.md'
+            outside.write_text('| Plugin ID | `evil` |\n', encoding='utf-8')
+            self.assertIsNone(check.local_ref(skills_dir / 'halo-plugin-photos', '../../outside-secret.md', escape_errs))
+            self.assertTrue(any('reference escapes skill' in e for e in escape_errs))
+
             # 4. Missing README.md in repository layout (with repo markers) is blocked instead of skipped
             (repo_dir / 'CONTRIBUTING.md').write_text('# contributing\n', encoding='utf-8')
             readme.unlink()

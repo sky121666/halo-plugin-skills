@@ -52,7 +52,7 @@
 - **模板 `<head>` 钩子**：确认主题所有公开页面均保留标准 `<head>` 供 Halo `TemplateHeadProcessor` 注入，且禁用插件或未配置 `basic` 设置时不破坏页面结构。
 - **单页/PJAX/Swup 主题**：确认软路由切换时未重复插入 `<script>` 节点，并与目标 Umami 版本的 `history.pushState` 自动追踪行为一致（避免漏报或双报）。
 - **配置值边界**：核查 `endpoint` 无尾部斜杠、Umami 2.x 已将 `scriptName` 改为 `script.js`，且 `websiteId`/`endpoint`/`scriptName` 非空。
-- **CSP 与反代策略**：启用严格 CSP 的主题/反代需在 `script-src` 与 `connect-src` 放行 `endpoint`；若使用后台共享统计页 iframe，Umami 侧需配置 `frame-ancestors`（或 Umami `>=2.3.0` 的 `ALLOWED_FRAME_URLS`）与 CORS。
+- **CSP、iframe 嵌入与 CORS 策略**：启用严格 CSP 的主题/反代需在 `script-src` 与 `connect-src` 放行 `endpoint`；若使用后台共享统计页 iframe，嵌入许可需在 Umami 侧配置 `Content-Security-Policy: frame-ancestors`（或 Umami `>=2.3.0` 的 `ALLOWED_FRAME_URLS`），而涉及跨域请求接口（XHR/fetch/字体等）时另需配置对应的 CORS 响应头（`Access-Control-Allow-Origin` 等）。
 - 本记录未执行站点运行时实测。
 
 ## 固定来源

@@ -290,6 +290,49 @@ class SecurityAndQualityAuditTests(unittest.TestCase):
             ):
                 self.assertTrue(any(needle in e for e in errs), f'missing {needle} in {errs}')
 
+    def test_multiline_workflow_flow_policy_types_subprocess_kwargs_linear_comments_and_sha_binding(self):
+        self.assertEqual(
+            {'push', 'issues'},
+            audit._extract_workflow_events(['on: [', '  push,', '  issues # note', ']']),
+        )
+        self.assertIn(
+            'pull_request_target',
+            audit._extract_workflow_events(['on: {', '  push: { branches: [main] },', '  pull_request_target: {}', '}']),
+        )
+        self.assertTrue(audit._has_policy_allow_implicit_false('policy: { allow_implicit_invocation: false }\n'))
+        self.assertFalse(audit._has_policy_allow_implicit_false('policy:\n  allow_implicit_invocation: "false"\n'))
+        self.assertFalse(audit._has_policy_allow_implicit_false("policy: { allow_implicit_invocation: 'false' }\n"))
+
+        # Linear time with thousands of `<!--/*` lacking `*/-->`
+        evil_comments = 'line\n' + ('<!--/* a -->\n' * 2000)
+        parsed = list(audit._iter_html_comments_linear(evil_comments))
+        self.assertEqual(2000, len(parsed))
+        self.assertEqual(2, parsed[0][0])
+        self.assertEqual(2001, parsed[-1][0])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'scripts').mkdir()
+            (root / 'scripts/kw.py').write_text(
+                'import subprocess\nsubprocess.run(args=["bash", "-c", "id"])\n',
+                encoding='utf-8',
+            )
+            sdir = _make_clean_child_skill(root)
+            sha_a = 'a' * 40
+            sha_b = 'b' * 40
+            (sdir / 'SOURCE.md').write_text(
+                'sourceKind: github\n'
+                'upstream: https://github.com/halo-sigs/plugin-demo\n'
+                f'sourceCommit: {sha_a}\n'
+                f'requirementsEvidence: https://github.com/halo-sigs/plugin-demo/blob/{sha_b}/plugin.yaml\n'
+                f'pluginIdEvidence: https://github.com/other/repo/blob/{sha_a}/plugin.yaml\n',
+                encoding='utf-8',
+            )
+            errs = audit.audit_repo(root)['errors']
+            self.assertTrue(any('shell wrapper invocation `bash`' in e for e in errs), errs)
+            self.assertTrue(any('`requirementsEvidence` must pin a file under' in e for e in errs), errs)
+            self.assertTrue(any('`pluginIdEvidence` must pin a file under' in e for e in errs), errs)
+
 
 if __name__ == '__main__':
     unittest.main()

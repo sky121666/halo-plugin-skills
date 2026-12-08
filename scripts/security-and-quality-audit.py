@@ -53,13 +53,16 @@ def _resolve_module_prefix(parts: list, mod_aliases: dict) -> str:
 
 
 def _check_subprocess_call(rel: str, lineno: int, call_node: ast.Call, errors: list):
+    cmd_expr = call_node.args[0] if call_node.args else None
     for kw in call_node.keywords:
         if kw.arg == 'shell':
             if not (isinstance(kw.value, ast.Constant) and kw.value.value is False):
                 errors.append(f'{rel}:{lineno}: `subprocess` with `shell` enabled is disallowed')
-    if call_node.args and isinstance(call_node.args[0], (ast.List, ast.Tuple)):
+        elif kw.arg == 'args' and cmd_expr is None:
+            cmd_expr = kw.value
+    if isinstance(cmd_expr, (ast.List, ast.Tuple)):
         elems = [
-            e.value for e in call_node.args[0].elts
+            e.value for e in cmd_expr.elts
             if isinstance(e, ast.Constant) and isinstance(e.value, str)
         ]
         if elems:
@@ -168,61 +171,9 @@ def _check_python_ast(rel: str, text: str, errors: list, warnings: list):
                 errors.append(f'{rel}:{getattr(node, "lineno", 1)}: disallowed curl flag literal `{node.value}`')
 
 
-def _extract_workflow_events(lines: list) -> set:
-    """Extract normalized GitHub Actions `on` trigger event names (scalar, flow list, block list, or map)."""
-    events = set()
-    in_on = False
-    on_child_indent = None
-
-    def _clean_ev(tok: str) -> str:
-        return tok.strip().strip('"\'').strip().lower()
-
-    for line in lines:
-        no_comment = line.split('#', 1)[0]
-        stripped = no_comment.strip()
-        if not stripped:
-            continue
-        indent = len(line) - len(line.lstrip(' \t'))
-        if indent == 0:
-            in_on = False
-            on_child_indent = None
-            m_on = re.match(r'^(?:["\']?on["\']?)\s*:\s*(.*)$', stripped)
-            if not m_on:
-                continue
-            rest = m_on.group(1).strip()
-            if not rest:
-                in_on = True
-            elif rest.startswith('[') and rest.endswith(']'):
-                for item in rest[1:-1].split(','):
-                    ev = _clean_ev(item)
-                    if ev:
-                        events.add(ev)
-            elif rest.startswith('{') and rest.endswith('}'):
-                for item in rest[1:-1].split(','):
-                    ev = _clean_ev(item.split(':', 1)[0])
-                    if ev:
-                        events.add(ev)
-            else:
-                ev = _clean_ev(rest)
-                if ev:
-                    events.add(ev)
-            continue
-
-        if not in_on:
-            continue
-        if on_child_indent is None or indent < on_child_indent:
-            on_child_indent = indent
-        if indent != on_child_indent:
-            continue
-        if stripped.startswith('-'):
-            ev = _clean_ev(stripped[1:])
-            if ev:
-                events.add(ev)
-        elif ':' in stripped:
-            ev = _clean_ev(stripped.split(':', 1)[0])
-            if ev:
-                events.add(ev)
-    return events
+_extract_workflow_events = R.extract_workflow_events
+_has_policy_allow_implicit_false = R.has_policy_allow_implicit_false
+_iter_html_comments_linear = R.iter_html_comments_linear
 
 
 def _check_workflow_yaml(rel: str, text: str, errors: list):
@@ -256,32 +207,6 @@ def _check_workflow_yaml(rel: str, text: str, errors: list):
                 errors.append(f'{rel}:{idx}: untrusted GitHub event expression interpolated directly inside `run:` (pass via `env:`)')
 
 
-def _iter_html_comments_linear(text: str):
-    """Strict O(N) HTML/Thymeleaf comment scanner using integer offsets (no tail copies)."""
-    pos = 0
-    n = len(text)
-    while pos < n:
-        start = text.find('<!--', pos)
-        if start == -1:
-            break
-        k = start + 4
-        while k < n and text[k] in (' ', '\t'):
-            k += 1
-        if text.startswith('/*', k):
-            end_th = text.find('*/-->', k + 2)
-            if end_th != -1:
-                comment = text[start:end_th + 5]
-                yield start, comment, False, True
-                pos = end_th + 5
-                continue
-        end = text.find('-->', start + 4)
-        if end == -1:
-            yield start, text[start:], True, False
-            break
-        yield start, text[start:end + 3], False, False
-        pos = end + 3
-
-
 def _check_markdown_and_yaml(rel: str, text: str, errors: list):
     for label, pat in R.PROMPT_INJECTION_PATTERNS:
         m = pat.search(text)
@@ -295,7 +220,7 @@ def _check_markdown_and_yaml(rel: str, text: str, errors: list):
             errors.append(f'{rel}:{line_no}: dangerous shell execution pattern ({label})')
 
     if rel.startswith('skills/') and rel.endswith('.md'):
-        for start, comment, unclosed, is_thymeleaf in _iter_html_comments_linear(text):
+        for line_no, comment, unclosed, is_thymeleaf in _iter_html_comments_linear(text):
             stripped = comment.strip()
             if not unclosed:
                 if stripped in R.SAFE_HTML_COMMENTS:
@@ -303,43 +228,8 @@ def _check_markdown_and_yaml(rel: str, text: str, errors: list):
                 if is_thymeleaf and R.SAFE_THYMELEAF_STAMP_RE.fullmatch(stripped):
                     continue
             if unclosed or len(stripped) > 200 or R.COMMENT_SUSPICIOUS_RE.search(stripped):
-                line_no = text.count('\n', 0, start) + 1
                 kind = 'unclosed HTML comment' if unclosed else 'suspicious hidden HTML comment'
                 errors.append(f'{rel}:{line_no}: {kind} in skill document')
-
-
-def _has_policy_allow_implicit_false(yaml_text: str) -> bool:
-    """Verify `allow_implicit_invocation: false` is set directly under top-level `policy:`."""
-    in_policy = False
-    child_indent = None
-    found_false = False
-    for line in yaml_text.splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith('#'):
-            continue
-        indent = len(line) - len(line.lstrip(' \t'))
-        if indent == 0:
-            child_indent = None
-            key, sep, rest = stripped.partition(':')
-            rest_clean = rest.split('#', 1)[0].strip() if sep else ''
-            in_policy = bool(sep and key.strip() == 'policy' and rest_clean == '')
-            continue
-        if not in_policy:
-            continue
-        if child_indent is None or indent < child_indent:
-            child_indent = indent
-        if indent != child_indent:
-            continue
-        key, sep, rest = stripped.partition(':')
-        if sep and key.strip() == 'allow_implicit_invocation':
-            val = rest.split('#', 1)[0].strip().strip('"\'').lower()
-            if val == 'false':
-                if found_false:
-                    return False
-                found_false = True
-            else:
-                return False
-    return found_false
 
 
 def _check_child_skill_quality(child_skills: set, all_rel_paths: set, validated_texts: dict, rejected_paths: set, errors: list):
@@ -404,10 +294,26 @@ def _check_child_skill_quality(child_skills: set, all_rel_paths: set, validated_
                 if val and R.PLACEHOLDER_URL_RE.search(val):
                     errors.append(f'{src_rel}: placeholder domain in `{key}`: {val}')
             if fields.get('sourceKind') == 'github':
+                upstream = fields.get('upstream', '').rstrip('/')
+                commit = fields.get('sourceCommit', '').strip()
+                expected_prefix = (
+                    f'{upstream}/blob/{commit}/'
+                    if upstream.startswith('https://github.com/') and R.HEX_SHA40_RE.fullmatch(commit)
+                    else ''
+                )
                 for key in ('requirementsEvidence', 'pluginIdEvidence'):
                     val = fields.get(key, '')
-                    if val and R.MUTABLE_GH_REF_RE.match(val):
+                    if not val:
+                        continue
+                    if R.MUTABLE_GH_REF_RE.match(val):
                         errors.append(f'{src_rel}: `{key}` points to mutable main/master branch instead of pinned commit: {val}')
+                    elif expected_prefix:
+                        rel_target = val[len(expected_prefix):] if val.startswith(expected_prefix) else ''
+                        clean_path = rel_target.split('#', 1)[0].split('?', 1)[0].strip('/')
+                        if not val.startswith(expected_prefix) or not clean_path:
+                            errors.append(
+                                f'{src_rel}: `{key}` must pin a file under `{expected_prefix}` (got `{val}`)'
+                            )
 
 
 def _is_allowed_python_path(rel: str) -> bool:

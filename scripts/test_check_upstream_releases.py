@@ -425,6 +425,85 @@ class TagYamlAndHaloStoreParsingTests(unittest.TestCase):
             )
         self.assertIn('Unverified Halo Store release 2.0.0', str(ctx.exception))
 
+        # Listing advertising stable 2.0.0 whose detail page is prerelease 2.0.0-rc.1 must NOT downgrade to 1.0.0
+        rc_list = (
+            '<a href="/store/apps/app-rc/releases/app-release-2" aria-label="版本号: 2.0.0">2.0.0</a>'
+            '<a href="/store/apps/app-rc/releases/app-release-1" aria-label="版本号: 1.0.0">1.0.0</a>'
+        )
+        rc_pages = {
+            'https://www.halo.run/store/apps/app-rc/releases/app-release-2': '<title>应用版本：Demo 2.0.0-rc.1 - Halo</title>',
+            'https://www.halo.run/store/apps/app-rc/releases/app-release-1': '<title>应用版本：Demo 1.0.0 - Halo</title>',
+        }
+        with self.assertRaises(RuntimeError) as ctx:
+            inspector.parse_halo_store_releases(
+                'https://www.halo.run/store/apps/app-rc/releases',
+                rc_list,
+                lambda u: (200, rc_pages[u]),
+            )
+        self.assertIn('pre-release 2.0.0-rc.1', str(ctx.exception))
+
+        # Unranked link lacking explicit non-semver header and unparseable detail must raise incomplete coverage
+        unranked_list = (
+            '<a href="/store/apps/app-ur/releases/app-release-1" aria-label="版本号: 1.0.0">1.0.0</a>'
+            '<a href="/store/apps/app-ur/releases/app-release-u">查看详情</a>'
+        )
+        unranked_pages = {
+            'https://www.halo.run/store/apps/app-ur/releases/app-release-1': '<title>应用版本：Demo 1.0.0 - Halo</title>',
+            'https://www.halo.run/store/apps/app-ur/releases/app-release-u': (
+                '<section aria-label="应用版本详情"><article><header></header>'
+                '<div class="markdown-body"><p>兼容 Version: 9.9.9</p></div></article></section>'
+            ),
+        }
+        with self.assertRaises(RuntimeError) as ctx:
+            inspector.parse_halo_store_releases(
+                'https://www.halo.run/store/apps/app-ur/releases',
+                unranked_list,
+                lambda u: (200, unranked_pages[u]),
+            )
+        self.assertIn('Incomplete Halo Store release coverage', str(ctx.exception))
+
+    def test_pinned_ip_sets_noproxy_missing_manifest_flagged_and_detector_catches_regression_and_sha_drift(self):
+        cfg = inspector._build_curl_config('https://hooks.example.test/x', pinned_ip='93.184.216.34')
+        self.assertIn('noproxy = "*"', cfg)
+        self.assertIn('resolve = "hooks.example.test:443:93.184.216.34"', cfg)
+
+        sha_old = '1' * 40
+        sha_new = '2' * 40
+        with mock.patch.object(inspector, 'list_github_stable_tags', return_value={'v1.0.0': {'tag': 'v1.0.0', 'version': '1.0.0', 'tuple': (1, 0, 0), 'commit': sha_old}}), \
+             mock.patch.object(inspector, 'http_get', side_effect=RuntimeError('404')):
+            probe = inspector.inspect_github('halo-sigs', 'plugin-nomanifest', None)
+        self.assertTrue(probe['pluginIdNeedsVerification'])
+        self.assertEqual('github-repo-name', probe['pluginIdSource'])
+        self.assertIsNone(probe['manifestUrl'])
+
+        fake_insp_down = mock.Mock()
+        fake_insp_down.parse_stable_semver = inspector.parse_stable_semver
+        fake_insp_down.list_github_stable_tags.return_value = {
+            'v1.0.0': {'tag': 'v1.0.0', 'version': '1.0.0', 'tuple': (1, 0, 0), 'commit': sha_old}
+        }
+        fake_insp_down.http_get.side_effect = RuntimeError('skip api')
+        item_base = {
+            'skill': 'halo-plugin-demo',
+            'pluginId': 'demo',
+            'sourceKind': 'github',
+            'baselineVersion': '1.2.0',
+            'baselineCommit': sha_old,
+            'upstream': 'https://github.com/o/r',
+        }
+        with self.assertRaises(RuntimeError) as ctx:
+            detector.check_github_plugin(item_base, fake_insp_down)
+        self.assertIn('regression', str(ctx.exception))
+
+        fake_insp_drift = mock.Mock()
+        fake_insp_drift.parse_stable_semver = inspector.parse_stable_semver
+        fake_insp_drift.list_github_stable_tags.return_value = {
+            'v1.2.0': {'tag': 'v1.2.0', 'version': '1.2.0', 'tuple': (1, 2, 0), 'commit': sha_new}
+        }
+        fake_insp_drift.http_get.side_effect = RuntimeError('skip api')
+        with self.assertRaises(RuntimeError) as ctx:
+            detector.check_github_plugin(item_base, fake_insp_drift)
+        self.assertIn('SHA drift', str(ctx.exception))
+
     def test_halo_store_prefers_labeled_version_with_trailing_period_and_rejects_mismatched_dep_jar_id(self):
         # Trailing sentence period "Version: 1.3.0." must still win over helper-lib-4.5.6.jar
         dep_html = (
@@ -508,7 +587,10 @@ class TagYamlAndHaloStoreParsingTests(unittest.TestCase):
                 '<div>Halo 版本 >=2.22.0 pluginsteamview-1.1.1.jar</div>'
             ),
             'https://www.halo.run/store/apps/app-hq8t1vfs/releases/app-release-view': (
-                '<title>应用版本：Steam View View - Halo</title><div>non-semver release</div>'
+                '<title>应用版本：Steam View View - Halo</title>'
+                '<section aria-label="应用版本详情"><article><header>'
+                '<a href="/store/apps/app-hq8t1vfs/releases/app-release-view" aria-label="版本号: View">View</a>'
+                '</header><div class="markdown-body">non-semver release</div></article></section>'
             ),
         }
         with mock.patch.object(inspector, 'http_get', side_effect=lambda u, **kw: (200, pages[u])), \

@@ -2,9 +2,19 @@
 """Deterministic scaffolder and index registrar for a new Halo plugin adaptation skill."""
 import argparse
 import datetime as dt
+import importlib.util
 import json
 import re
 from pathlib import Path
+
+
+def _load_contract_checker():
+    # Always load bundled sibling checker relative to this script, never from --skills-root.
+    target = Path(__file__).resolve().parents[2] / 'halo-plugin-adaptation-contract/scripts/check-halo-contracts.py'
+    spec = importlib.util.spec_from_file_location('halo_contract_checker_shared', target)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 RESERVED_SLUGS = {'adaptation-contract', 'dev', 'skill-creator'}
 EXCLUDED_PLUGIN_IDS = {'plugin-forum'}
@@ -240,27 +250,30 @@ policy:
     (skill_dir / 'references/contract.md').write_text(contract_md, encoding='utf-8')
     (skill_dir / 'agents/openai.yaml').write_text(openai_yaml, encoding='utf-8')
 
-    # 5. Update plugin-skill-index.md & router SOURCE.md
+    # 5. Update contiguous GFM table in plugin-skill-index.md & router SOURCE.md
     router_dir = skills_root / 'halo-plugin-adaptation-contract'
     index_path = router_dir / 'references/plugin-skill-index.md'
     new_row = f'| `{pid}` | [{skill_name}](../../{skill_name}/SOURCE.md) | [主文档]({args.documentation}) |'
     active_count = None
     if index_path.is_file():
         lines = index_path.read_text(encoding='utf-8').splitlines()
-        row_re = re.compile(r'^\| `([^`]+)` \| \[(halo-plugin-[^\]]+)\]\(')
-        table_idxs = [i for i, l in enumerate(lines) if row_re.match(l)]
-        rows_by_skill = {}
-        for i in table_idxs:
-            m = row_re.match(lines[i])
-            rows_by_skill[m.group(2)] = lines[i]
-        rows_by_skill[skill_name] = new_row
-        sorted_rows = [rows_by_skill[k] for k in sorted(rows_by_skill)]
-        active_count = len(sorted_rows)
-        if table_idxs:
-            start, end = table_idxs[0], table_idxs[-1]
-            lines[start:end + 1] = sorted_rows
+        row_re = re.compile(r'^[ ]{0,3}\| `([^`]+)` \| \[(halo-plugin-[^\]]+)\]\(')
+        first_idx = next((i for i, l in enumerate(lines) if row_re.match(l)), None)
+        if first_idx is not None:
+            end_idx = first_idx
+            while end_idx < len(lines) and row_re.match(lines[end_idx]):
+                end_idx += 1
+            rows_by_skill = {}
+            for i in range(first_idx, end_idx):
+                m = row_re.match(lines[i])
+                rows_by_skill[m.group(2)] = lines[i]
+            rows_by_skill[skill_name] = new_row
+            sorted_rows = [rows_by_skill[k] for k in sorted(rows_by_skill)]
+            active_count = len(sorted_rows)
+            lines[first_idx:end_idx] = sorted_rows
         updated_index = '\n'.join(lines) + '\n'
-        updated_index = re.sub(r'active skill 数量仍为 \d+', f'active skill 数量仍为 {active_count}', updated_index)
+        if active_count is not None:
+            updated_index = re.sub(r'active skill 数量仍为 \d+', f'active skill 数量仍为 {active_count}', updated_index)
         index_path.write_text(updated_index, encoding='utf-8')
 
     router_src_path = router_dir / 'SOURCE.md'
@@ -270,27 +283,33 @@ policy:
         rtxt = re.sub(r'^lastChecked:\s*\S+', f'lastChecked: {today}', rtxt, flags=re.M)
         router_src_path.write_text(rtxt, encoding='utf-8')
 
-    # 6. Update root README.md plugin table if present
+    # 6. Update ONLY the contiguous GFM baseline table under `### 插件契约基线（N 个）` in root README.md
     repo_readme = skills_root.parent / 'README.md'
     if repo_readme.is_file():
         r_lines = repo_readme.read_text(encoding='utf-8').splitlines()
-        readme_row_re = re.compile(r'^\| `([^`]+)` \| `(skills/halo-plugin-[^`]+)` \|')
-        r_idxs = [i for i, l in enumerate(r_lines) if readme_row_re.match(l)]
-        if r_idxs:
+        checker_mod = _load_contract_checker()
+        span = checker_mod.find_readme_baseline_table(r_lines)
+        if span['heading_idx'] is not None:
+            if span['table_error']:
+                raise ValueError(span['table_error'])
+            data_start, data_end = span['data_start'], span['data_end']
+            readme_row_re = re.compile(r'^[ ]{0,3}\| `([^`]+)` \| `(skills/halo-plugin-[^`]+)` \|')
             rmap = {}
-            for i in r_idxs:
+            for i in range(data_start, data_end):
                 m = readme_row_re.match(r_lines[i])
+                if not m:
+                    raise ValueError(f'README.md: malformed row inside baseline table: {r_lines[i].strip()}')
                 rmap[m.group(2)] = r_lines[i]
             rmap[f'skills/{skill_name}'] = (
                 f'| `{pid}` | `skills/{skill_name}` | `{args.version}` | `{args.requires_halo}` | `{surfaces_str}` |'
             )
             sorted_r = [rmap[k] for k in sorted(rmap)]
-            r_lines[r_idxs[0]:r_idxs[-1] + 1] = sorted_r
+            r_lines[data_start:data_end] = sorted_r
             r_out = '\n'.join(r_lines) + '\n'
-            r_out = re.sub(r'### 插件契约基线（\d+ 个）', f'### 插件契约基线（{len(sorted_r)} 个）', r_out)
+            r_out = re.sub(r'^(?P<pad>[ ]{0,3})### 插件契约基线（\d+ 个）[ \t]*$', rf'\g<pad>### 插件契约基线（{len(sorted_r)} 个）', r_out, count=1, flags=re.M)
             r_out = re.sub(r'# \d+ 个已验证插件契约技能', f'# {len(sorted_r)} 个已验证插件契约技能', r_out)
             total_skills = len([p for p in skills_root.iterdir() if p.is_dir() and (p / 'SKILL.md').is_file()])
-            r_out = re.sub(r'## 技能目录（\d+ 个）', f'## 技能目录（{total_skills} 个）', r_out)
+            r_out = re.sub(r'^(?P<pad>[ ]{0,3})## 技能目录（\d+ 个）[ \t]*$', rf'\g<pad>## 技能目录（{total_skills} 个）', r_out, count=1, flags=re.M)
             repo_readme.write_text(r_out, encoding='utf-8')
 
     return {

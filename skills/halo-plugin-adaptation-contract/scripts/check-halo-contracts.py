@@ -29,12 +29,116 @@ def fields(path, errors):
 
 
 def local_ref(base, value, errors):
-    target = (base / value).resolve()
-    if not target.is_relative_to(base.resolve()):
+    raw = str(value or '').strip()
+    if not raw or Path(raw).is_absolute():
         errors.append(f'{base}: reference escapes skill: {value}')
-    elif not target.is_file():
+        return None
+    base_resolved = base.resolve()
+    target = (base / raw).resolve()
+    if not target.is_relative_to(base_resolved):
+        errors.append(f'{base}: reference escapes skill: {value}')
+        return None
+    if not target.is_file():
         errors.append(f'{base}: missing reference: {value}')
+        return None
     return target
+
+
+README_ROW_RE = re.compile(
+    r'^[ ]{0,3}\| `([^`]+)` \| `skills/(halo-plugin-[^`]+)` \| `([^`]+)` \| `([^`]+)` \| `([^`]+)` \|[ \t]*$'
+)
+_PIPE_LINE_RE = re.compile(r'^[ ]{0,3}\|.*\|[ \t]*$')
+_GFM_SEP_CELL_RE = re.compile(r'^:?-{3,}:?$')
+
+
+def _split_gfm_cells(line: str):
+    stripped = line.strip()
+    if not (stripped.startswith('|') and stripped.endswith('|')):
+        return None
+    return [cell.strip() for cell in stripped[1:-1].split('|')]
+
+
+def find_readme_baseline_table(lines):
+    """Locate `### 插件契约基线（N 个）` and validate its contiguous 5-column GFM header, separator, and rows."""
+    # Allow only 0-3 leading spaces per CommonMark (4+ spaces or tabs render as indented code blocks).
+    heading_re = re.compile(r'^[ ]{0,3}### 插件契约基线（(\d+) 个）[ \t]*$')
+    total_re = re.compile(r'^[ ]{0,3}## 技能目录（(\d+) 个）[ \t]*$')
+    fence_re = re.compile(r'^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)$')
+
+    def _step_fence(line, active):
+        fm = fence_re.match(line)
+        if not fm:
+            return active, False
+        seq, rest = fm.group(1), fm.group(2)
+        marker = seq[0]
+        if active is None:
+            if marker == '`' and '`' in rest:
+                return active, False
+            return (marker, len(seq)), True
+        if active[0] == marker and len(seq) >= active[1] and not rest.strip():
+            return None, True
+        return active, False
+
+    heading_idx = None
+    heading_count = None
+    total_count = None
+    active_fence = None
+    for idx, line in enumerate(lines):
+        active_fence, toggled = _step_fence(line, active_fence)
+        if toggled or active_fence is not None:
+            continue
+        tm = total_re.match(line)
+        if tm and total_count is None:
+            total_count = int(tm.group(1))
+        hm = heading_re.match(line)
+        if hm and heading_idx is None:
+            heading_idx = idx
+            heading_count = int(hm.group(1))
+
+    result = {
+        'total_count': total_count,
+        'heading_idx': heading_idx,
+        'heading_count': heading_count,
+        'header_idx': None,
+        'sep_idx': None,
+        'data_start': None,
+        'data_end': None,
+        'table_error': None,
+    }
+    if heading_idx is None:
+        return result
+
+    section_break_re = re.compile(r'^[ ]{0,3}(?:#|---[ \t]*$)')
+    i = heading_idx + 1
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    if i + 1 >= len(lines) or section_break_re.match(lines[i]) or not _PIPE_LINE_RE.match(lines[i]):
+        result['table_error'] = 'README.md: missing GFM baseline table header immediately under `### 插件契约基线（N 个）`'
+        return result
+    header_cells = _split_gfm_cells(lines[i])
+    sep_cells = _split_gfm_cells(lines[i + 1]) if _PIPE_LINE_RE.match(lines[i + 1]) else None
+    if not header_cells or len(header_cells) != 5 or README_ROW_RE.match(lines[i]):
+        result['table_error'] = 'README.md: invalid 5-column baseline table header under `### 插件契约基线（N 个）`'
+        return result
+    if not sep_cells or len(sep_cells) != 5 or any(not _GFM_SEP_CELL_RE.fullmatch(c) for c in sep_cells):
+        result['table_error'] = 'README.md: missing or invalid GFM separator row in baseline table'
+        return result
+
+    data_start = i + 2
+    data_end = data_start
+    while data_end < len(lines):
+        cur = lines[data_end]
+        if not cur.strip() or section_break_re.match(cur) or not _PIPE_LINE_RE.match(cur):
+            break
+        data_end += 1
+
+    result.update({
+        'header_idx': i,
+        'sep_idx': i + 1,
+        'data_start': data_start,
+        'data_end': data_end,
+    })
+    return result
 
 
 def check_readme_table(root, records, errors):
@@ -61,70 +165,28 @@ def check_readme_table(root, records, errors):
         return
 
     lines = text.splitlines()
-    # Allow only 0-3 leading spaces per CommonMark (4+ spaces or tabs render as indented code blocks).
-    heading_re = re.compile(r'^[ ]{0,3}### 插件契约基线（(\d+) 个）[ \t]*$')
-    total_re = re.compile(r'^[ ]{0,3}## 技能目录（(\d+) 个）[ \t]*$')
-    # Match top-level and list-indented Markdown fenced code blocks (any leading whitespace or list marker).
-    fence_re = re.compile(r'^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)$')
-
-    def _step_fence(line, active):
-        fm = fence_re.match(line)
-        if not fm:
-            return active, False
-        seq, rest = fm.group(1), fm.group(2)
-        marker = seq[0]
-        if active is None:
-            # Per CommonMark, backtick info strings cannot contain backticks.
-            if marker == '`' and '`' in rest:
-                return active, False
-            return (marker, len(seq)), True
-        if active[0] == marker and len(seq) >= active[1] and not rest.strip():
-            return None, True
-        return active, False
-
-    heading_idx = None
-    heading_count = None
-    total_count = None
-    active_fence = None
-    for idx, line in enumerate(lines):
-        active_fence, toggled = _step_fence(line, active_fence)
-        if toggled or active_fence is not None:
-            continue
-        tm = total_re.match(line)
-        if tm and total_count is None:
-            total_count = int(tm.group(1))
-        hm = heading_re.match(line)
-        if hm and heading_idx is None:
-            heading_idx = idx
-            heading_count = int(hm.group(1))
-
-    if heading_idx is None:
+    span = find_readme_baseline_table(lines)
+    if span['heading_idx'] is None:
         errors.append('README.md: missing required section heading `### 插件契约基线（N 个）`')
         return
-    if heading_count != len(records):
-        errors.append(f'README.md: plugin baseline heading count={heading_count} != {len(records)}')
+    if span['heading_count'] != len(records):
+        errors.append(f'README.md: plugin baseline heading count={span["heading_count"]} != {len(records)}')
 
     total_skills = len([p for p in root.iterdir() if p.is_dir() and (p / 'SKILL.md').is_file()])
-    if total_count is None:
+    if span['total_count'] is None:
         errors.append('README.md: missing required section heading `## 技能目录（N 个）`')
-    elif total_count != total_skills:
-        errors.append(f'README.md: total skill heading count={total_count} != {total_skills}')
+    elif span['total_count'] != total_skills:
+        errors.append(f'README.md: total skill heading count={span["total_count"]} != {total_skills}')
 
-    # Parse ONLY rows inside `### 插件契约基线（...）` outside code fences and indented code blocks (<=3 leading spaces).
-    row_re = re.compile(
-        r'^[ ]{0,3}\| `([^`]+)` \| `skills/(halo-plugin-[^`]+)` \| `([^`]+)` \| `([^`]+)` \| `([^`]+)` \|[ \t]*$'
-    )
-    section_break_re = re.compile(r'^[ ]{0,3}(?:#|---[ \t]*$)')
+    if span['table_error']:
+        errors.append(span['table_error'])
+        return
+
     rows = {}
-    active_fence = None
-    for line in lines[heading_idx + 1:]:
-        active_fence, toggled = _step_fence(line, active_fence)
-        if toggled or active_fence is not None:
-            continue
-        if section_break_re.match(line):
-            break
-        m = row_re.match(line)
+    for line in lines[span['data_start']:span['data_end']]:
+        m = README_ROW_RE.match(line)
         if not m:
+            errors.append(f'README.md: malformed row inside baseline table: {line.strip()}')
             continue
         pid, sname, ver, req, surfaces = m.groups()
         if sname in rows:
@@ -229,7 +291,7 @@ def inspect(root):
         elif len(set(raw_surfaces)) != len(raw_surfaces):
             errors.append(f'{name}: duplicate token in surfaces')
         contract_path = local_ref(base, d.get('contractReference', 'references/contract.md'), errors)
-        if contract_path.is_file():
+        if contract_path is not None:
             try:
                 c = contract_path.read_text(encoding='utf-8')
             except (OSError, UnicodeError) as exc:
@@ -243,15 +305,20 @@ def inspect(root):
                 errors.append(f'{name}: contract contains unfinished TODO placeholder')
         history_targets = []
         if d.get('historyReference'):
-            history_targets.append(local_ref(base, d['historyReference'], errors))
+            href_main = local_ref(base, d['historyReference'], errors)
+            if href_main is not None:
+                history_targets.append(href_main)
         hist_root = base / 'references/history'
         if hist_root.is_dir():
             for hdir in sorted(p for p in hist_root.iterdir() if p.is_dir()):
                 href = local_ref(base, f'references/history/{hdir.name}/contract.md', errors)
-                if href not in history_targets:
+                if href is not None and href not in history_targets:
                     history_targets.append(href)
         for history in history_targets:
-            h = fields(history.parent / 'SOURCE.md', errors)
+            h_src = local_ref(base, history.parent.relative_to(base.resolve()) / 'SOURCE.md', errors)
+            if h_src is None:
+                continue
+            h = fields(h_src, errors)
             if h.get('version') != history.parent.name:
                 errors.append(f'{name}: historical folder/version mismatch')
             if not h.get('requiresHalo') or not h.get('requirementsEvidence', '').startswith('https://'):

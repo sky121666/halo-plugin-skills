@@ -133,6 +133,7 @@ def build_curl_config(
         f'header = "Accept: {sanitize_curl_value(accept, "accept")}"',
     ]
     if pinned_ip:
+        lines.append('noproxy = "*"')
         lines.append(f'resolve = "{sanitize_curl_value(_format_resolve_entry(host, port or 443, pinned_ip), "resolve")}"')
     is_gh_api = host == 'api.github.com' and port in (None, 443)
     if gh_token and is_gh_api:
@@ -407,6 +408,7 @@ def http_post_json(
         f'data-raw = "{sanitized_body}"',
     ]
     if pinned_ip:
+        lines.append('noproxy = "*"')
         lines.append(f'resolve = "{sanitize_curl_value(_format_resolve_entry(host, port or 443, pinned_ip), "resolve")}"')
     config_text = '\n'.join(lines) + '\n'
 

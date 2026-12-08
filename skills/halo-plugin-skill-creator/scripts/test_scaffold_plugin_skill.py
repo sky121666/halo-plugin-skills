@@ -97,6 +97,20 @@ class ScaffoldPluginSkillTests(unittest.TestCase):
         self.assertIn(r'display_name: "Halo \"Demo\" 插件"', openai_yaml)
         self.assertIn(f'# {before + 1} 个已验证插件契约技能', readme_text)
 
+    def test_scaffold_preserves_readme_sections_when_example_row_appears_later(self):
+        readme = self.repo / 'README.md'
+        sentinel = 'KEEP_THIS_MAINTENANCE_SECTION_INTACT'
+        example_row = '| `Example` | `skills/halo-plugin-example` | `1.0.0` | `>=2.26.0` | `route` |'
+        readme.write_text(
+            readme.read_text(encoding='utf-8') + f'\n## 示例区\n\n{sentinel}\n\n{example_row}\n',
+            encoding='utf-8',
+        )
+        scaffolder.scaffold(self.make_args())
+        updated = readme.read_text(encoding='utf-8')
+        self.assertIn(sentinel, updated)
+        self.assertIn(example_row, updated)
+        self.assertIn('`PluginRssDemo`', updated)
+
 
 if __name__ == '__main__':
     unittest.main()

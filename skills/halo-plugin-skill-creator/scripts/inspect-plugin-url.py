@@ -356,22 +356,26 @@ def inspect_github(owner, repo, gh_token):
         or next((d for d in tree_highlights['docs'] if d.startswith('dev/')), None)
         or ('README.md' if 'README.md' in tree_highlights['docs'] else (tree_highlights['docs'][0] if tree_highlights['docs'] else 'README.md'))
     )
-    pid = manifest_info.get('haloPluginId') or repo
+    manifest_pid = manifest_info.get('haloPluginId')
+    pid = manifest_pid or repo
+    pid_verified = bool(manifest_path and manifest_pid)
     slug = suggest_slug(repo if repo != pid else pid)
     aliases = sorted({pid, repo}, key=lambda x: (x != pid, x))
     manifest_url = (
         f'{upstream}/blob/{commit}/{manifest_path}'
         if manifest_path
-        else f'{upstream}/tree/{commit}'
+        else None
     )
 
-    return {
+    result = {
         'sourceKind': 'github',
         'upstream': upstream,
         'suggestedSkillName': f'halo-plugin-{slug}',
         'suggestedSlug': slug,
         'haloPluginId': pid,
         'haloPluginAliases': aliases,
+        'pluginIdSource': 'plugin-yaml' if pid_verified else 'github-repo-name',
+        'pluginIdNeedsVerification': not pid_verified,
         'displayName': manifest_info.get('displayName'),
         'version': best['version'],
         'sourceRef': best['tag'],
@@ -384,6 +388,7 @@ def inspect_github(owner, repo, gh_token):
         'candidateSurfaces': candidate_surfaces,
         'keyFilesToReview': tree_highlights,
     }
+    return result
 
 
 def inspect_halo_store(app_id, gh_token, allow_incomplete=False):

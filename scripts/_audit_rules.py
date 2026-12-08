@@ -129,3 +129,272 @@ SHELL_EXEC_FLAGS = frozenset({'-c', '/c', '-lc', '-ic', '-e', '-enc', '-encodedc
 DANGEROUS_DYNAMIC_MODULES = frozenset({'os', 'builtins', 'subprocess', 'importlib', 'socket', 'ctypes', 'pickle', 'marshal', 'urllib.request', 'http.client', 'pty'})
 UNSAFE_CURL_FLAGS = frozenset({'-k', '--insecure', '--location-trusted'})
 FIELD_RE = re.compile(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', re.M)
+HEX_SHA40_RE = re.compile(r'^[0-9a-f]{40}$')
+_YAML_FALSE_BOOL = frozenset({'false', 'False', 'FALSE'})
+
+
+def _strip_yaml_comment(line: str) -> str:
+    quote = None
+    i, n = 0, len(line)
+    while i < n:
+        ch = line[i]
+        if quote:
+            if ch == '\\' and quote == '"' and i + 1 < n:
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+        elif ch in ('"', "'"):
+            quote = ch
+        elif ch == '#' and (i == 0 or line[i - 1] in (' ', '\t', ',', '[', '{', ']')):
+            return line[:i]
+        i += 1
+    return line
+
+
+def _split_top_level_flow(inner: str) -> list:
+    items, buf, depth, quote = [], [], 0, None
+    i, n = 0, len(inner)
+    while i < n:
+        ch = inner[i]
+        if quote:
+            buf.append(ch)
+            if ch == '\\' and quote == '"' and i + 1 < n:
+                i += 1
+                buf.append(inner[i])
+            elif ch == quote:
+                quote = None
+        elif ch in ('"', "'"):
+            quote = ch
+            buf.append(ch)
+        elif ch in '[{':
+            depth += 1
+            buf.append(ch)
+        elif ch in ']}':
+            depth = max(0, depth - 1)
+            buf.append(ch)
+        elif ch == ',' and depth == 0:
+            part = ''.join(buf).strip()
+            if part:
+                items.append(part)
+            buf = []
+        else:
+            buf.append(ch)
+        i += 1
+    part = ''.join(buf).strip()
+    if part:
+        items.append(part)
+    return items
+
+
+def _collect_balanced_flow(lines: list, start_idx: int, initial: str):
+    """Collect a single- or multi-line YAML flow collection `[...]` or `{...}` cleanly."""
+    open_ch = initial[0]
+    close_ch = ']' if open_ch == '[' else '}'
+    chunks = []
+    depth, quote = 0, None
+    idx = start_idx
+    cur = initial
+    while True:
+        buf = []
+        i, n = 0, len(cur)
+        while i < n:
+            ch = cur[i]
+            buf.append(ch)
+            if quote:
+                if ch == '\\' and quote == '"' and i + 1 < n:
+                    i += 1
+                    buf.append(cur[i])
+                elif ch == quote:
+                    quote = None
+            elif ch in ('"', "'"):
+                quote = ch
+            elif ch == open_ch:
+                depth += 1
+            elif ch == close_ch:
+                depth -= 1
+                if depth == 0:
+                    chunks.append(''.join(buf))
+                    return ''.join(chunks), idx
+            i += 1
+        chunks.append(''.join(buf))
+        idx += 1
+        if idx >= len(lines):
+            return None, idx - 1
+        cur = _strip_yaml_comment(lines[idx]).strip()
+
+
+def _unquote_yaml_key(tok: str) -> str:
+    s = tok.strip()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'"):
+        return s[1:-1].strip()
+    return s
+
+
+def extract_workflow_events(lines: list) -> set:
+    """Extract normalized GitHub Actions `on` events (scalar, single/multi-line flow, block list/map)."""
+    events = set()
+    in_on = False
+    on_child_indent = None
+
+    def _ingest_flow(blob: str):
+        if not blob or len(blob) < 2:
+            return
+        is_map = blob[0] == '{'
+        for item in _split_top_level_flow(blob[1:-1]):
+            raw = item.split(':', 1)[0] if is_map else item
+            ev = _unquote_yaml_key(raw).lower()
+            if ev:
+                events.add(ev)
+
+    idx, total = 0, len(lines)
+    while idx < total:
+        line = lines[idx]
+        stripped = _strip_yaml_comment(line).strip()
+        if not stripped:
+            idx += 1
+            continue
+        indent = len(line) - len(line.lstrip(' \t'))
+        if indent == 0:
+            in_on = False
+            on_child_indent = None
+            m_on = re.match(r'^(?:["\']?on["\']?)\s*:\s*(.*)$', stripped)
+            if m_on:
+                rest = m_on.group(1).strip()
+                if not rest:
+                    in_on = True
+                elif rest[0] in '[{':
+                    blob, idx = _collect_balanced_flow(lines, idx, rest)
+                    _ingest_flow(blob)
+                else:
+                    ev = _unquote_yaml_key(rest).lower()
+                    if ev:
+                        events.add(ev)
+            idx += 1
+            continue
+
+        if in_on:
+            if on_child_indent is None and stripped[0] in '[{':
+                blob, idx = _collect_balanced_flow(lines, idx, stripped)
+                _ingest_flow(blob)
+                in_on = False
+                idx += 1
+                continue
+            if on_child_indent is None or indent < on_child_indent:
+                on_child_indent = indent
+            if indent == on_child_indent:
+                if stripped.startswith('-'):
+                    ev = _unquote_yaml_key(stripped[1:]).lower()
+                    if ev:
+                        events.add(ev)
+                elif ':' in stripped:
+                    ev = _unquote_yaml_key(stripped.split(':', 1)[0]).lower()
+                    if ev:
+                        events.add(ev)
+        idx += 1
+    return events
+
+
+def has_policy_allow_implicit_false(yaml_text: str) -> bool:
+    """Verify unquoted YAML boolean `allow_implicit_invocation: false` strictly under top-level `policy:`."""
+    lines = yaml_text.splitlines()
+    in_policy = False
+    child_indent = None
+    found_false = False
+    policy_blocks = 0
+
+    def _check_bool_val(raw_val: str) -> bool:
+        nonlocal found_false
+        v = raw_val.strip()
+        if v not in _YAML_FALSE_BOOL:
+            return False
+        if found_false:
+            return False
+        found_false = True
+        return True
+
+    idx, total = 0, len(lines)
+    while idx < total:
+        line = lines[idx]
+        stripped = _strip_yaml_comment(line).strip()
+        if not stripped:
+            idx += 1
+            continue
+        indent = len(line) - len(line.lstrip(' \t'))
+        if indent == 0:
+            in_policy = False
+            child_indent = None
+            key, sep, rest = stripped.partition(':')
+            if sep and _unquote_yaml_key(key) == 'policy':
+                policy_blocks += 1
+                if policy_blocks > 1:
+                    return False
+                rest_s = rest.strip()
+                if not rest_s:
+                    in_policy = True
+                elif rest_s.startswith('{'):
+                    blob, idx = _collect_balanced_flow(lines, idx, rest_s)
+                    if not blob:
+                        return False
+                    for item in _split_top_level_flow(blob[1:-1]):
+                        fk, fsep, fv = item.partition(':')
+                        if fsep and _unquote_yaml_key(fk) == 'allow_implicit_invocation':
+                            if not _check_bool_val(fv):
+                                return False
+                else:
+                    return False
+            idx += 1
+            continue
+
+        if in_policy:
+            if child_indent is None and stripped.startswith('{'):
+                blob, idx = _collect_balanced_flow(lines, idx, stripped)
+                if not blob:
+                    return False
+                for item in _split_top_level_flow(blob[1:-1]):
+                    fk, fsep, fv = item.partition(':')
+                    if fsep and _unquote_yaml_key(fk) == 'allow_implicit_invocation':
+                        if not _check_bool_val(fv):
+                            return False
+                in_policy = False
+                idx += 1
+                continue
+            if child_indent is None or indent < child_indent:
+                child_indent = indent
+            if indent == child_indent:
+                key, sep, rest = stripped.partition(':')
+                if sep and _unquote_yaml_key(key) == 'allow_implicit_invocation':
+                    if not _check_bool_val(rest):
+                        return False
+        idx += 1
+    return found_false
+
+
+def iter_html_comments_linear(text: str):
+    """Single-pass strict O(N) HTML/Thymeleaf comment scanner with running 1-based line numbers."""
+    pos, n = 0, len(text)
+    line_no, counted_to = 1, 0
+    no_th_end = False
+    while pos < n:
+        start = text.find('<!--', pos)
+        if start == -1:
+            break
+        line_no += text.count('\n', counted_to, start)
+        counted_to = start
+        k = start + 4
+        while k < n and text[k] in (' ', '\t'):
+            k += 1
+        if text.startswith('/*', k) and not no_th_end:
+            end_th = text.find('*/-->', k + 2)
+            if end_th == -1:
+                no_th_end = True
+            else:
+                yield line_no, text[start:end_th + 5], False, True
+                pos = end_th + 5
+                continue
+        end = text.find('-->', start + 4)
+        if end == -1:
+            yield line_no, text[start:], True, False
+            break
+        yield line_no, text[start:end + 3], False, False
+        pos = end + 3

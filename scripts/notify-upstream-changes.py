@@ -206,8 +206,54 @@ def _truncate_utf8_bytes(text: str, max_bytes: int, suffix: str = '\n…(已截�
     return trimmed + suffix
 
 
+def _fit_json_wire_bytes(text: str, build_fn, max_wire_bytes: int, suffix: str = '\n…(已截断)') -> dict:
+    """Trim `text` so `json.dumps(payload, ensure_ascii=True)` stays strictly within `max_wire_bytes`."""
+    payload = build_fn(text)
+    if len(json.dumps(payload, ensure_ascii=True).encode('utf-8')) <= max_wire_bytes:
+        return payload
+    lo, hi = 0, len(text)
+    best = build_fn(suffix)
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        cand_text = text[:mid].rstrip() + suffix
+        cand_payload = build_fn(cand_text)
+        if len(json.dumps(cand_payload, ensure_ascii=True).encode('utf-8')) <= max_wire_bytes:
+            best = cand_payload
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return best
+
+
+def _safe_code_token(val) -> str:
+    if isinstance(val, bool) or val is None:
+        return '?'
+    if isinstance(val, int):
+        return str(val)
+    text = str(val).strip()
+    return text if re.fullmatch(r'[A-Za-z0-9._-]{1,32}', text) else '?'
+
+
+def _scrub_webhook_url(text: str, webhook_url: str) -> str:
+    if not webhook_url:
+        return text
+    out = str(text).replace(webhook_url, '[REDACTED_WEBHOOK]')
+    import urllib.parse
+    parts = urllib.parse.urlsplit(webhook_url)
+    for secret in (
+        parts.path + (f'?{parts.query}' if parts.query else ''),
+        parts.path if len(parts.path) > 1 else '',
+        parts.query,
+        parts.username or '',
+        parts.password or '',
+    ):
+        if secret and len(secret) > 1:
+            out = out.replace(secret, '[REDACTED]')
+    return out
+
+
 def build_webhook_payload(summary: dict, fmt: str) -> dict:
-    """Format a notification summary enforcing per-provider UTF-8 byte / character limits."""
+    """Format a notification summary enforcing per-provider UTF-8 and final JSON wire byte limits."""
     title = summary['title']
     subtitle = summary['subtitle']
     body = summary['body']
@@ -235,10 +281,12 @@ def build_webhook_payload(summary: dict, fmt: str) -> dict:
             'group': 'halo-plugin-skills',
         }
     if fmt == 'feishu':
-        return {
-            'msg_type': 'text',
-            'content': {'text': _truncate_utf8_bytes(markdown, 16000)},
-        }
+        # Feishu custom bot enforces a 20 KB (20,480-byte) total JSON request body limit.
+        return _fit_json_wire_bytes(
+            markdown,
+            lambda t: {'msg_type': 'text', 'content': {'text': t}},
+            max_wire_bytes=20000,
+        )
     if fmt == 'dingtalk':
         return {
             'msgtype': 'markdown',
@@ -262,7 +310,7 @@ def build_webhook_payload(summary: dict, fmt: str) -> dict:
 
 
 def validate_webhook_response(fmt: str, http_code: int, resp_body: str) -> None:
-    """Validate provider application-level acknowledgment inside HTTP 2xx responses."""
+    """Validate explicit provider acknowledgment without echoing raw response text (prevents secret leaks)."""
     text = (resp_body or '').strip()
     if fmt in {'wecom', 'dingtalk'}:
         if not text:
@@ -271,8 +319,9 @@ def validate_webhook_response(fmt: str, http_code: int, resp_body: str) -> None:
             data = json.loads(text)
         except json.JSONDecodeError as exc:
             raise RuntimeError(f'{fmt} webhook returned non-JSON response (HTTP {http_code})') from exc
-        if not isinstance(data, dict) or data.get('errcode') != 0:
-            raise RuntimeError(f'{fmt} webhook rejected message: errcode={data.get("errcode") if isinstance(data, dict) else "?"} errmsg={_clean_text(data.get("errmsg", "") if isinstance(data, dict) else text, 160)}')
+        errcode = data.get('errcode') if isinstance(data, dict) else None
+        if not isinstance(data, dict) or isinstance(errcode, bool) or errcode != 0:
+            raise RuntimeError(f'{fmt} webhook rejected message (HTTP {http_code}, errcode={_safe_code_token(errcode)})')
         return
     if fmt == 'feishu':
         if not text:
@@ -281,28 +330,32 @@ def validate_webhook_response(fmt: str, http_code: int, resp_body: str) -> None:
             data = json.loads(text)
         except json.JSONDecodeError as exc:
             raise RuntimeError(f'feishu webhook returned non-JSON response (HTTP {http_code})') from exc
-        code = data.get('code', data.get('StatusCode')) if isinstance(data, dict) else None
-        if code != 0:
-            msg = data.get('msg', data.get('StatusMessage', '')) if isinstance(data, dict) else text
-            raise RuntimeError(f'feishu webhook rejected message: code={code} msg={_clean_text(msg, 160)}')
+        raw_code = data.get('code', data.get('StatusCode')) if isinstance(data, dict) else None
+        if isinstance(raw_code, bool) or raw_code != 0:
+            raise RuntimeError(f'feishu webhook rejected message (HTTP {http_code}, code={_safe_code_token(raw_code)})')
         return
     if fmt == 'bark':
-        if text:
-            try:
-                data = json.loads(text)
-            except json.JSONDecodeError as exc:
-                raise RuntimeError(f'bark webhook returned non-JSON response (HTTP {http_code})') from exc
-            if isinstance(data, dict) and data.get('code') not in (None, 200):
-                raise RuntimeError(f'bark webhook rejected message: code={data.get("code")} message={_clean_text(data.get("message", ""), 160)}')
+        if not text:
+            raise RuntimeError(f'bark webhook returned empty body (HTTP {http_code})')
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f'bark webhook returned non-JSON response (HTTP {http_code})') from exc
+        bcode = data.get('code') if isinstance(data, dict) else None
+        if not isinstance(data, dict) or isinstance(bcode, bool) or bcode != 200:
+            raise RuntimeError(f'bark webhook rejected message (HTTP {http_code}, code={_safe_code_token(bcode)})')
         return
     if fmt == 'slack':
-        if text and text.lower() != 'ok':
-            try:
-                data = json.loads(text)
-            except json.JSONDecodeError:
-                raise RuntimeError(f'slack webhook rejected message: {_clean_text(text, 160)}')
-            if isinstance(data, dict) and data.get('ok') is False:
-                raise RuntimeError(f'slack webhook rejected message: {_clean_text(data.get("error", ""), 160)}')
+        if not text:
+            raise RuntimeError(f'slack webhook returned empty body (HTTP {http_code})')
+        if text.lower() == 'ok':
+            return
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f'slack webhook rejected message (HTTP {http_code})') from exc
+        if not isinstance(data, dict) or data.get('ok') is not True:
+            raise RuntimeError(f'slack webhook rejected message (HTTP {http_code}, ok=false)')
         return
     if text:
         try:
@@ -310,7 +363,7 @@ def validate_webhook_response(fmt: str, http_code: int, resp_body: str) -> None:
         except json.JSONDecodeError:
             return
         if isinstance(data, dict) and data.get('ok') is False:
-            raise RuntimeError(f'{fmt} webhook returned ok=false: {_clean_text(data.get("error", ""), 160)}')
+            raise RuntimeError(f'{fmt} webhook returned ok=false (HTTP {http_code})')
 
 
 def send_desktop_notification(summary: dict, timeout: int = 8) -> str:
@@ -515,7 +568,7 @@ def main(argv=None) -> int:
             payload = build_webhook_payload(summary, args.webhook_format)
             send_webhook_notification(webhook_url, payload, fmt=args.webhook_format)
         except Exception as exc:
-            safe_err = str(exc).replace(webhook_url, '[REDACTED_WEBHOOK]')
+            safe_err = _scrub_webhook_url(str(exc), webhook_url)
             delivery_errors.append(f'webhook: {safe_err}')
 
     if delivery_errors:

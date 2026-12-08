@@ -264,10 +264,11 @@ class _ReleaseDetailSectionParser(HTMLParser):
         elif 'markdown-body' in cls.split():
             self._md_tag = t
             self._md_depth = 1
-        for k in ('href', 'aria-label', 'title', 'download'):
-            v = am.get(k)
-            if v and '.jar' in v.lower():
-                self.attr_parts.append(v)
+        if self._md_depth == 0:
+            for k in ('href', 'aria-label', 'title', 'download'):
+                v = am.get(k)
+                if v and '.jar' in v.lower():
+                    self.attr_parts.append(v)
         if t == 'a' and self._header_depth > 0 and self._md_depth == 0 and not self.has_explicit_version:
             aria = ' '.join((am.get('aria-label') or '').split()).strip()
             if aria.startswith('版本号'):
@@ -279,7 +280,7 @@ class _ReleaseDetailSectionParser(HTMLParser):
                         self.explicit_version_raw = m.group(1).strip()
 
     def handle_data(self, data):
-        if self._section_depth > 0 and data:
+        if self._section_depth > 0 and self._md_depth == 0 and data:
             self.text_parts.append(data)
 
     def handle_endtag(self, tag):
@@ -296,16 +297,16 @@ class _ReleaseDetailSectionParser(HTMLParser):
                 self._md_tag = None
 
 
-def extract_halo_store_release_version(page_html, plugin_id=None, release_slug=None):
-    """Extract release version from a Halo Store release detail page using strict whole-token rules.
+def extract_halo_store_release_version_info(page_html, plugin_id=None, release_slug=None):
+    """Return `(kind, value, explicit_non_semver)` for a Halo Store release detail page.
 
-    Priority order (never leaks the app-level sidebar version onto older releases and never
-    fabricates a plugin version from an unmatched generic dependency JAR):
+    Priority order (never leaks the app-level sidebar or `.markdown-body` release notes onto
+    version fallback, and never fabricates a version from an unmatched generic dependency JAR):
     0. Authoritative release header `aria-label="版本号: ..."` inside `<section aria-label="应用版本详情">`
     1. Release-specific `<title>` ("应用版本：... X.Y.Z - Halo")
-    2. Exact `plugin_id`-matched `.jar` asset (scoped to detail section when present)
-    3. Explicit labeled version ("应用版本"/"版本"/"Version"/"Release"), excluding "Halo 版本" and comparisons
-       (scoped to detail section when present)
+    2. Exact `plugin_id`-matched `.jar` asset (outside `.markdown-body` when detail section exists)
+    3. Explicit labeled version ("应用版本"/"版本"/"Version"/"Release"), excluding "Halo 版本" and
+       comparisons (outside `.markdown-body` when detail section exists)
     """
     raw_html = str(page_html or '')
     detail_parser = _ReleaseDetailSectionParser(release_slug=release_slug)
@@ -313,7 +314,8 @@ def extract_halo_store_release_version(page_html, plugin_id=None, release_slug=N
     detail_parser.close()
 
     if detail_parser.has_explicit_version:
-        return classify_version_token(detail_parser.explicit_version_raw.rstrip(_TRAILING_PUNCT))
+        kind, val = classify_version_token(detail_parser.explicit_version_raw.rstrip(_TRAILING_PUNCT))
+        return kind, val, (kind is None)
 
     title_text = extract_title_text(raw_html)
     if title_text:
@@ -324,14 +326,15 @@ def extract_halo_store_release_version(page_html, plugin_id=None, release_slug=N
             if parts:
                 kind, val = classify_version_token(parts[-1].rstrip(_TRAILING_PUNCT))
                 if kind is not None:
-                    return kind, val
+                    return kind, val, False
 
     jar_source = ' '.join(detail_parser.text_parts + detail_parser.attr_parts) if detail_parser.found else raw_html
     if plugin_id:
         target = plugin_id.strip().lower()
         for name, ver in iter_jar_filenames(jar_source):
             if name.lower() == target:
-                return classify_version_token(ver)
+                kind, val = classify_version_token(ver)
+                return kind, val, False
 
     text_flat = (
         re.sub(r'\s+', ' ', ' '.join(detail_parser.text_parts))
@@ -348,9 +351,17 @@ def extract_halo_store_release_version(page_html, plugin_id=None, release_slug=N
             continue
         kind, val = classify_version_token(raw_tok.rstrip(_TRAILING_PUNCT))
         if kind is not None:
-            return kind, val
+            return kind, val, False
 
-    return None, None
+    return None, None, False
+
+
+def extract_halo_store_release_version(page_html, plugin_id=None, release_slug=None):
+    """Extract `(kind, value)` release version from a Halo Store release detail page."""
+    kind, val, _ = extract_halo_store_release_version_info(
+        page_html, plugin_id=plugin_id, release_slug=release_slug
+    )
+    return kind, val
 
 
 def collect_all_release_entries(start_url, first_page_html, fetch_fn, app_id=None, max_pages=10):
@@ -415,12 +426,13 @@ def parse_halo_store_releases(
 
     stable_candidates = []
     seen_prereleases = []
-    unverified_higher = []  # (listed_ver, listed_tuple, detail_url, reason)
+    unverified_higher = []    # (listed_ver, listed_tuple, detail_url, reason)
+    unverified_unranked = []  # (detail_url, reason)
 
     def _verify_entry(entry):
         detail_url = f'{base_store_url}/releases/{entry["slug"]}'
         _, detail_html = fetch_fn(detail_url)
-        kind, value = extract_halo_store_release_version(
+        kind, value, explicit_non_semver = extract_halo_store_release_version_info(
             detail_html, plugin_id=plugin_id, release_slug=entry['slug']
         )
         if kind == 'stable':
@@ -442,6 +454,13 @@ def parse_halo_store_releases(
             })
         elif kind == 'prerelease':
             seen_prereleases.append(value)
+            if entry['kind'] == 'stable':
+                unverified_higher.append((
+                    entry['value'][0],
+                    entry['value'][1],
+                    detail_url,
+                    f'listing advertised stable {entry["value"][0]} but detail page reported pre-release {value}',
+                ))
         elif entry['kind'] == 'stable':
             unverified_higher.append((
                 entry['value'][0],
@@ -449,6 +468,8 @@ def parse_halo_store_releases(
                 detail_url,
                 'detail page version could not be parsed',
             ))
+        elif not explicit_non_semver:
+            unverified_unranked.append((detail_url, 'unranked release detail page version could not be parsed'))
 
     if entries and app_id:
         ranked_stable = sorted(
@@ -514,6 +535,9 @@ def parse_halo_store_releases(
         if unverified_higher:
             lver, _, durl, reason = max(unverified_higher, key=lambda x: x[1])
             raise RuntimeError(f'Unverified Halo Store release {lver} ({durl}): {reason}')
+        if unverified_unranked:
+            durl, reason = unverified_unranked[0]
+            raise RuntimeError(f'Incomplete Halo Store release coverage at {durl}: {reason}')
         if seen_prereleases:
             raise RuntimeError(
                 f'Only pre-release versions found ({", ".join(seen_prereleases[:3])}) at {store_or_releases_url}'
@@ -526,6 +550,12 @@ def parse_halo_store_releases(
         lver, _, durl, reason = max(blocking, key=lambda x: x[1])
         raise RuntimeError(
             f'Unverified Halo Store release {lver} ({durl}): {reason}; '
+            f'refusing to report version {best["version"]}'
+        )
+    if unverified_unranked:
+        durl, reason = unverified_unranked[0]
+        raise RuntimeError(
+            f'Incomplete Halo Store release coverage at {durl}: {reason}; '
             f'refusing to report version {best["version"]}'
         )
     return best

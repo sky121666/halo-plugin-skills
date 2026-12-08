@@ -114,6 +114,7 @@ def discover_managed_plugins(skills_root: Path):
             'pluginId': fields.get('haloPluginId'),
             'sourceKind': fields.get('sourceKind'),
             'baselineVersion': base_ver,
+            'baselineCommit': _valid_sha(fields.get('sourceCommit')),
             'recordedLatestVersion': fields.get('latestVersion'),
             'sourceRef': fields.get('sourceRef') or None,
             'upstream': fields.get('upstream'),
@@ -230,6 +231,17 @@ def check_github_plugin(item, inspector, gh_token=None):
     if not _valid_sha(best.get('commit')):
         raise RuntimeError(f'Missing valid 40-char commit SHA for tag {best["tag"]} on {owner}/{repo}')
 
+    baseline_commit = _valid_sha(item.get('baselineCommit') or item.get('sourceCommit'))
+    if best['tuple'] < base_parsed[1]:
+        raise RuntimeError(
+            f'Upstream version regression for {owner}/{repo}: '
+            f'latest tag {best["version"]} ({best["tag"]}) is lower than baseline {base_ver} (possible retracted release)'
+        )
+    if best['tuple'] == base_parsed[1] and baseline_commit and best['commit'] != baseline_commit:
+        raise RuntimeError(
+            f'Tag commit SHA drift for {owner}/{repo} {best["tag"]} ({best["version"]}): '
+            f'upstream {best["commit"][:12]} != baseline {baseline_commit[:12]}'
+        )
     has_update = best['tuple'] > base_parsed[1]
 
     return {
@@ -237,6 +249,7 @@ def check_github_plugin(item, inspector, gh_token=None):
         'pluginId': item['pluginId'],
         'sourceKind': item['sourceKind'],
         'baselineVersion': base_ver,
+        'baselineCommit': baseline_commit,
         'recordedLatestVersion': item.get('recordedLatestVersion'),
         'upstreamVersion': best['version'],
         'upstreamRef': best['tag'],
@@ -272,6 +285,11 @@ def check_official_distribution_plugin(item, inspector):
         _fetch,
         plugin_id=item.get('pluginId'),
     )
+    if best['tuple'] < base_parsed[1]:
+        raise RuntimeError(
+            f'Upstream version regression at {url}: '
+            f'latest Halo Store release {best["version"]} is lower than baseline {base_ver} (possible retracted release)'
+        )
     has_update = best['tuple'] > base_parsed[1]
 
     return {

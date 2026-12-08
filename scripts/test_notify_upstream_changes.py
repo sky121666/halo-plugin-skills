@@ -175,15 +175,48 @@ class DeliverySecurityTests(unittest.TestCase):
         self.assertNotIn('-L', cmd)
         self.assertNotIn('secret-token-xyz-999', ' '.join(cmd))
         self.assertIn(b'request = "POST"', ok_proc.stdin.captured)
+        self.assertIn(b'noproxy = "*"', ok_proc.stdin.captured)
         self.assertIn(b'resolve = "hooks.example.com:443:93.184.216.34"', ok_proc.stdin.captured)
 
-        # Provider application-level rejection inside HTTP 200 must raise
-        rej_proc = _FakeProc(stdout_bytes=b'{"errcode":40058,"errmsg":"content exceed max length"}', http_code=200)
+        # Provider application-level rejection inside HTTP 200 must raise WITHOUT echoing raw errmsg/secrets
+        rej_proc = _FakeProc(stdout_bytes=b'{"errcode":40058,"errmsg":"echo /hook/secret-token-xyz-999"}', http_code=200)
         with mock.patch.object(http_safe.socket, 'getaddrinfo', return_value=_PUBLIC_DNS), \
              mock.patch.object(http_safe.subprocess, 'Popen', return_value=rej_proc):
             with self.assertRaises(RuntimeError) as ctx:
                 notifier.send_webhook_notification(secret_url, {'a': 1}, http_safe=http_safe, fmt='wecom')
         self.assertIn('40058', str(ctx.exception))
+        self.assertNotIn('secret-token-xyz-999', str(ctx.exception))
+
+        # Feishu long Chinese payload serialized with ensure_ascii=True must stay strictly under 20 KB
+        big_summary = {
+            'status': 'updates', 'title': 't', 'subtitle': 's', 'body': 'b',
+            'markdown': '中文通知内容' * 1200,
+            'checkedAt': '2026-12-08T00:00:00Z', 'totalPlugins': 1,
+            'updatesCount': 1, 'errorCount': 0, 'storeErrorCount': 0,
+        }
+        feishu_payload = notifier.build_webhook_payload(big_summary, 'feishu')
+        wire_len = len(json.dumps(feishu_payload, ensure_ascii=True).encode('utf-8'))
+        self.assertLessEqual(wire_len, 20000)
+
+        # Slack and Bark must reject empty HTTP 200 and `{}`; boolean False must NOT match numeric 0
+        for fmt_bad, body_bad in (
+            ('slack', ''), ('slack', '{}'), ('slack', '{"ok":false}'),
+            ('bark', ''), ('bark', '{}'), ('bark', '{"code":400}'),
+            ('wecom', '{"errcode":false}'), ('feishu', '{"code":false}'),
+        ):
+            with self.assertRaises(RuntimeError, msg=f'{fmt_bad}:{body_bad}'):
+                notifier.validate_webhook_response(fmt_bad, 200, body_bad)
+        notifier.validate_webhook_response('slack', 200, 'ok')
+        notifier.validate_webhook_response('slack', 200, '{"ok":true}')
+        notifier.validate_webhook_response('bark', 200, '{"code":200}')
+
+        # Partial path/query scrubbing strips webhook secrets even without full URL match
+        scrubbed = notifier._scrub_webhook_url(
+            'gateway rejected /services/SECRET_PATH?key=TOK999',
+            'https://hooks.example.com/services/SECRET_PATH?key=TOK999',
+        )
+        self.assertNotIn('SECRET_PATH', scrubbed)
+        self.assertNotIn('TOK999', scrubbed)
 
         feishu_rej = _FakeProc(stdout_bytes=b'{"code":19001,"msg":"bad sign"}', http_code=200)
         with mock.patch.object(http_safe.socket, 'getaddrinfo', return_value=_PUBLIC_DNS), \

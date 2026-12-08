@@ -125,8 +125,12 @@ def build_triage_markdown(url: str, probe: dict, existing_records: list, alias_m
         cur_t, new_t = parse_semver(cur_ver), parse_semver(ver)
         if cur_t and new_t and new_t > cur_t:
             status_line = f'🔄 **已纳管插件发现上游新版**：`{cur_ver}` → **`{ver}`**（对应技能 `{matched["skill"]}`）'
-        else:
+        elif cur_t and new_t and new_t == cur_t:
             status_line = f'✅ **该插件已在活跃索引中且基线一致**：`{matched["skill"]}`（基线 `{cur_ver}`）'
+        elif cur_t and new_t and new_t < cur_t:
+            status_line = f'⚠️ **探测版本低于当前基线（疑似撤回发版）**：探测 `{ver}` < 基线 `{cur_ver}`（对应技能 `{matched["skill"]}`）'
+        else:
+            status_line = f'⚠️ **该插件已在活跃索引中，但上游版本暂未核实**：`{matched["skill"]}`（基线 `{cur_ver}`，探测 `{ver}`）'
     else:
         status_line = f'🆕 **待纳管新插件**：建议技能目录 `skills/halo-plugin-{slug}`'
 
@@ -230,7 +234,7 @@ def run_scaffold_branch(issue_number: int, issue_body: str):
     slug = probe['suggestedSlug']
     pid = probe['haloPluginId']
     ver = probe.get('version')
-    req = probe.get('requiresHalo') or '>=2.20.0'
+    req = (probe.get('requiresHalo') or '').strip()
     if not ver:
         raise RuntimeError(f'Could not resolve exact X.Y.Z version for {url}')
 
@@ -248,6 +252,16 @@ def run_scaffold_branch(issue_number: int, issue_body: str):
         raise RuntimeError(
             f'Probed plugin ID {pid!r} is inferred from {probe.get("pluginIdSource")!r} and unverified; '
             'verify real metadata.name from plugin.yaml and run scaffold-plugin-skill.py manually.'
+        )
+    if probe.get('sourceKind') == 'github' and not probe.get('manifestUrl'):
+        raise RuntimeError(
+            f'Could not locate pinned plugin.yaml manifest for {url}; '
+            'verify canonical metadata.name and spec.requires manually before scaffolding.'
+        )
+    if not req:
+        raise RuntimeError(
+            f'Could not resolve exact requiresHalo constraint from pinned manifest/evidence for {url}; '
+            'verify spec.requires and run scaffold-plugin-skill.py manually.'
         )
 
     surfaces = probe.get('candidateSurfaces') or ['route']

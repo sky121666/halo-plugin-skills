@@ -193,6 +193,50 @@ class RepoPurityAndBotTests(unittest.TestCase):
             self.assertTrue(any('local-windows-path' in e for e in errs))
             self.assertTrue(any('symlink directory' in e for e in errs))
 
+    def test_triage_distinguishes_downgrade_and_unknown_and_scaffold_requires_manifest_and_halo(self):
+        existing = [{'skill': 'halo-plugin-demo', 'pluginId': 'demo', 'documentationBaseline': '2.0.0'}]
+        md_down = bot.build_triage_markdown(
+            'https://github.com/o/demo',
+            {'sourceKind': 'github', 'haloPluginId': 'demo', 'suggestedSlug': 'demo', 'version': '1.5.0'},
+            existing,
+        )
+        self.assertIn('低于当前基线', md_down)
+        self.assertNotIn('基线一致', md_down)
+
+        md_unk = bot.build_triage_markdown(
+            'https://github.com/o/demo',
+            {'sourceKind': 'github', 'haloPluginId': 'demo', 'suggestedSlug': 'demo', 'version': None},
+            existing,
+        )
+        self.assertIn('暂未核实', md_unk)
+        self.assertNotIn('基线一致', md_unk)
+
+        for bad_probe, needle in (
+            ({
+                'sourceKind': 'github', 'haloPluginId': 'brandnew', 'suggestedSlug': 'brandnew',
+                'version': '1.0.0', 'requiresHalo': '>=2.26.0', 'manifestUrl': None,
+                'upstream': 'https://github.com/o/brandnew',
+            }, 'plugin.yaml'),
+            ({
+                'sourceKind': 'github', 'haloPluginId': 'brandnew', 'suggestedSlug': 'brandnew',
+                'version': '1.0.0', 'requiresHalo': None,
+                'manifestUrl': 'https://github.com/o/brandnew/blob/' + ('a' * 40) + '/plugin.yaml',
+                'upstream': 'https://github.com/o/brandnew',
+            }, 'requiresHalo'),
+        ):
+            fake_insp = mock.Mock()
+            fake_insp.inspect_url.return_value = bad_probe
+            fake_chk = mock.Mock()
+            fake_chk.inspect.return_value = {'records': []}
+            fake_scf = mock.Mock()
+            fake_scf.load_existing_aliases.return_value = {}
+            with mock.patch.object(bot, 'load_module', side_effect=lambda n, _p: {'inspect_url': fake_insp, 'check_contracts': fake_chk, 'scaffold_skill': fake_scf}[n]), \
+                 mock.patch.object(bot.subprocess, 'check_call') as git_mock:
+                with self.assertRaises(RuntimeError) as ctx:
+                    bot.run_scaffold_branch(101, 'https://github.com/o/brandnew')
+                self.assertIn(needle, str(ctx.exception))
+                git_mock.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()

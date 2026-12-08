@@ -38,12 +38,21 @@
 - 扩展点注册（`extensions.yaml`）：
   - `katex-post-injection` → `DefaultPostContentHandler`（`reactive-post-content-handler`）
   - `katex-singlepage-injection` → `DefaultSinglePageContentHandler`（`reactive-singlepage-content-handler`）
-- **覆盖范围限制**：仅拦截**文章**与**独立页面**正文渲染；**不覆盖**瞬间（Moments）、评论区、Docsme 文档或主题自行拼接的其他 Finder 富文本字段。
+- **脚本注入范围 vs DOM 扫描范围**（须区分）：
+  - **注入范围**：仅在**文章**与**独立页面**内容渲染时追加 `<script data-pjax>`；纯瞬间（Moments）页、独立评论接口、Docsme 文档页或其他不含文章/独立页正文的模板**不会**自动注入该脚本。
+  - **DOM 扫描范围**：一旦该脚本在文章或独立页上执行，`renderMath` 调用的是 `document.body.querySelectorAll(selector)`，会扫描**整个 `document.body`**（包含同页侧边栏、页脚与评论区中命中该选择器的元素），而非限定在正文容器内。
 - 当 `enable_frontend_katex` 为 `true` 时，在正文 HTML 末尾追加 `<script data-pjax>` 内联脚本（`KaTeXJSInjector.java`）：
   - 定义全局函数 `function renderMath(selector, displayMode)`，对 `document.body.querySelectorAll(selector)` 逐个执行 `katex.render(el.innerText, el, { displayMode })`。
   - 依次调用 `renderMath("<inline_selector>", false)` 与 `renderMath("<display_selector>", true)`。
 
-### 4. 已核实的上游 `v3.0.0` 文档与源码差异／缺陷
+### 4. 从 `2.x` 升级至 `3.0.0` 的旧文章迁移条件
+
+- 官方 `v3.0.0` 发行说明指出：默认编辑器改为保存期预渲染后，**升级前用旧版默认编辑器保存的文章不含预渲染结果**，需二选一兼容：
+  1. 重新打开并保存旧文章，生成新版 `span.katex-inline` / `div.katex-block` MathML；或
+  2. 在插件设置中开启 **启用 KaTex 客户端渲染**（`enable_frontend_katex: true`），并将选择器配置为旧版默认编辑器输出的选择器（如 `[math-inline]`、`[math-display]`，同时清理 `inline_selector` 默认值末尾的多余 `"`）。
+- 使用其他第三方 Markdown 编辑器时，升级后同样需开启 `enable_frontend_katex: true` 并按编辑器配置对应选择器。
+
+### 5. 已核实的上游 `v3.0.0` 文档与源码差异／缺陷
 
 - **`settings.yaml` 默认值尾引号缺陷**：`settings.yaml` 中 `inline_selector` 默认值为未加开头引号的 `.math-inline"`（尾部多出一个 `"`），`display_selector` 为 `.math-display`。而 `KaTeXJSInjector.getParsedKatexScript` 直接 `String.format` 拼进双引号字符串，未改配置直接开启客户端渲染会生成语法错误 `renderMath(".math-inline"",false);`！
 - **README 与源码默认值冲突**：`README.md` 声称默认选择器为 `[math-inline]` / `[math-display]`，实际 `settings.yaml` 默认值分别为 `.math-inline"` / `.math-display`（以固定源码为准）。
@@ -55,7 +64,8 @@
 - **双模式核查**：分别核查默认编辑器（`enable_frontend_katex: false`，预渲染 `span.katex-inline` / `div.katex-block` MathML）与第三方 Markdown 编辑器（`enable_frontend_katex: true`，如 ByteMD `.math-inline`/`.math-display`、StackEdit `.katex--inline`/`.katex--display`），开启客户端渲染前确认已修正 `inline_selector` 末尾多余双引号。
 - **排版与明暗配色**：核查深色/浅色主题下 MathML 与 KaTeX 字体继承 `color`、行内公式行高挤压、以及超宽块级公式在移动端的横向滚动。
 - **PJAX/Swup 换页与 CSP**：核查无刷新换页后 `<script data-pjax>` 是否按预期单次执行；若站点开启严格 CSP，需注意客户端渲染模式依赖内联 `<script data-pjax>`（默认编辑器预渲染模式不注入内联脚本）。
-- **非文章区域**：若主题需在瞬间、评论或列表摘要中渲染客户端公式，须知后端 Handler 不会自动注入。
+- **注入范围与扫描副作用**：确认非文章/独立页（如瞬间列表、Docsme 文档页）未获后端 `<script data-pjax>` 注入；同时在文章/独立页上开启客户端渲染时，注意 `document.body.querySelectorAll(selector)` 也会处理同页评论区/侧边栏里命中相同选择器的节点。
+- **旧文章迁移核查**：从 `2.x` 升级的站点，核查历史默认编辑器文章是否已重新保存，或已开启 `enable_frontend_katex` 并配置 `[math-inline]` / `[math-display]`。
 - 本记录未执行站点运行时实测。
 
 ## 固定来源
