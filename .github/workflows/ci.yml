@@ -33,6 +33,7 @@ jobs:
         run: |
           python3 scripts/test_repo_and_bot.py -v
           python3 scripts/test_check_upstream_releases.py -v
+          python3 scripts/test_notify_upstream_changes.py -v
           python3 skills/halo-plugin-adaptation-contract/scripts/test_check_halo_contracts.py -v
           python3 skills/halo-theme-plugin-contract/scripts/test_scan_theme_stamps.py -v
           python3 skills/halo-plugin-skill-creator/scripts/test_scaffold_plugin_skill.py -v

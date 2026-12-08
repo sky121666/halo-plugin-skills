@@ -1,0 +1,232 @@
+"""Offline unit tests for scripts/notify-upstream-changes.py."""
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+spec = importlib.util.spec_from_file_location(
+    'notify_upstream_changes',
+    REPO_ROOT / 'scripts/notify-upstream-changes.py',
+)
+notifier = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(notifier)
+
+
+class _CaptureStdin(io.BytesIO):
+    def __init__(self):
+        super().__init__()
+        self.captured = b''
+
+    def close(self):
+        if not self.closed:
+            self.captured = self.getvalue()
+        super().close()
+
+
+class _FakeProc:
+    def __init__(self, stderr_bytes=b'', returncode=0, http_code=200):
+        self.stdin = _CaptureStdin()
+        meta = f'\n{notifier.CURL_META_PREFIX}{http_code}\t\n'.encode('utf-8') if http_code is not None else b''
+        self.stderr = io.BytesIO(stderr_bytes + meta)
+        self._returncode = returncode
+        self.killed = False
+
+    def kill(self):
+        self.killed = True
+
+    def wait(self):
+        return self._returncode
+
+
+class ClassifyAndFormatTests(unittest.TestCase):
+    def test_up_to_date_report_stays_silent(self):
+        report = {
+            'checkedAt': '2026-12-08T07:00:00.000Z',
+            'totalPlugins': 19,
+            'updatesCount': 0,
+            'errorCount': 0,
+            'updates': [],
+            'errors': [],
+        }
+        summary = notifier.classify_report(report)
+        self.assertEqual('up_to_date', summary['status'])
+        self.assertFalse(summary['shouldNotify'])
+
+    def test_store_layout_errors_are_labeled_separately_and_updates_combined(self):
+        store_only = {
+            'checkedAt': '2026-12-08T07:00:00.000Z',
+            'totalPlugins': 19,
+            'updatesCount': 0,
+            'errorCount': 1,
+            'updates': [],
+            'errors': [{
+                'skill': 'halo-plugin-docsme',
+                'pluginId': 'plugin-docsme',
+                'upstream': 'https://www.halo.run/store/apps/app-yffxw',
+                'message': 'Incomplete Halo Store release coverage at .../releases',
+            }],
+        }
+        s1 = notifier.classify_report(store_only)
+        self.assertEqual('errors', s1['status'])
+        self.assertTrue(s1['shouldNotify'])
+        self.assertEqual(1, s1['storeErrorCount'])
+        self.assertIn('商店页面', s1['title'])
+        self.assertIn('[商店解析/改版]', s1['markdown'])
+
+        both = {
+            'checkedAt': '2026-12-08T07:00:00.000Z',
+            'totalPlugins': 19,
+            'updatesCount': 1,
+            'errorCount': 1,
+            'updates': [{
+                'skill': 'halo-plugin-photos',
+                'pluginId': 'PluginPhotos',
+                'sourceKind': 'github',
+                'baselineVersion': '2.1.2',
+                'upstreamVersion': '2.2.0',
+                'compareUrl': 'https://github.com/halo-sigs/plugin-photos/compare/v2.1.2...v2.2.0',
+            }],
+            'errors': [{
+                'skill': 'halo-plugin-steamview',
+                'pluginId': 'steamview',
+                'upstream': 'https://www.halo.run/store/apps/app-hq8t1vfs',
+                'message': 'Could not parse stable release version',
+            }],
+        }
+        s2 = notifier.classify_report(both)
+        self.assertEqual('updates_and_errors', s2['status'])
+        self.assertIn('PluginPhotos 2.1.2→2.2.0', s2['body'])
+        self.assertIn('compare/v2.1.2...v2.2.0', s2['markdown'])
+
+        for fmt in notifier.WEBHOOK_FORMATS:
+            payload = notifier.build_webhook_payload(s2, fmt)
+            self.assertIsInstance(payload, dict)
+            json.dumps(payload)
+
+    def test_count_mismatch_or_bad_shape_is_rejected(self):
+        with self.assertRaises(ValueError):
+            notifier.classify_report({'updates': [], 'errors': [], 'updatesCount': 1, 'errorCount': 0})
+        with self.assertRaises(ValueError):
+            notifier.classify_report({'updates': [], 'errors': [], 'errorCount': True})
+        with self.assertRaises(ValueError):
+            notifier.classify_report([])
+
+
+class DeliverySecurityTests(unittest.TestCase):
+    def test_macos_desktop_passes_untrusted_text_strictly_via_argv(self):
+        summary = {
+            'title': 'title "; do shell script "id"',
+            'subtitle': 'sub `whoami`',
+            'body': 'body \\"$(rm -rf /)"',
+            'errorCount': 1,
+        }
+        fake_res = SimpleNamespace(returncode=0, stderr='')
+        with mock.patch.object(notifier.platform, 'system', return_value='Darwin'), \
+             mock.patch.object(notifier.shutil, 'which', return_value='/usr/bin/osascript'), \
+             mock.patch.object(notifier.subprocess, 'run', return_value=fake_res) as run_mock:
+            driver = notifier.send_desktop_notification(summary)
+        self.assertEqual('macos-osascript', driver)
+        cmd = run_mock.call_args.args[0]
+        self.assertEqual(['osascript', '-e', notifier._APPLESCRIPT_NOTIFY], cmd[:3])
+        self.assertEqual([summary['title'], summary['body'], summary['subtitle']], cmd[3:])
+        self.assertNotIn('do shell script', cmd[2])
+
+    def test_webhook_uses_curl_q_stdin_rejects_unsafe_urls_drains_stderr_and_redacts_secret_path(self):
+        secret_url = 'https://hooks.example.com/services/secret-token-xyz-999'
+        ok_proc = _FakeProc(stderr_bytes=b'x' * 80_000, returncode=0, http_code=204)
+        with mock.patch.object(notifier.subprocess, 'Popen', return_value=ok_proc) as popen_mock:
+            code = notifier.send_webhook_notification(secret_url, {'hello': '世界'})
+        self.assertEqual(204, code)
+        cmd = popen_mock.call_args.args[0]
+        self.assertEqual(['curl', '-q'], cmd[:2])
+        self.assertNotIn('-L', cmd)
+        self.assertNotIn('secret-token-xyz-999', ' '.join(cmd))
+        self.assertIn(b'request = "POST"', ok_proc.stdin.captured)
+        self.assertIn(secret_url.encode('utf-8'), ok_proc.stdin.captured)
+
+        err_proc = _FakeProc(stderr_bytes=f'failed connecting to {secret_url}'.encode('utf-8'), returncode=7, http_code=None)
+        with mock.patch.object(notifier.subprocess, 'Popen', return_value=err_proc):
+            with self.assertRaises(RuntimeError) as ctx:
+                notifier.send_webhook_notification(secret_url, {'a': 1})
+        self.assertNotIn('secret-token-xyz-999', str(ctx.exception))
+        self.assertIn('[REDACTED]', str(ctx.exception))
+
+        for bad_url in (
+            'http://hooks.example.com/plain',
+            'https://127.0.0.1/internal',
+            'https://169.254.169.254/latest/meta-data/',
+            'https://hooks.example.com:8443/custom-port',
+            'https://hooks.example.com/ok\nheader = "X-Evil: 1"',
+        ):
+            with self.assertRaises(ValueError):
+                notifier.send_webhook_notification(bad_url, {'a': 1})
+
+
+class CliIntegrationTests(unittest.TestCase):
+    def test_run_mode_notifies_on_error_and_preserves_exit_code_1_and_stdout_report(self):
+        fake_report = {
+            'checkedAt': '2026-12-08T07:00:00.000Z',
+            'totalPlugins': 1,
+            'upToDateCount': 0,
+            'updatesCount': 0,
+            'errorCount': 1,
+            'updates': [],
+            'errors': [{'skill': 'halo-plugin-docsme', 'pluginId': 'plugin-docsme', 'message': 'Halo Store parse failed'}],
+            'plugins': [],
+        }
+        fake_detector = SimpleNamespace(check_all=lambda root, concurrency=6: fake_report)
+        out = io.StringIO()
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.object(notifier, '_load_bundled_module', return_value=fake_detector), \
+             mock.patch.object(notifier, 'send_desktop_notification', return_value='macos-osascript') as desk_mock, \
+             mock.patch.dict(os.environ, {}, clear=True), \
+             contextlib.redirect_stdout(out), \
+             contextlib.redirect_stderr(err):
+            rc = notifier.main(['--run', '--skills-root', tmp, '--desktop'])
+        self.assertEqual(1, rc)
+        desk_mock.assert_called_once()
+        self.assertEqual(fake_report, json.loads(out.getvalue()))
+
+    def test_up_to_date_report_does_not_call_desktop_unless_always(self):
+        ok_report = {'checkedAt': '2026-12-08T07:00:00.000Z', 'totalPlugins': 19, 'updatesCount': 0, 'errorCount': 0, 'updates': [], 'errors': []}
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / 'report.json'
+            p.write_text(json.dumps(ok_report), encoding='utf-8')
+            with mock.patch.object(notifier, 'send_desktop_notification') as desk_mock, \
+                 mock.patch.dict(os.environ, {}, clear=True):
+                self.assertEqual(0, notifier.main(['--report', str(p), '--desktop']))
+                desk_mock.assert_not_called()
+                self.assertEqual(0, notifier.main(['--report', str(p), '--desktop', '--always']))
+                desk_mock.assert_called_once()
+
+    def test_delivery_failure_returns_exit_code_3_and_bad_json_returns_2(self):
+        upd_report = {'updatesCount': 1, 'errorCount': 0, 'updates': [{'pluginId': 'x', 'baselineVersion': '1.0.0', 'upstreamVersion': '1.1.0'}], 'errors': []}
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / 'report.json'
+            p.write_text(json.dumps(upd_report), encoding='utf-8')
+            err = io.StringIO()
+            with mock.patch.object(notifier, 'send_desktop_notification', side_effect=RuntimeError('no display')), \
+                 mock.patch.dict(os.environ, {}, clear=True), \
+                 contextlib.redirect_stderr(err):
+                rc = notifier.main(['--report', str(p), '--desktop'])
+            self.assertEqual(3, rc)
+            self.assertIn('notify_failed', err.getvalue())
+
+            bad = Path(tmp) / 'bad.json'
+            bad.write_text('{broken', encoding='utf-8')
+            err2 = io.StringIO()
+            with contextlib.redirect_stderr(err2):
+                self.assertEqual(2, notifier.main(['--report', str(bad), '--desktop']))
+
+
+if __name__ == '__main__':
+    unittest.main()
