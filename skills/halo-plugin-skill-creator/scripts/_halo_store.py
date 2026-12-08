@@ -230,7 +230,7 @@ def extract_halo_store_release_slugs(releases_html, app_id=None):
 
 
 class _ReleaseDetailSectionParser(HTMLParser):
-    """Linear-time parser isolating `<section aria-label="应用版本详情">` from the app-level sidebar."""
+    """Linear-time parser isolating `<section aria-label="应用版本详情">` and excluding `.markdown-body`."""
 
     def __init__(self, release_slug=None):
         super().__init__(convert_charrefs=True)
@@ -244,19 +244,12 @@ class _ReleaseDetailSectionParser(HTMLParser):
         self.explicit_version_raw = None
         self.text_parts = []
         self.attr_parts = []
+        self.page_text_parts = []
+        self.page_attr_parts = []
 
     def handle_starttag(self, tag, attrs):
         t = tag.lower()
         am = dict(attrs)
-        if self._section_depth == 0:
-            if not self.found and t == 'section' and (am.get('aria-label') or '').strip() == '应用版本详情':
-                self._section_depth = 1
-                self.found = True
-            return
-        if t == 'section':
-            self._section_depth += 1
-        elif t == 'header':
-            self._header_depth += 1
         cls = am.get('class') or ''
         if self._md_depth > 0:
             if t == self._md_tag:
@@ -264,6 +257,23 @@ class _ReleaseDetailSectionParser(HTMLParser):
         elif 'markdown-body' in cls.split():
             self._md_tag = t
             self._md_depth = 1
+
+        if self._section_depth == 0:
+            if not self.found and t == 'section' and (am.get('aria-label') or '').strip() == '应用版本详情':
+                self._section_depth = 1
+                self.found = True
+                return
+            if self._md_depth == 0:
+                for k in ('href', 'aria-label', 'title', 'download'):
+                    v = am.get(k)
+                    if v and '.jar' in v.lower():
+                        self.page_attr_parts.append(v)
+            return
+
+        if t == 'section':
+            self._section_depth += 1
+        elif t == 'header':
+            self._header_depth += 1
         if self._md_depth == 0:
             for k in ('href', 'aria-label', 'title', 'download'):
                 v = am.get(k)
@@ -280,21 +290,24 @@ class _ReleaseDetailSectionParser(HTMLParser):
                         self.explicit_version_raw = m.group(1).strip()
 
     def handle_data(self, data):
-        if self._section_depth > 0 and self._md_depth == 0 and data:
-            self.text_parts.append(data)
+        if self._md_depth == 0 and data:
+            if self._section_depth > 0:
+                self.text_parts.append(data)
+            else:
+                self.page_text_parts.append(data)
 
     def handle_endtag(self, tag):
-        if self._section_depth == 0:
-            return
         t = tag.lower()
-        if t == 'section':
-            self._section_depth -= 1
-        elif t == 'header' and self._header_depth > 0:
-            self._header_depth -= 1
         if self._md_depth > 0 and t == self._md_tag:
             self._md_depth -= 1
             if self._md_depth == 0:
                 self._md_tag = None
+        if self._section_depth == 0:
+            return
+        if t == 'section':
+            self._section_depth -= 1
+        elif t == 'header' and self._header_depth > 0:
+            self._header_depth -= 1
 
 
 def extract_halo_store_release_version_info(page_html, plugin_id=None, release_slug=None):
@@ -328,7 +341,9 @@ def extract_halo_store_release_version_info(page_html, plugin_id=None, release_s
                 if kind is not None:
                     return kind, val, False
 
-    jar_source = ' '.join(detail_parser.text_parts + detail_parser.attr_parts) if detail_parser.found else raw_html
+    scoped_text = detail_parser.text_parts if detail_parser.found else detail_parser.page_text_parts
+    scoped_attrs = detail_parser.attr_parts if detail_parser.found else detail_parser.page_attr_parts
+    jar_source = ' '.join(scoped_text + scoped_attrs)
     if plugin_id:
         target = plugin_id.strip().lower()
         for name, ver in iter_jar_filenames(jar_source):
@@ -336,11 +351,7 @@ def extract_halo_store_release_version_info(page_html, plugin_id=None, release_s
                 kind, val = classify_version_token(ver)
                 return kind, val, False
 
-    text_flat = (
-        re.sub(r'\s+', ' ', ' '.join(detail_parser.text_parts))
-        if detail_parser.found
-        else flatten_html_text(raw_html)
-    )
+    text_flat = re.sub(r'\s+', ' ', ' '.join(scoped_text))
     for m in _LABEL_TOKEN_RE.finditer(text_flat):
         halo_prefix, cmp_ops, raw_tok = m.group(1), m.group(2), m.group(3)
         if halo_prefix or cmp_ops or raw_tok.startswith(('>', '<', '=')):

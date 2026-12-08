@@ -111,6 +111,28 @@ class ScaffoldPluginSkillTests(unittest.TestCase):
         self.assertIn(example_row, updated)
         self.assertIn('`PluginRssDemo`', updated)
 
+    def test_scaffold_updates_real_heading_not_fenced_example_and_fails_atomically_on_bad_readme(self):
+        readme = self.repo / 'README.md'
+        orig = readme.read_text(encoding='utf-8')
+        # Broken separator must raise BEFORE creating skill dir or mutating index
+        broken = orig.replace('| --- | --- | --- | --- | --- |', '| bad | sep |', 1)
+        readme.write_text(broken, encoding='utf-8')
+        index_path = self.skills / 'halo-plugin-adaptation-contract/references/plugin-skill-index.md'
+        index_before = index_path.read_text(encoding='utf-8')
+        with self.assertRaises(ValueError):
+            scaffolder.scaffold(self.make_args())
+        self.assertFalse((self.skills / 'halo-plugin-rss-demo').exists())
+        self.assertEqual(index_before, index_path.read_text(encoding='utf-8'))
+
+        # Fenced code block containing same headings before real section must stay untouched
+        fenced_intro = '```markdown\n## 技能目录（99 个）\n### 插件契约基线（99 个）\n```\n\n'
+        readme.write_text(fenced_intro + orig, encoding='utf-8')
+        res = scaffolder.scaffold(self.make_args())
+        after = readme.read_text(encoding='utf-8')
+        self.assertIn('## 技能目录（99 个）', after)
+        self.assertIn('### 插件契约基线（99 个）', after)
+        self.assertIn(f'### 插件契约基线（{res["activeSkillCount"]} 个）', after)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -217,6 +217,11 @@ class DeliverySecurityTests(unittest.TestCase):
         )
         self.assertNotIn('SECRET_PATH', scrubbed)
         self.assertNotIn('TOK999', scrubbed)
+        # Malformed IPv6 URL must not crash _scrub_webhook_url (preserves exit code 3 in CLI)
+        bad_ipv6 = 'https://[bad-ipv6/secret-token-xyz'
+        scrubbed_bad = notifier._scrub_webhook_url(f'bad {bad_ipv6}', bad_ipv6)
+        self.assertNotIn('secret-token-xyz', scrubbed_bad)
+        self.assertIn('REDACTED', scrubbed_bad)
 
         feishu_rej = _FakeProc(stdout_bytes=b'{"code":19001,"msg":"bad sign"}', http_code=200)
         with mock.patch.object(http_safe.socket, 'getaddrinfo', return_value=_PUBLIC_DNS), \

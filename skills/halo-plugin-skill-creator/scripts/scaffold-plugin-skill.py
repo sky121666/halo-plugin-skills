@@ -243,18 +243,12 @@ policy:
   allow_implicit_invocation: false
 """
 
-    (skill_dir / 'references').mkdir(parents=True, exist_ok=True)
-    (skill_dir / 'agents').mkdir(parents=True, exist_ok=True)
-    (skill_dir / 'SKILL.md').write_text(skill_md, encoding='utf-8')
-    (skill_dir / 'SOURCE.md').write_text(source_md, encoding='utf-8')
-    (skill_dir / 'references/contract.md').write_text(contract_md, encoding='utf-8')
-    (skill_dir / 'agents/openai.yaml').write_text(openai_yaml, encoding='utf-8')
-
-    # 5. Update contiguous GFM table in plugin-skill-index.md & router SOURCE.md
+    # Pre-validate README.md & prepare index/router updates BEFORE writing any files (fail atomically).
     router_dir = skills_root / 'halo-plugin-adaptation-contract'
     index_path = router_dir / 'references/plugin-skill-index.md'
     new_row = f'| `{pid}` | [{skill_name}](../../{skill_name}/SOURCE.md) | [主文档]({args.documentation}) |'
     active_count = None
+    updated_index = None
     if index_path.is_file():
         lines = index_path.read_text(encoding='utf-8').splitlines()
         row_re = re.compile(r'^[ ]{0,3}\| `([^`]+)` \| \[(halo-plugin-[^\]]+)\]\(')
@@ -274,17 +268,9 @@ policy:
         updated_index = '\n'.join(lines) + '\n'
         if active_count is not None:
             updated_index = re.sub(r'active skill 数量仍为 \d+', f'active skill 数量仍为 {active_count}', updated_index)
-        index_path.write_text(updated_index, encoding='utf-8')
 
-    router_src_path = router_dir / 'SOURCE.md'
-    if router_src_path.is_file() and active_count is not None:
-        rtxt = router_src_path.read_text(encoding='utf-8')
-        rtxt = re.sub(r'^activeSkillCount:\s*\d+', f'activeSkillCount: {active_count}', rtxt, flags=re.M)
-        rtxt = re.sub(r'^lastChecked:\s*\S+', f'lastChecked: {today}', rtxt, flags=re.M)
-        router_src_path.write_text(rtxt, encoding='utf-8')
-
-    # 6. Update ONLY the contiguous GFM baseline table under `### 插件契约基线（N 个）` in root README.md
     repo_readme = skills_root.parent / 'README.md'
+    updated_readme = None
     if repo_readme.is_file():
         r_lines = repo_readme.read_text(encoding='utf-8').splitlines()
         checker_mod = _load_contract_checker()
@@ -304,13 +290,43 @@ policy:
                 f'| `{pid}` | `skills/{skill_name}` | `{args.version}` | `{args.requires_halo}` | `{surfaces_str}` |'
             )
             sorted_r = [rmap[k] for k in sorted(rmap)]
+            existing_skill_dirs = {
+                p.name for p in skills_root.iterdir()
+                if p.is_dir() and (p / 'SKILL.md').is_file()
+            }
+            existing_skill_dirs.add(skill_name)
+            total_skills = len(existing_skill_dirs)
+            # Update headings by exact parsed line indices (never matches fenced code examples).
+            h_idx = span['heading_idx']
+            h_pad = r_lines[h_idx][:len(r_lines[h_idx]) - len(r_lines[h_idx].lstrip(' '))]
+            r_lines[h_idx] = f'{h_pad}### 插件契约基线（{len(sorted_r)} 个）'
+            t_idx = span['total_idx']
+            if t_idx is not None:
+                t_pad = r_lines[t_idx][:len(r_lines[t_idx]) - len(r_lines[t_idx].lstrip(' '))]
+                r_lines[t_idx] = f'{t_pad}## 技能目录（{total_skills} 个）'
             r_lines[data_start:data_end] = sorted_r
             r_out = '\n'.join(r_lines) + '\n'
-            r_out = re.sub(r'^(?P<pad>[ ]{0,3})### 插件契约基线（\d+ 个）[ \t]*$', rf'\g<pad>### 插件契约基线（{len(sorted_r)} 个）', r_out, count=1, flags=re.M)
-            r_out = re.sub(r'# \d+ 个已验证插件契约技能', f'# {len(sorted_r)} 个已验证插件契约技能', r_out)
-            total_skills = len([p for p in skills_root.iterdir() if p.is_dir() and (p / 'SKILL.md').is_file()])
-            r_out = re.sub(r'^(?P<pad>[ ]{0,3})## 技能目录（\d+ 个）[ \t]*$', rf'\g<pad>## 技能目录（{total_skills} 个）', r_out, count=1, flags=re.M)
-            repo_readme.write_text(r_out, encoding='utf-8')
+            updated_readme = re.sub(r'# \d+ 个已验证插件契约技能', f'# {len(sorted_r)} 个已验证插件契约技能', r_out)
+
+    (skill_dir / 'references').mkdir(parents=True, exist_ok=True)
+    (skill_dir / 'agents').mkdir(parents=True, exist_ok=True)
+    (skill_dir / 'SKILL.md').write_text(skill_md, encoding='utf-8')
+    (skill_dir / 'SOURCE.md').write_text(source_md, encoding='utf-8')
+    (skill_dir / 'references/contract.md').write_text(contract_md, encoding='utf-8')
+    (skill_dir / 'agents/openai.yaml').write_text(openai_yaml, encoding='utf-8')
+
+    if updated_index is not None:
+        index_path.write_text(updated_index, encoding='utf-8')
+
+    router_src_path = router_dir / 'SOURCE.md'
+    if router_src_path.is_file() and active_count is not None:
+        rtxt = router_src_path.read_text(encoding='utf-8')
+        rtxt = re.sub(r'^activeSkillCount:\s*\d+', f'activeSkillCount: {active_count}', rtxt, flags=re.M)
+        rtxt = re.sub(r'^lastChecked:\s*\S+', f'lastChecked: {today}', rtxt, flags=re.M)
+        router_src_path.write_text(rtxt, encoding='utf-8')
+
+    if updated_readme is not None:
+        repo_readme.write_text(updated_readme, encoding='utf-8')
 
     return {
         'status': 'scaffolded',

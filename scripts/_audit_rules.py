@@ -130,6 +130,7 @@ DANGEROUS_DYNAMIC_MODULES = frozenset({'os', 'builtins', 'subprocess', 'importli
 UNSAFE_CURL_FLAGS = frozenset({'-k', '--insecure', '--location-trusted'})
 FIELD_RE = re.compile(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', re.M)
 HEX_SHA40_RE = re.compile(r'^[0-9a-f]{40}$')
+GITHUB_UPSTREAM_REPO_RE = re.compile(r'^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$')
 _YAML_FALSE_BOOL = frozenset({'false', 'False', 'FALSE'})
 
 
@@ -313,7 +314,36 @@ def has_policy_allow_implicit_false(yaml_text: str) -> bool:
         found_false = True
         return True
 
+    def _check_policy_flow_map(blob: str) -> bool:
+        if not blob or not (blob.startswith('{') and blob.endswith('}')):
+            return False
+        for item in _split_top_level_flow(blob[1:-1]):
+            fk, fsep, fv = item.partition(':')
+            if fsep and _unquote_yaml_key(fk) == 'allow_implicit_invocation':
+                if not _check_bool_val(fv):
+                    return False
+        return True
+
     idx, total = 0, len(lines)
+    # Handle whole-document top-level YAML flow mapping: `{ interface: {...}, policy: { allow_implicit_invocation: false } }`
+    first_nonempty = next((i for i, ln in enumerate(lines) if _strip_yaml_comment(ln).strip()), None)
+    if first_nonempty is not None:
+        first_line = lines[first_nonempty]
+        first_stripped = _strip_yaml_comment(first_line).strip()
+        if (len(first_line) - len(first_line.lstrip(' \t'))) == 0 and first_stripped.startswith('{'):
+            doc_blob, end_idx = _collect_balanced_flow(lines, first_nonempty, first_stripped)
+            if not doc_blob:
+                return False
+            if any(_strip_yaml_comment(ln).strip() for ln in lines[end_idx + 1:]):
+                return False
+            for item in _split_top_level_flow(doc_blob[1:-1]):
+                tk, tsep, tv = item.partition(':')
+                if tsep and _unquote_yaml_key(tk) == 'policy':
+                    policy_blocks += 1
+                    if policy_blocks > 1 or not _check_policy_flow_map(tv.strip()):
+                        return False
+            return found_false
+
     while idx < total:
         line = lines[idx]
         stripped = _strip_yaml_comment(line).strip()

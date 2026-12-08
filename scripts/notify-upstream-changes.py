@@ -236,10 +236,13 @@ def _safe_code_token(val) -> str:
 
 def _scrub_webhook_url(text: str, webhook_url: str) -> str:
     if not webhook_url:
-        return text
+        return str(text)
     out = str(text).replace(webhook_url, '[REDACTED_WEBHOOK]')
     import urllib.parse
-    parts = urllib.parse.urlsplit(webhook_url)
+    try:
+        parts = urllib.parse.urlsplit(webhook_url)
+    except ValueError:
+        return 'invalid webhook URL ([REDACTED])'
     for secret in (
         parts.path + (f'?{parts.query}' if parts.query else ''),
         parts.path if len(parts.path) > 1 else '',

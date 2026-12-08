@@ -45,7 +45,9 @@
 - **后台管理权限**：`PageAccess.superAdministrator()` 要求已认证且拥有 `ROLE_super-role`（仅超级管理员可用）；当前仅支持单实例部署。
 - **页面可见性**：当 `page.authorizeRequired()` 为 `true` 时，仅超级管理员或命中 `page.members()`（按 `MemberType.USER` 匹配用户名，或按 `MemberType.ROLE` 匹配角色）的已登录用户可访问；**未授权访问返回 `NoResourceFoundException`（404）**，与不存在页面不可区分。
 - **超管脚本禁用**：超级管理员访问已发布页面时，`PageRouter` 传入 `disableScripts = viewer.superAdmin()`（`true`），剥离页面自定义 JS 并将 `aiPageBuilder.scriptBlocked` 设为 `true`，模板顶部渲染黄色提示条（需使用预览或无痕窗口验证访客脚本效果）。
-- **响应头**：`PageRenderer` 默认写入 `Cache-Control: no-store`；`PageRouter` 注释明确指出仅匿名公开响应可考虑由 CDN 共享。
+- **响应头与缓存（匿名 vs 已登录分列）**：
+  - **已登录用户响应**：直接返回 `PageRenderer` 产出的 `Cache-Control: no-store`（不被 `PageCacheResponse` 包装，防止缓存含用户态或超管脚本禁用横幅的页面）。
+  - **匿名公开页响应**：经 `PageCacheResponse` 包装，覆写为 `Cache-Control: no-cache`，移除 `Last-Modified`，按最终渲染响应体计算 SHA-256 强 `ETag`（覆盖主题与站点属性变更），命中 `If-None-Match` 条件请求时返回 `304 Not Modified`。
 
 ## 验证边界
 
@@ -62,6 +64,7 @@
 - [ai-page-builder-standalone.html（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/resources/templates/ai-page-builder-standalone.html)
 - [PageRouter.java（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/java/run/halo/aipagebuilder/page/PageRouter.java)
 - [PageRenderer.java（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/java/run/halo/aipagebuilder/page/PageRenderer.java)
+- [PageCacheResponse.java（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/java/run/halo/aipagebuilder/page/PageCacheResponse.java)
 - [PagePaths.java（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/java/run/halo/aipagebuilder/page/PagePaths.java)
 - [PageAccess.java（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/java/run/halo/aipagebuilder/security/PageAccess.java)
 - [assets-proxy.yaml（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/resources/extensions/assets-proxy.yaml)

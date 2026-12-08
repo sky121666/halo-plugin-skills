@@ -21,7 +21,7 @@
 - 默认内置订阅路由：
   - **全站文章订阅**：`GET /feed.xml` 或 `GET /rss.xml`
   - **按分类订阅**：`GET /feed/categories/{slug}.xml`（`CategoryPostRssProvider`，受 `basic.enableCategories` 控制，默认 `true`）
-  - **按标签订阅**：`GET /feed/tags/{slug}.xml`（`TagPostRssProvider`）
+  - **按标签订阅**：`GET /feed/tags/{slug}.xml`（`TagPostRssProvider`，**注意**：源码第 34 行 `.filter(BasicProp::isEnableCategories)` 同样复用 `basic.enableCategories`，关闭该开关会**同时禁用分类和标签**订阅路由！）
   - **按作者订阅**：`GET /feed/authors/{author}.xml`（`AuthorPostRssProvider`，受 `basic.enableAuthors` 控制，默认 `true`）
 - **已核实的 README 与源码差异**：`README.md` 将标签订阅写作 `/feed/tags/{name}.xml`，但固定源码 `TagPostRssProvider.java` 的路径模板为 `/tags/{slug}.xml`（挂在 `/feed/` 前缀下），且调用 `postService.getTagBySlug(slug)` 与 `listPostByTagSlug(..., tagSlug)`，**实际参数为标签 `slug` 而非 `metadata.name`**！
 - 主题 `<head>` 自动发现建议：在主题布局中通过 `pluginFinder.available('PluginFeed')` 守卫后输出 `<link rel="alternate" type="application/rss+xml" title="..." href="/feed.xml" />`（插件本身不通过 `TemplateHeadProcessor` 自动插入该 `<link>`）。
@@ -46,7 +46,7 @@
 
 ## 验证边界
 
-- **路由参数核查**：主题生成标签 RSS 链接时务必使用 `tag.spec.slug`（`/feed/tags/{slug}.xml`），不要照搬 README 的 `{name}`；分类与作者链接需考虑后台关闭 `enableCategories` / `enableAuthors` 时的 404 情况。
+- **路由参数与开关核查**：主题生成标签 RSS 链接时务必使用 `tag.spec.slug`（`/feed/tags/{slug}.xml`），不要照搬 README 的 `{name}`；核查后台关闭 `enableCategories` 时分类与**标签**两类订阅均返回 404，关闭 `enableAuthors` 时作者订阅返回 404。
 - **插件可用性守卫**：输出 `<link rel="alternate" type="application/rss+xml">` 或调用 `/apis/api.feed.halo.run/v1alpha1/rss-sources` 前建议以 `pluginFinder.available('PluginFeed')` 守卫。
 - **全文输出与正文注入**：当 `descriptionType` 为 `content` 时，检查其他正文注入类插件（如 `text-diagram`、`plugin-katex` 客户端模式）是否向 RSS `<description>` 夹带 `<script>` 标签，以及 `rssExtraTags` 的 XML 合法性。
 - 本记录未执行站点运行时实测。

@@ -300,6 +300,8 @@ class SecurityAndQualityAuditTests(unittest.TestCase):
             audit._extract_workflow_events(['on: {', '  push: { branches: [main] },', '  pull_request_target: {}', '}']),
         )
         self.assertTrue(audit._has_policy_allow_implicit_false('policy: { allow_implicit_invocation: false }\n'))
+        self.assertTrue(audit._has_policy_allow_implicit_false('{ interface: { display_name: "x" }, policy: { allow_implicit_invocation: false } }\n'))
+        self.assertFalse(audit._has_policy_allow_implicit_false('{ policy: { allow_implicit_invocation: "false" } }\n'))
         self.assertFalse(audit._has_policy_allow_implicit_false('policy:\n  allow_implicit_invocation: "false"\n'))
         self.assertFalse(audit._has_policy_allow_implicit_false("policy: { allow_implicit_invocation: 'false' }\n"))
 
@@ -332,6 +334,16 @@ class SecurityAndQualityAuditTests(unittest.TestCase):
             self.assertTrue(any('shell wrapper invocation `bash`' in e for e in errs), errs)
             self.assertTrue(any('`requirementsEvidence` must pin a file under' in e for e in errs), errs)
             self.assertTrue(any('`pluginIdEvidence` must pin a file under' in e for e in errs), errs)
+
+            # Non-GitHub upstream for sourceKind: github must be blocked
+            (sdir / 'SOURCE.md').write_text(
+                'sourceKind: github\n'
+                'upstream: https://www.halo.run/store/apps/app-demo\n'
+                f'sourceCommit: {sha_a}\n',
+                encoding='utf-8',
+            )
+            errs2 = audit.audit_repo(root)['errors']
+            self.assertTrue(any('`upstream` must be a `https://github.com/<owner>/<repo>`' in e for e in errs2), errs2)
 
 
 if __name__ == '__main__':

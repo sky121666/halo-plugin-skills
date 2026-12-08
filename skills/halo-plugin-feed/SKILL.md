@@ -13,6 +13,6 @@ description: "Halo RSS 订阅 (PluginFeed) 插件适配契约：公开 XML 路�
 
 ## 插件专属边界
 
-- 规范 ID 为 `PluginFeed`；按标签订阅源码实际路径与查询字段为 `/feed/tags/{slug}.xml`（`getTagBySlug`），不要照搬 README 中的 `{name}`。
+- 规范 ID 为 `PluginFeed`；按标签订阅源码实际路径与查询字段为 `/feed/tags/{slug}.xml`（`getTagBySlug`），不要照搬 README 中的 `{name}`；且 `TagPostRssProvider` 复用 `basic.enableCategories` 开关，关闭该项会同时关闭分类与标签订阅。
 - 主题引用 `/feed.xml` 或匿名接口 `/apis/api.feed.halo.run/v1alpha1/rss-sources` 前建议用 `pluginFinder.available('PluginFeed')` 守卫。
 - 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。

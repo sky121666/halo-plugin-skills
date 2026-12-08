@@ -232,16 +232,28 @@ def check_github_plugin(item, inspector, gh_token=None):
         raise RuntimeError(f'Missing valid 40-char commit SHA for tag {best["tag"]} on {owner}/{repo}')
 
     baseline_commit = _valid_sha(item.get('baselineCommit') or item.get('sourceCommit'))
-    if best['tuple'] < base_parsed[1]:
+    rec_raw = str(item.get('recordedLatestVersion') or '').strip()
+    rec_parsed = inspector.parse_stable_semver(rec_raw) if STRICT_VERSION_RE.fullmatch(rec_raw) else None
+    high_water_tuple = max(base_parsed[1], rec_parsed[1]) if rec_parsed else base_parsed[1]
+    high_water_ver = rec_parsed[0] if (rec_parsed and rec_parsed[1] > base_parsed[1]) else base_ver
+    if best['tuple'] < high_water_tuple:
         raise RuntimeError(
             f'Upstream version regression for {owner}/{repo}: '
-            f'latest tag {best["version"]} ({best["tag"]}) is lower than baseline {base_ver} (possible retracted release)'
+            f'latest tag {best["version"]} ({best["tag"]}) is lower than recorded version {high_water_ver} '
+            '(possible retracted release)'
         )
-    if best['tuple'] == base_parsed[1] and baseline_commit and best['commit'] != baseline_commit:
-        raise RuntimeError(
-            f'Tag commit SHA drift for {owner}/{repo} {best["tag"]} ({best["version"]}): '
-            f'upstream {best["commit"][:12]} != baseline {baseline_commit[:12]}'
-        )
+    if baseline_commit:
+        base_tag_info = tags.get(old_ref) if tags else None
+        if base_tag_info is not None and base_tag_info.get('commit') != baseline_commit:
+            raise RuntimeError(
+                f'Tag commit SHA drift for {owner}/{repo} {old_ref} ({base_ver}): '
+                f'upstream {str(base_tag_info.get("commit"))[:12]} != baseline {baseline_commit[:12]}'
+            )
+        if best['tuple'] == base_parsed[1] and best['commit'] != baseline_commit:
+            raise RuntimeError(
+                f'Tag commit SHA drift for {owner}/{repo} {best["tag"]} ({best["version"]}): '
+                f'upstream {best["commit"][:12]} != baseline {baseline_commit[:12]}'
+            )
     has_update = best['tuple'] > base_parsed[1]
 
     return {
@@ -285,10 +297,15 @@ def check_official_distribution_plugin(item, inspector):
         _fetch,
         plugin_id=item.get('pluginId'),
     )
-    if best['tuple'] < base_parsed[1]:
+    rec_raw = str(item.get('recordedLatestVersion') or '').strip()
+    rec_parsed = inspector.parse_stable_semver(rec_raw) if STRICT_VERSION_RE.fullmatch(rec_raw) else None
+    high_water_tuple = max(base_parsed[1], rec_parsed[1]) if rec_parsed else base_parsed[1]
+    high_water_ver = rec_parsed[0] if (rec_parsed and rec_parsed[1] > base_parsed[1]) else base_ver
+    if best['tuple'] < high_water_tuple:
         raise RuntimeError(
             f'Upstream version regression at {url}: '
-            f'latest Halo Store release {best["version"]} is lower than baseline {base_ver} (possible retracted release)'
+            f'latest Halo Store release {best["version"]} is lower than recorded version {high_water_ver} '
+            '(possible retracted release)'
         )
     has_update = best['tuple'] > base_parsed[1]
 

@@ -294,11 +294,14 @@ def _check_child_skill_quality(child_skills: set, all_rel_paths: set, validated_
                 if val and R.PLACEHOLDER_URL_RE.search(val):
                     errors.append(f'{src_rel}: placeholder domain in `{key}`: {val}')
             if fields.get('sourceKind') == 'github':
-                upstream = fields.get('upstream', '').rstrip('/')
+                upstream = fields.get('upstream', '').strip().rstrip('/')
                 commit = fields.get('sourceCommit', '').strip()
+                valid_gh_upstream = bool(R.GITHUB_UPSTREAM_REPO_RE.fullmatch(upstream))
+                if not valid_gh_upstream:
+                    errors.append(f'{src_rel}: `upstream` must be a `https://github.com/<owner>/<repo>` URL for sourceKind `github` (got `{upstream}`)')
                 expected_prefix = (
                     f'{upstream}/blob/{commit}/'
-                    if upstream.startswith('https://github.com/') and R.HEX_SHA40_RE.fullmatch(commit)
+                    if valid_gh_upstream and R.HEX_SHA40_RE.fullmatch(commit)
                     else ''
                 )
                 for key in ('requirementsEvidence', 'pluginIdEvidence'):

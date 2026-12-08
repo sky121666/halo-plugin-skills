@@ -504,6 +504,40 @@ class TagYamlAndHaloStoreParsingTests(unittest.TestCase):
             detector.check_github_plugin(item_base, fake_insp_drift)
         self.assertIn('SHA drift', str(ctx.exception))
 
+        # Round-5: detail page WITHOUT standard section still strips `.markdown-body` for BOTH JAR and text fallback
+        no_sec_html = '<div class="markdown-body"><p>Version: 2.4.0</p><a href="demo-2.4.0.jar">jar</a></div>'
+        self.assertEqual((None, None), inspector.extract_halo_store_release_version(no_sec_html, plugin_id='demo'))
+
+        # Round-5: parse_plugin_yaml rejects YAML null literals and ignores `requires` outside `spec:`
+        yaml_bad = 'metadata:\n  name: demo\nother:\n  requires: ">=2.10.0"\nspec:\n  requires: null\n  displayName: ~\n'
+        parsed_bad = inspector.parse_plugin_yaml(yaml_bad)
+        self.assertEqual('demo', parsed_bad['haloPluginId'])
+        self.assertIsNone(parsed_bad['requiresHalo'])
+        self.assertIsNone(parsed_bad['displayName'])
+
+        # Round-5: regression against recordedLatestVersion (1.3.0 -> 1.2.0) AND baseline tag SHA drift even when newer 2.0.0 exists
+        item_rec = dict(item_base, recordedLatestVersion='1.3.0', sourceRef='v1.2.0')
+        fake_rec_back = mock.Mock()
+        fake_rec_back.parse_stable_semver = inspector.parse_stable_semver
+        fake_rec_back.list_github_stable_tags.return_value = {
+            'v1.2.0': {'tag': 'v1.2.0', 'version': '1.2.0', 'tuple': (1, 2, 0), 'commit': sha_old}
+        }
+        fake_rec_back.http_get.side_effect = RuntimeError('skip api')
+        with self.assertRaises(RuntimeError) as ctx:
+            detector.check_github_plugin(item_rec, fake_rec_back)
+        self.assertIn('1.3.0', str(ctx.exception))
+
+        fake_new_plus_drift = mock.Mock()
+        fake_new_plus_drift.parse_stable_semver = inspector.parse_stable_semver
+        fake_new_plus_drift.list_github_stable_tags.return_value = {
+            'v1.2.0': {'tag': 'v1.2.0', 'version': '1.2.0', 'tuple': (1, 2, 0), 'commit': sha_new},
+            'v2.0.0': {'tag': 'v2.0.0', 'version': '2.0.0', 'tuple': (2, 0, 0), 'commit': '3' * 40},
+        }
+        fake_new_plus_drift.http_get.side_effect = RuntimeError('skip api')
+        with self.assertRaises(RuntimeError) as ctx:
+            detector.check_github_plugin(dict(item_base, sourceRef='v1.2.0'), fake_new_plus_drift)
+        self.assertIn('SHA drift', str(ctx.exception))
+
     def test_halo_store_prefers_labeled_version_with_trailing_period_and_rejects_mismatched_dep_jar_id(self):
         # Trailing sentence period "Version: 1.3.0." must still win over helper-lib-4.5.6.jar
         dep_html = (

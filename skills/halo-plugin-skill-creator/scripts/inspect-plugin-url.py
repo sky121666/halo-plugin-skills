@@ -201,7 +201,9 @@ def _strip_yaml_scalar(raw: str):
         val = val.split(' #', 1)[0].rstrip()
     elif '\t#' in val:
         val = val.split('\t#', 1)[0].rstrip()
-    return val or None
+    if not val or val in {'null', 'Null', 'NULL', '~'}:
+        return None
+    return val
 
 
 def parse_plugin_yaml(yaml_text):
@@ -209,8 +211,6 @@ def parse_plugin_yaml(yaml_text):
     plugin_id = None
     requires_halo = None
     display_name = None
-    fallback_requires = None
-    fallback_display = None
 
     section = None
     metadata_child_indent = None
@@ -257,16 +257,11 @@ def parse_plugin_yaml(yaml_text):
                     requires_halo = val
                 elif key == 'displayName' and display_name is None:
                     display_name = val
-        else:
-            if key == 'requires' and fallback_requires is None:
-                fallback_requires = val
-            elif key == 'displayName' and fallback_display is None:
-                fallback_display = val
 
     return {
         'haloPluginId': plugin_id,
-        'requiresHalo': requires_halo or fallback_requires,
-        'displayName': display_name or fallback_display,
+        'requiresHalo': requires_halo,
+        'displayName': display_name,
     }
 
 

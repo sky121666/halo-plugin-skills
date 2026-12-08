@@ -58,8 +58,18 @@ def _split_gfm_cells(line: str):
     return [cell.strip() for cell in stripped[1:-1].split('|')]
 
 
+EXPECTED_README_HEADERS = (
+    'Canonical Plugin ID',
+    '技能目录',
+    '当前文档基线',
+    'Halo 约束',
+    '适配切面 (`surfaces`)',
+)
+GITHUB_UPSTREAM_REPO_RE = re.compile(r'^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$')
+
+
 def find_readme_baseline_table(lines):
-    """Locate `### 插件契约基线（N 个）` and validate its contiguous 5-column GFM header, separator, and rows."""
+    """Locate `### 插件契约基线（N 个）` and validate its exact 5-column GFM header, separator, and rows."""
     # Allow only 0-3 leading spaces per CommonMark (4+ spaces or tabs render as indented code blocks).
     heading_re = re.compile(r'^[ ]{0,3}### 插件契约基线（(\d+) 个）[ \t]*$')
     total_re = re.compile(r'^[ ]{0,3}## 技能目录（(\d+) 个）[ \t]*$')
@@ -81,6 +91,7 @@ def find_readme_baseline_table(lines):
 
     heading_idx = None
     heading_count = None
+    total_idx = None
     total_count = None
     active_fence = None
     for idx, line in enumerate(lines):
@@ -89,6 +100,7 @@ def find_readme_baseline_table(lines):
             continue
         tm = total_re.match(line)
         if tm and total_count is None:
+            total_idx = idx
             total_count = int(tm.group(1))
         hm = heading_re.match(line)
         if hm and heading_idx is None:
@@ -96,6 +108,7 @@ def find_readme_baseline_table(lines):
             heading_count = int(hm.group(1))
 
     result = {
+        'total_idx': total_idx,
         'total_count': total_count,
         'heading_idx': heading_idx,
         'heading_count': heading_count,
@@ -117,8 +130,11 @@ def find_readme_baseline_table(lines):
         return result
     header_cells = _split_gfm_cells(lines[i])
     sep_cells = _split_gfm_cells(lines[i + 1]) if _PIPE_LINE_RE.match(lines[i + 1]) else None
-    if not header_cells or len(header_cells) != 5 or README_ROW_RE.match(lines[i]):
-        result['table_error'] = 'README.md: invalid 5-column baseline table header under `### 插件契约基线（N 个）`'
+    if not header_cells or tuple(header_cells) != EXPECTED_README_HEADERS:
+        result['table_error'] = (
+            'README.md: invalid baseline table header columns/order under `### 插件契约基线（N 个）` '
+            f'(expected {list(EXPECTED_README_HEADERS)}, got {header_cells})'
+        )
         return result
     if not sep_cells or len(sep_cells) != 5 or any(not _GFM_SEP_CELL_RE.fullmatch(c) for c in sep_cells):
         result['table_error'] = 'README.md: missing or invalid GFM separator row in baseline table'
@@ -277,6 +293,8 @@ def inspect(root):
             if not d.get(key, '').startswith('https://'):
                 errors.append(f'{name}: {key} lacks an HTTPS evidence URL')
         if d.get('sourceKind') == 'github':
+            if not GITHUB_UPSTREAM_REPO_RE.fullmatch(d.get('upstream', '').strip()):
+                errors.append(f'{name}: github sourceKind requires `https://github.com/<owner>/<repo>` upstream')
             if not re.fullmatch(r'[0-9a-f]{40}', d.get('sourceCommit', '')):
                 errors.append(f'{name}: invalid sourceCommit')
             if d.get('sourceRef', '').removeprefix('v') != d.get('version'):

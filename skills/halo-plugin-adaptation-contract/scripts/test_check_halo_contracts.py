@@ -175,6 +175,14 @@ class ContractChecks(unittest.TestCase):
             readme.write_text(without_header, encoding='utf-8')
             self.assertTrue(any('baseline table header' in e or 'GFM separator' in e for e in check.inspect(skills_dir)['errors']))
 
+            # 3c-2. Swapping header column names/order is blocked
+            swapped_header = orig_txt.replace(
+                '| 当前文档基线 | Halo 约束 |',
+                '| Halo 约束 | 当前文档基线 |',
+            )
+            readme.write_text(swapped_header, encoding='utf-8')
+            self.assertTrue(any('columns/order' in e for e in check.inspect(skills_dir)['errors']))
+
             # 3d. local_ref returns None for escaping paths so callers never read outside the skill dir
             escape_errs = []
             outside = repo_dir / 'outside-secret.md'
