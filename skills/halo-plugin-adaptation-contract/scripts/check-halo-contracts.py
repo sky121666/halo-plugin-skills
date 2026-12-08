@@ -111,8 +111,16 @@ def inspect(root):
                 errors.append(f'{name}: contract baseline differs from SOURCE.md')
             if f'| Plugin ID | `{pid}` |' not in c:
                 errors.append(f'{name}: contract plugin ID differs from SOURCE.md')
+        history_targets = []
         if d.get('historyReference'):
-            history = local_ref(base, d['historyReference'], errors)
+            history_targets.append(local_ref(base, d['historyReference'], errors))
+        hist_root = base / 'references/history'
+        if hist_root.is_dir():
+            for hdir in sorted(p for p in hist_root.iterdir() if p.is_dir()):
+                href = local_ref(base, f'references/history/{hdir.name}/contract.md', errors)
+                if href not in history_targets:
+                    history_targets.append(href)
+        for history in history_targets:
             h = fields(history.parent / 'SOURCE.md', errors)
             if h.get('version') != history.parent.name:
                 errors.append(f'{name}: historical folder/version mismatch')

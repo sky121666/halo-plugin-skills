@@ -72,6 +72,10 @@ class ContractChecks(unittest.TestCase):
         (self.root / 'halo-plugin-photos/references/contract.md').write_bytes(b'\xff')
         self.assertTrue(any('unreadable contract' in e for e in check.inspect(self.root)['errors']))
 
+    def test_invalid_surfaces_is_blocked(self):
+        self.alter('halo-plugin-photos/SOURCE.md', 'surfaces: route, template, finder, rest-api', 'surfaces: Route_Bad!')
+        self.assertTrue(any('invalid surfaces list' in e for e in check.inspect(self.root)['errors']))
+
 
 if __name__ == '__main__':
     unittest.main()
