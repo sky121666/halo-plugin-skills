@@ -37,14 +37,120 @@ def local_ref(base, value, errors):
     return target
 
 
+def check_readme_table(root, records, errors):
+    """When running against the repository layout, require and validate the README.md baseline table."""
+    repo_dir = root.resolve().parent
+    readme_path = repo_dir / 'README.md'
+    is_repo_layout = root.resolve().name == 'skills' or (repo_dir / '.github').is_dir()
+    if not is_repo_layout or not readme_path.is_file():
+        return
+    try:
+        text = readme_path.read_text(encoding='utf-8')
+    except (OSError, UnicodeError) as exc:
+        errors.append(f'README.md: unreadable: {exc}')
+        return
+
+    lines = text.splitlines()
+    heading_re = re.compile(r'^### 插件契约基线（(\d+) 个）$')
+    total_re = re.compile(r'^## 技能目录（(\d+) 个）$')
+    fence_re = re.compile(r'^[ \t]{0,3}(`{3,}|~{3,})')
+
+    heading_idx = None
+    heading_count = None
+    total_count = None
+    active_fence = None
+    for idx, line in enumerate(lines):
+        fm = fence_re.match(line)
+        if fm:
+            marker = fm.group(1)[0]
+            if active_fence is None:
+                active_fence = (marker, len(fm.group(1)))
+            elif active_fence[0] == marker and len(fm.group(1)) >= active_fence[1] and line.strip() == fm.group(1):
+                active_fence = None
+            continue
+        if active_fence is not None:
+            continue
+        stripped = line.strip()
+        tm = total_re.match(stripped)
+        if tm and total_count is None:
+            total_count = int(tm.group(1))
+        hm = heading_re.match(stripped)
+        if hm and heading_idx is None:
+            heading_idx = idx
+            heading_count = int(hm.group(1))
+
+    if heading_idx is None:
+        errors.append('README.md: missing required section heading `### 插件契约基线（N 个）`')
+        return
+    if heading_count != len(records):
+        errors.append(f'README.md: plugin baseline heading count={heading_count} != {len(records)}')
+
+    total_skills = len([p for p in root.iterdir() if p.is_dir() and (p / 'SKILL.md').is_file()])
+    if total_count is None:
+        errors.append('README.md: missing required section heading `## 技能目录（N 个）`')
+    elif total_count != total_skills:
+        errors.append(f'README.md: total skill heading count={total_count} != {total_skills}')
+
+    # Parse ONLY rows inside the `### 插件契约基线（...）` section (outside any fenced code blocks).
+    row_re = re.compile(
+        r'^\| `([^`]+)` \| `skills/(halo-plugin-[^`]+)` \| `([^`]+)` \| `([^`]+)` \| `([^`]+)` \|$'
+    )
+    rows = {}
+    active_fence = None
+    for line in lines[heading_idx + 1:]:
+        fm = fence_re.match(line)
+        if fm:
+            marker = fm.group(1)[0]
+            if active_fence is None:
+                active_fence = (marker, len(fm.group(1)))
+            elif active_fence[0] == marker and len(fm.group(1)) >= active_fence[1] and line.strip() == fm.group(1):
+                active_fence = None
+            continue
+        if active_fence is not None:
+            continue
+        stripped = line.strip()
+        if stripped.startswith('#') or stripped == '---':
+            break
+        m = row_re.match(stripped)
+        if not m:
+            continue
+        pid, sname, ver, req, surfaces = m.groups()
+        if sname in rows:
+            errors.append(f'README.md: duplicate baseline row for {sname}')
+            continue
+        rows[sname] = (pid, ver, req, surfaces)
+
+    rec_map = {r['skill']: r for r in records}
+    if set(rows) != set(rec_map):
+        missing = sorted(set(rec_map) - set(rows))
+        extra = sorted(set(rows) - set(rec_map))
+        if missing:
+            errors.append(f'README.md: missing baseline row(s): {missing}')
+        if extra:
+            errors.append(f'README.md: unexpected baseline row(s): {extra}')
+    for sname, rec in rec_map.items():
+        if sname not in rows:
+            continue
+        pid, ver, req, surfaces = rows[sname]
+        expected_surfaces = ', '.join(rec['surfaces'])
+        if pid != rec['pluginId']:
+            errors.append(f'README.md: {sname} pluginId `{pid}` != `{rec["pluginId"]}`')
+        if ver != rec['documentationBaseline']:
+            errors.append(f'README.md: {sname} version `{ver}` != `{rec["documentationBaseline"]}`')
+        if req != rec['requiresHalo']:
+            errors.append(f'README.md: {sname} requiresHalo `{req}` != `{rec["requiresHalo"]}`')
+        if surfaces != expected_surfaces:
+            errors.append(f'README.md: {sname} surfaces `{surfaces}` != `{expected_surfaces}`')
+
+
 def inspect(root):
-    errors, warnings, records = [], [], []
+    errors, warnings, stale_notices, records = [], [], [], []
     router = root / 'halo-plugin-adaptation-contract'
     index_path = router / 'references/plugin-skill-index.md'
     try:
         index = index_path.read_text(encoding='utf-8')
     except (OSError, UnicodeError) as exc:
-        return {'status': 'blocked', 'errors': [str(exc)], 'warnings': [], 'records': []}
+        return {'status': 'blocked', 'errors': [str(exc)], 'warnings': [], 'staleNotices': [], 'records': []}
     indexed = re.findall(r'\| `([^`]+)` \| \[(halo-plugin-[^\]]+)\]\(\.\./\.\./[^)]+/SOURCE\.md\)', index)
     names = [name for _, name in indexed]
     if len(set(names)) != len(names):
@@ -88,7 +194,7 @@ def inspect(root):
                 day = dt.date.fromisoformat(d.get(key, ''))
                 age = (dt.datetime.now(dt.timezone.utc).date() - day).days
                 if age > 14:
-                    warnings.append(f'{name}: {key} is {age} days old; not proof of version drift')
+                    stale_notices.append(f'{name}: {key} is {age} days old; not proof of version drift')
             except ValueError:
                 errors.append(f'{name}: invalid {key}')
         if not re.fullmatch(r'\d{4}-\d{2}-\d{2}\.\d+', d.get('knowledgeRevision', '')):
@@ -149,9 +255,10 @@ def inspect(root):
                         'observedLatest': d.get('latestVersion'), 'checkedAt': d.get('lastChecked'),
                         'knowledgeRevision': d.get('knowledgeRevision'), 'requiresHalo': d.get('requiresHalo'),
                         'surfaces': raw_surfaces})
+    check_readme_table(root, records, errors)
     return {'status': 'blocked' if errors else 'warning' if warnings else 'passed',
             'scope': 'offline source/index/contract consistency only; upstream freshness and runtime untested',
-            'errors': errors, 'warnings': warnings, 'records': records}
+            'errors': errors, 'warnings': warnings, 'staleNotices': stale_notices, 'records': records}
 
 
 def main():

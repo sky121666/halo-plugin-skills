@@ -3,6 +3,7 @@ import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 purity_spec = importlib.util.spec_from_file_location('repo_purity', Path(__file__).with_name('repo-purity-check.py'))
 purity = importlib.util.module_from_spec(purity_spec)
@@ -69,6 +70,34 @@ class RepoPurityAndBotTests(unittest.TestCase):
         self.assertTrue(insp.is_test_path('packages/widget/tests/e2e.js'))
         self.assertFalse(insp.is_test_path('src/main/java/run/halo/mcpserver/McpAccessKeyEndpoint.java'))
         self.assertFalse(insp.is_test_path('dev/theme-integration.md'))
+
+    def test_scaffold_rejects_already_managed_plugin_before_git_checkout(self):
+        fake_inspector = mock.Mock()
+        fake_inspector.inspect_url.return_value = {
+            'suggestedSlug': 'photos',
+            'haloPluginId': 'PluginPhotos',
+            'version': '2.2.0',
+            'requiresHalo': '>=2.22.0',
+            'candidateSurfaces': ['route'],
+        }
+        fake_checker = mock.Mock()
+        fake_checker.inspect.return_value = {
+            'records': [{'pluginId': 'PluginPhotos', 'skill': 'halo-plugin-photos', 'documentationBaseline': '2.1.2'}]
+        }
+
+        def _fake_load(name, _path):
+            if name == 'inspect_url':
+                return fake_inspector
+            if name == 'check_contracts':
+                return fake_checker
+            return mock.Mock()
+
+        with mock.patch.object(bot, 'load_module', side_effect=_fake_load), \
+             mock.patch.object(bot.subprocess, 'check_call') as git_mock:
+            with self.assertRaises(RuntimeError) as ctx:
+                bot.run_scaffold_branch(42, 'https://github.com/halo-sigs/plugin-photos')
+            self.assertIn('already managed', str(ctx.exception))
+            git_mock.assert_not_called()
 
 
 if __name__ == '__main__':

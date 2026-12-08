@@ -1,5 +1,7 @@
 """Isolated failure-path checks; never changes installed skills."""
+import datetime as dt
 import importlib.util
+import re
 import shutil
 import tempfile
 import unittest
@@ -75,6 +77,68 @@ class ContractChecks(unittest.TestCase):
     def test_invalid_surfaces_is_blocked(self):
         self.alter('halo-plugin-photos/SOURCE.md', 'surfaces: route, template, finder, rest-api', 'surfaces: Route_Bad!')
         self.assertTrue(any('invalid surfaces list' in e for e in check.inspect(self.root)['errors']))
+
+    def test_stale_review_dates_do_not_inflate_actionable_warnings(self):
+        # Normalize fixture so version == latestVersion for every plugin, making this test independent of live drift.
+        today = dt.datetime.now(dt.timezone.utc).date()
+        stale_day = (today - dt.timedelta(days=45)).isoformat()
+        fresh_day = today.isoformat()
+        for src in self.root.glob('halo-plugin-*/SOURCE.md'):
+            if src.parent.name in check.NON_PLUGIN_SKILLS:
+                continue
+            txt = src.read_text(encoding='utf-8')
+            vm = re.search(r'^version:\s*(\S+)$', txt, re.M)
+            if vm:
+                txt = re.sub(r'^latestVersion:\s*\S+$', f'latestVersion: {vm.group(1)}', txt, flags=re.M)
+            txt = re.sub(r'^lastChecked:\s*\S+$', f'lastChecked: {fresh_day}', txt, flags=re.M)
+            review_val = stale_day if src.parent.name == 'halo-plugin-photos' else fresh_day
+            txt = re.sub(r'^contentReviewedAt:\s*\S+$', f'contentReviewedAt: {review_val}', txt, flags=re.M)
+            src.write_text(txt, encoding='utf-8')
+
+        r = check.inspect(self.root)
+        self.assertEqual([], r['errors'])
+        self.assertEqual([], r['warnings'])
+        self.assertEqual('passed', r['status'])
+        self.assertEqual(1, len(r['staleNotices']))
+        self.assertIn('halo-plugin-photos: contentReviewedAt', r['staleNotices'][0])
+
+    def test_readme_baseline_table_drift_heading_removal_and_code_fence_bypass(self):
+        with tempfile.TemporaryDirectory() as repo_tmp:
+            repo_dir = Path(repo_tmp)
+            origin_repo = Path(__file__).resolve().parents[3]
+            shutil.copy2(origin_repo / 'README.md', repo_dir / 'README.md')
+            skills_dir = repo_dir / 'skills'
+            shutil.copytree(origin_repo / 'skills', skills_dir, ignore=shutil.ignore_patterns('__pycache__'))
+            self.assertEqual([], check.inspect(skills_dir)['errors'])
+
+            readme = repo_dir / 'README.md'
+            orig_txt = readme.read_text(encoding='utf-8')
+            photos_src = (skills_dir / 'halo-plugin-photos/SOURCE.md').read_text(encoding='utf-8')
+            cur_ver = re.search(r'^version:\s*(\S+)$', photos_src, re.M).group(1)
+            fake_ver = '9.9.9' if cur_ver != '9.9.9' else '9.9.8'
+
+            # 1. Version mismatch in README row is blocked
+            old_prefix = f'| `PluginPhotos` | `skills/halo-plugin-photos` | `{cur_ver}` |'
+            self.assertIn(old_prefix, orig_txt)
+            readme.write_text(
+                orig_txt.replace(old_prefix, f'| `PluginPhotos` | `skills/halo-plugin-photos` | `{fake_ver}` |'),
+                encoding='utf-8',
+            )
+            self.assertTrue(any('README.md: halo-plugin-photos version' in e for e in check.inspect(skills_dir)['errors']))
+
+            # 2. Removing the baseline heading is blocked (cannot skip the gate)
+            readme.write_text(re.sub(r'^### 插件契约基线（\d+ 个）$', '### 其他说明', orig_txt, flags=re.M), encoding='utf-8')
+            self.assertTrue(any('missing required section heading' in e for e in check.inspect(skills_dir)['errors']))
+
+            # 3. Moving a missing row into a fenced code block does NOT satisfy the table check
+            row_line = next(l for l in orig_txt.splitlines() if l.startswith(old_prefix))
+            without_row = '\n'.join(l for l in orig_txt.splitlines() if l != row_line)
+            with_fenced = without_row.replace(
+                '## 贡献与反馈',
+                f'```markdown\n{row_line}\n```\n\n## 贡献与反馈',
+            )
+            readme.write_text(with_fenced, encoding='utf-8')
+            self.assertTrue(any('missing baseline row' in e for e in check.inspect(skills_dir)['errors']))
 
 
 if __name__ == '__main__':

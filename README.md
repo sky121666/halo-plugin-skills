@@ -31,7 +31,7 @@ npx skills add sky121666/halo-plugin-skills --skill halo-theme-plugin-contract
 flowchart LR
   U["提交 Issue 贴链接<br/>Halo 应用市场 / GitHub"] --> B["Issue Triage Bot<br/>15s 穿透 plugin.yaml 与源码树"]
   B -->|"维护者点 approved"| P["自动建分支 & Draft PR<br/>scaffold-plugin-skill.py"]
-  P -->|"补全源码核查 & 消 TODO"| C["CI 门禁<br/>纯净度 + Schema + 19 单测"]
+  P -->|"补全源码核查 & 消 TODO"| C["CI 门禁<br/>纯净度 + Schema + 全套离线单测"]
   C --> M["合入 main & 打标签<br/>PluginId@X.Y.Z"]
   M --> T["主题源码自动印章<br/>@halo-contract + 秒扫升级差"]
 ```
@@ -45,8 +45,9 @@ halo-plugin-skills/
 │   ├── PULL_REQUEST_TEMPLATE.md # 源码契约核查清单
 │   └── workflows/               # CI 门禁 + Issue 自动探测 & Draft PR 机器人
 ├── scripts/
-│   ├── repo-purity-check.py     # 开源纯净度门禁（拦截本地路径、Token 与二进制）
-│   └── github-issue-bot.py      # Issue 链接穿透探测与受控脚手架生成
+│   ├── repo-purity-check.py         # 开源纯净度门禁（拦截本地路径、Token 与二进制）
+│   ├── github-issue-bot.py          # Issue 链接穿透探测与受控脚手架生成
+│   └── check-upstream-releases.py   # 只读上游发版检测脚本（Python 标准库，供自助追更与定时任务调用）
 ├── skills/
 │   ├── halo-plugin-adaptation-contract/ # 总路由、版本模型与契约一致性校验
 │   ├── halo-theme-plugin-contract/      # 主题兼容矩阵与 @halo-contract 印章扫描器
@@ -122,6 +123,52 @@ python3 skills/halo-theme-plugin-contract/scripts/scan-theme-stamps.py --theme-d
 
 # 4. 探测新插件链接（自动支持 Halo 应用市场穿透 GitHub 或闭源发行页）
 python3 skills/halo-plugin-skill-creator/scripts/inspect-plugin-url.py --url https://www.halo.run/store/apps/app-xxxxx
+
+# 5. 只读检测全部已纳管插件的上游最新稳定版（Python 3 标准库 + 系统 git/curl，默认扫描本仓 skills/）
+python3 scripts/check-upstream-releases.py
+```
+
+---
+
+## 自助上游追更与定时任务（BYO Agent）
+
+本仓库提供纯 Python 3 标准库（复用 `inspect-plugin-url.py`、依赖系统 `git` 与 `curl`）、只读的上游发版检测脚本 `scripts/check-upstream-releases.py`，**不内置云端 AI 自动合入 workflow**（避免绑定特定模型供应商或 API 费用）。
+
+无论你是直接使用还是 Fork 维护自己的技能库，都可以将此脚本接入**自己的 AI 编码代理**（Codex / Claude Code / Cursor / T3 Code 等）或本地 `cron` / 定时任务，自行完成发版检测、契约适配与人工审核：
+
+```bash
+# 默认扫描仓库根目录下的 skills/，默认并发 6（可按需调整 1–32）
+python3 scripts/check-upstream-releases.py --skills-root ./skills --concurrency 6
+
+# 可选：提供 GitHub Token 提高 Releases API 速率限制（通过 curl stdin 传递且仅发往 api.github.com；未设置时自动尝试 gh auth token）
+GITHUB_TOKEN=your_token python3 scripts/check-upstream-releases.py
+```
+
+- **输出结构**：标准输出 JSON，核心字段包括 `totalPlugins`、`updatesCount`、`errorCount`、`updates[]`（含 `baselineVersion`、`upstreamVersion`、`upstreamCommit`、`releaseUrl`、`compareUrl`）及 `errors[]`。
+- **退出码**：`0` 全部检测成功；`1` 存在单个或多个插件探测错误；`2` 目录不存在或参数错误。
+- **闭源／非 GitHub 源说明**：`sourceKind: official-distribution` 的插件会穿透 Halo 应用市场 `app-release-*` 详情页解析稳定版（自动跳过 `-alpha` / `-beta` / `-rc` 预发布并排除 `Halo 版本 >= ...` 干扰），但无代码 `compareUrl`，建议结合发行说明人工复核接口变化。
+
+### 参考定时任务 / Agent 追更提示词
+
+可直接复制到支持定时任务的 AI 工具（如 T3 Code、本地脚本 + CLI Agent 等）中按日或按周执行，最后由你自己审核合并：
+
+```text
+在当前 halo-plugin-skills 仓库执行插件技能上游发版追更：
+
+1. 先检查 `git status --short`；若工作区不干净，立即停止并汇报未提交文件，避免混入无关改动。若工作区干净，先确保位于 `main`（如在其他分支则切回 `main`）并执行 `git pull --ff-only` 同步远端基线（拉取失败时停止并汇报）。
+2. 运行只读检测脚本：`python3 scripts/check-upstream-releases.py`。
+3. 根据输出结果分流处理：
+   - 若 `updatesCount === 0` 且 `errorCount === 0`：输出一行简洁结论（检查时间与 `totalPlugins` 个已纳管插件均无新版本），不修改任何文件，立即结束。
+   - 若 `updatesCount === 0` 且 `errorCount > 0`：不修改任何文件，明确列出每个失败插件的 `pluginId`、`upstream` 与 `message` 以便排查网络、索引缺失或页面变更，然后结束。
+   - 若 `updatesCount > 0`：
+     - 基于最新 `main` 切换到分支 `chore/upstream-sync-<YYYY-MM-DD>`（严禁向仓库写入本机绝对路径、私有域名、Token 或个人定时配置）。
+     - 按 `sourceKind` 分别核查上游证据：
+       - `github` 插件：核查 `releaseUrl`、`compareUrl`、`plugin.yaml`（`haloPluginId` 与 `requires`）及主题侧接口变更（路由、模板、Finder、CSS 变量、JS/REST API）。
+       - `official-distribution` 插件（如 Halo 应用市场闭源发行，无 `compareUrl` 与 `sourceCommit`）：核查 `releaseUrl` 发版详情页、官方发行说明与文档页变更，并明确标注需人工复核的接口细节。
+     - 将旧基线快照归档至 `skills/<skill>/references/history/<oldVer>/`（含 `SOURCE.md` 与 `contract.md`，历史 `SOURCE.md` 必须设置 `contractReference: contract.md` 且保留 `requiresHalo` / `requirementsEvidence`）。
+     - 更新顶层 `SOURCE.md`（通用字段：`version`、`latestVersion`、`requiresHalo`、`requirementsEvidence`、`releaseNotes`、`lastChecked`、`contentReviewedAt`、`knowledgeRevision`、`historyReference`；仅 `github` 插件同步 `sourceRef` 与 `sourceCommit`）、`references/contract.md`、`plugin-skill-index.md` 与 `README.md` 基线表。
+     - 跑通全套 CI 门禁：`python3 scripts/repo-purity-check.py`、`python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py`，以及全部 5 套离线单测（`scripts/test_repo_and_bot.py`、`scripts/test_check_upstream_releases.py`、`skills/halo-plugin-adaptation-contract/scripts/test_check_halo_contracts.py`、`skills/halo-theme-plugin-contract/scripts/test_scan_theme_stamps.py`、`skills/halo-plugin-skill-creator/scripts/test_scaffold_plugin_skill.py`），确保 `errors` 为空且单测全绿。
+     - 仅在同步分支提交（格式：`docs(plugin): 同步 <PluginId> <newVer> 适配契约`），不自动合并 `main`、不自动打 Tag、不自动 Push；最后用简洁表格汇报各插件的主题侧变更摘要、任何 `errorCount > 0` 的失败项及打标命令（`git tag -a <PluginId>@<newVer>`），等待人工审核确认。
 ```
 
 ## 贡献与反馈

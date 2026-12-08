@@ -1,18 +1,28 @@
 #!/usr/bin/env python3
-"""Read-only upstream URL inspector for onboarding a new Halo plugin skill."""
+"""Read-only upstream URL inspector and shared release-probe helpers for Halo plugin skills."""
 import argparse
 import html
+from html.parser import HTMLParser
+import ipaddress
 import json
 import os
 import re
 import subprocess
-import urllib.error
+import threading
 import urllib.parse
-import urllib.request
 
 SEMVER_RE = re.compile(r'^v?(\d+)\.(\d+)\.(\d+)$')
+VERSION_TOKEN_RE = re.compile(r'^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]{1,64})?)$')
+HEX_SHA_RE = re.compile(r'^[0-9a-f]{40}$')
 GITHUB_REPO_RE = re.compile(r'https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)')
+GITHUB_UPSTREAM_EXACT_RE = re.compile(r'^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$')
+GITHUB_SLUG_PART_RE = re.compile(r'^[A-Za-z0-9_.-]+$')
 HALO_STORE_RE = re.compile(r'https://www\.halo\.run/store/apps/(app-[A-Za-z0-9]+)')
+RELEASE_SLUG_RE = re.compile(r'(?:^|/)releases/(app-release-[A-Za-z0-9]+)(?:[/?#]|$)')
+DEFAULT_MAX_BYTES = 5 * 1024 * 1024  # 5 MiB
+STDERR_TAIL_LIMIT = 16 * 1024
+CURL_META_PREFIX = '__CURL_META__\t'
+REDIRECT_CODES = {301, 302, 303, 307, 308}
 IGNORED_GH_REPOS = {
     ('halo-dev', 'halo'),
     ('halo-dev', 'docs'),
@@ -20,6 +30,117 @@ IGNORED_GH_REPOS = {
     ('halo-dev', 'cli'),
     ('halo-dev', 'dev-skills'),
 }
+
+_TITLE_TAG_RE = re.compile(r'<title[^>]*>([^<]{0,512})</title>', re.I)
+_TITLE_PREFIX_RE = re.compile(r'^应用版本\s*[:：]\s*(.+)$', re.S)
+_TITLE_SUFFIX_RE = re.compile(r'\s+-\s+Halo\b.*$', re.I)
+_LABEL_TOKEN_RE = re.compile(
+    r'(?<![A-Za-z0-9])(Halo[ \t]*)?(?:应用版本|版本|Version|Release)[ \t]*[:：]?[ \t]*([><=]*)[ \t]*([^\s<>,;；，。)\]]{1,64})',
+    re.I,
+)
+_JAR_STEM_RE = re.compile(r'^([A-Za-z0-9_-]{1,120})-v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]{1,64})?)$', re.I)
+_JAR_CHAR_SET = frozenset('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-')
+
+
+def parse_stable_semver(raw):
+    """Parse strict X.Y.Z (optional leading v) and reject pre-releases / 2- or 4-part versions."""
+    m = SEMVER_RE.fullmatch(str(raw or '').strip())
+    if not m:
+        return None
+    ver_tuple = tuple(int(x) for x in m.groups())
+    return '.'.join(str(x) for x in ver_tuple), ver_tuple
+
+
+def _classify_version_token(raw_ver):
+    """Validate an entire version token strictly (rejects 4-part versions like 1.2.3.4)."""
+    text = str(raw_ver or '').strip()
+    m = VERSION_TOKEN_RE.fullmatch(text)
+    if not m:
+        return None, None
+    token = m.group(1)
+    if '-' in token:
+        return 'prerelease', token
+    parsed = parse_stable_semver(token)
+    if not parsed:
+        return None, None
+    return 'stable', parsed
+
+
+def _is_disallowed_ip_literal(hostname: str) -> bool:
+    try:
+        addr = ipaddress.ip_address(hostname.strip('[]'))
+    except ValueError:
+        return hostname.lower() in {'localhost', 'localhost.localdomain'}
+    return not addr.is_global
+
+
+def _validate_https_url(url, allowed_hosts=None):
+    url_str = str(url or '').strip()
+    if not url_str or any(ch.isspace() or ord(ch) < 32 for ch in url_str):
+        raise ValueError(f'Invalid URL: {url!r}')
+    parsed = urllib.parse.urlparse(url_str)
+    if parsed.scheme != 'https' or not parsed.hostname:
+        raise ValueError(f'Only https:// URLs with a valid host are allowed: {url_str}')
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError('Embedded URL credentials are not allowed')
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(f'Invalid port in URL: {url_str}') from exc
+    if port not in (None, 443):
+        raise ValueError(f'Non-standard HTTPS port is not allowed: {url_str}')
+
+    host = parsed.hostname.lower()
+    if allowed_hosts is not None:
+        normalized = {h.lower() for h in allowed_hosts}
+        if host not in normalized:
+            raise ValueError(f'Host {host!r} is not in allowed hosts {sorted(normalized)}')
+    elif _is_disallowed_ip_literal(host):
+        raise ValueError(f'Non-global host is not allowed: {host}')
+    return url_str, host, port
+
+
+def _sanitize_curl_value(value, label='value'):
+    text = str(value)
+    if any(ch in text for ch in ('\r', '\n', '\x00')):
+        raise ValueError(f'Invalid control character in curl {label}')
+    return text.replace('\\', '\\\\').replace('"', '\\"')
+
+
+def _build_curl_config(
+    url,
+    gh_token=None,
+    accept='text/html,application/json;q=0.9,*/*;q=0.8',
+    user_agent='halo-plugin-skill-creator/1.0',
+    allowed_hosts=None,
+):
+    url_str, host, port = _validate_https_url(url, allowed_hosts=allowed_hosts)
+    lines = [
+        f'url = "{_sanitize_curl_value(url_str, "url")}"',
+        f'header = "User-Agent: {_sanitize_curl_value(user_agent, "user-agent")}"',
+        f'header = "Accept: {_sanitize_curl_value(accept, "accept")}"',
+    ]
+    is_gh_api = host == 'api.github.com' and port in (None, 443)
+    if gh_token and is_gh_api:
+        clean_tok = str(gh_token).strip()
+        if clean_tok:
+            lines.append(f'header = "Authorization: Bearer {_sanitize_curl_value(clean_tok, "token")}"')
+    return '\n'.join(lines) + '\n'
+
+
+def _parse_curl_stderr(stderr_text: str):
+    """Extract the trailing __CURL_META__ line while returning remaining diagnostics."""
+    lines = stderr_text.splitlines()
+    for idx in range(len(lines) - 1, -1, -1):
+        line = lines[idx]
+        if line.startswith(CURL_META_PREFIX):
+            parts = line.split('\t', 2)
+            if len(parts) == 3 and parts[1].isdigit():
+                code = int(parts[1])
+                redirect_url = parts[2].strip()
+                diag = '\n'.join(lines[:idx] + lines[idx + 1:]).strip()
+                return code, redirect_url, diag
+    return None, '', stderr_text.strip()
 
 
 def get_github_token():
@@ -34,17 +155,540 @@ def get_github_token():
         return None
 
 
-def http_get(url, gh_token=None, accept='text/html,application/json;q=0.9,*/*;q=0.8'):
+def _http_get_single_hop(url_str, config_text, gh_token, max_bytes, timeout):
     cmd = [
-        'curl', '-fsSL', '--max-time', '15',
-        '-H', 'User-Agent: halo-plugin-skill-creator/1.0',
-        '-H', f'Accept: {accept}',
+        'curl',
+        '-q',
+        '-sS',
+        '--proto', '=https',
+        '--max-time', str(int(timeout)),
+        '--max-filesize', str(int(max_bytes)),
+        '-w', f'%{{stderr}}\n{CURL_META_PREFIX}%{{http_code}}\t%{{redirect_url}}\n',
+        '-K', '-',
     ]
-    if gh_token and urllib.parse.urlparse(url).netloc == 'api.github.com':
-        cmd += ['-H', f'Authorization: Bearer {gh_token}']
-    cmd.append(url)
-    out = subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL, timeout=18)
-    return 200, out
+    proc = subprocess.Popen(
+        cmd,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    timed_out = threading.Event()
+    stderr_tail = bytearray()
+
+    def _kill_on_timeout():
+        timed_out.set()
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+    def _drain_stderr(stream):
+        try:
+            while True:
+                chunk = stream.read(4096)
+                if not chunk:
+                    break
+                if len(chunk) >= STDERR_TAIL_LIMIT:
+                    stderr_tail[:] = chunk[-STDERR_TAIL_LIMIT:]
+                else:
+                    stderr_tail.extend(chunk)
+                    overflow = len(stderr_tail) - STDERR_TAIL_LIMIT
+                    if overflow > 0:
+                        del stderr_tail[:overflow]
+        except OSError:
+            pass
+
+    timer = threading.Timer(timeout + 3, _kill_on_timeout)
+    stderr_thread = threading.Thread(target=_drain_stderr, args=(proc.stderr,), daemon=True)
+    timer.start()
+    stderr_thread.start()
+    try:
+        assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
+        try:
+            proc.stdin.write(config_text.encode('utf-8'))
+        except BrokenPipeError:
+            pass
+        finally:
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+
+        chunks = []
+        total = 0
+        exceeded = False
+        while True:
+            buf = proc.stdout.read(65536)
+            if not buf:
+                break
+            total += len(buf)
+            if total > max_bytes:
+                exceeded = True
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+                break
+            chunks.append(buf)
+
+        returncode = proc.wait()
+        stderr_thread.join(timeout=2)
+        raw_stderr = bytes(stderr_tail).decode('utf-8', errors='replace')
+        http_code, redirect_url, diag = _parse_curl_stderr(raw_stderr)
+        if gh_token and diag:
+            clean_tok = str(gh_token).strip()
+            if clean_tok:
+                diag = diag.replace(clean_tok, '[REDACTED]')
+
+        if timed_out.is_set():
+            raise RuntimeError(f'Timed out fetching {url_str}')
+        if exceeded:
+            raise RuntimeError(f'Response exceeds {max_bytes} bytes for {url_str}')
+        if returncode != 0:
+            detail = f': {diag}' if diag else ''
+            raise RuntimeError(f'curl exited {returncode} fetching {url_str}{detail}')
+        if http_code is None:
+            raise RuntimeError(f'Missing HTTP status metadata fetching {url_str}')
+        return http_code, redirect_url, b''.join(chunks).decode('utf-8', errors='replace')
+    finally:
+        timer.cancel()
+        for stream in (proc.stdout, proc.stderr):
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+
+
+def http_get(
+    url,
+    gh_token=None,
+    accept='text/html,application/json;q=0.9,*/*;q=0.8',
+    max_bytes=DEFAULT_MAX_BYTES,
+    timeout=15,
+    max_redirs=4,
+    user_agent='halo-plugin-skill-creator/1.0',
+    allowed_hosts=None,
+):
+    """Fetch an HTTPS resource via `curl -q -K -` with per-hop origin validation.
+
+    Security properties:
+    - `-q` is passed first so user `.curlrc` cannot alter redirects, TLS, or tracing.
+    - Enforces HTTPS on default port 443 at every hop; pins redirects to `allowed_hosts`
+      (or the initial host when `allowed_hosts` is omitted).
+    - Never exposes Authorization tokens on the process command line, and attaches
+      Authorization strictly on hops targeting `api.github.com`.
+    - Drains stderr concurrently in a bounded rolling buffer to prevent pipe deadlocks.
+    - Enforces response byte limits both via `--max-filesize` and streaming stdout reads.
+    """
+    if max_bytes <= 0:
+        raise ValueError('max_bytes must be positive')
+    if timeout <= 0:
+        raise ValueError('timeout must be positive')
+    if max_redirs < 0:
+        raise ValueError('max_redirs must be non-negative')
+
+    current_url, initial_host, _ = _validate_https_url(url, allowed_hosts=allowed_hosts)
+    pinned_hosts = {h.lower() for h in allowed_hosts} if allowed_hosts is not None else {initial_host}
+
+    for hop in range(int(max_redirs) + 1):
+        config_text = _build_curl_config(
+            current_url,
+            gh_token=gh_token,
+            accept=accept,
+            user_agent=user_agent,
+            allowed_hosts=pinned_hosts,
+        )
+        http_code, redirect_url, body = _http_get_single_hop(
+            current_url, config_text, gh_token, max_bytes, timeout
+        )
+        if http_code in REDIRECT_CODES:
+            if hop >= int(max_redirs):
+                raise RuntimeError(f'Too many redirects (>{max_redirs}) fetching {url}')
+            if not redirect_url:
+                raise RuntimeError(f'Redirect HTTP {http_code} without Location fetching {current_url}')
+            next_url = urllib.parse.urljoin(current_url, redirect_url)
+            current_url, _, _ = _validate_https_url(next_url, allowed_hosts=pinned_hosts)
+            continue
+        if 200 <= http_code < 300:
+            return http_code, body
+        raise RuntimeError(f'HTTP {http_code} fetching {current_url}')
+
+    raise RuntimeError(f'Too many redirects (>{max_redirs}) fetching {url}')
+
+
+def parse_git_ls_remote_tags(raw_stdout):
+    """Parse `git ls-remote --tags` output, preferring peeled commit SHAs and strict X.Y.Z tags."""
+    tags = {}
+    for line in str(raw_stdout or '').splitlines():
+        parts = line.strip().split()
+        if len(parts) != 2 or not parts[1].startswith('refs/tags/'):
+            continue
+        sha, ref = parts
+        if not HEX_SHA_RE.fullmatch(sha):
+            continue
+        peeled = ref.endswith('^{}')
+        tname = ref[len('refs/tags/'):-3 if peeled else None]
+        parsed = parse_stable_semver(tname)
+        if not parsed:
+            continue
+        ver_str, ver_tuple = parsed
+        prev = tags.get(tname)
+        if not prev or peeled:
+            tags[tname] = {'tag': tname, 'version': ver_str, 'tuple': ver_tuple, 'commit': sha}
+    return tags
+
+
+def _git_env_noninteractive():
+    env = os.environ.copy()
+    env['GIT_TERMINAL_PROMPT'] = '0'
+    return env
+
+
+def _validate_github_owner_repo(owner, repo):
+    owner_clean = str(owner or '').strip()
+    repo_clean = str(repo or '').strip().removesuffix('.git')
+    if (
+        not GITHUB_SLUG_PART_RE.fullmatch(owner_clean)
+        or not GITHUB_SLUG_PART_RE.fullmatch(repo_clean)
+        or owner_clean in {'.', '..'}
+        or repo_clean in {'.', '..'}
+        or owner_clean.startswith('-')
+        or repo_clean.startswith('-')
+    ):
+        raise ValueError(f'Invalid GitHub owner/repo: {owner!r}/{repo!r}')
+    return owner_clean, repo_clean
+
+
+def list_github_stable_tags(owner, repo, timeout=15):
+    owner_clean, repo_clean = _validate_github_owner_repo(owner, repo)
+    upstream = f'https://github.com/{owner_clean}/{repo_clean}'
+    raw = subprocess.check_output(
+        ['git', 'ls-remote', '--tags', '--', f'{upstream}.git'],
+        text=True,
+        stderr=subprocess.DEVNULL,
+        timeout=timeout,
+        env=_git_env_noninteractive(),
+    )
+    return parse_git_ls_remote_tags(raw)
+
+
+def resolve_github_tag_commit(owner, repo, tag_name, timeout=15):
+    """Resolve a single stable tag's peeled 40-char commit SHA."""
+    owner_clean, repo_clean = _validate_github_owner_repo(owner, repo)
+    if not parse_stable_semver(tag_name):
+        return None
+    upstream = f'https://github.com/{owner_clean}/{repo_clean}'
+    try:
+        raw = subprocess.check_output(
+            ['git', 'ls-remote', '--tags', '--', f'{upstream}.git', f'refs/tags/{tag_name}', f'refs/tags/{tag_name}^{{}}'],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=timeout,
+            env=_git_env_noninteractive(),
+        )
+    except Exception:
+        return None
+    parsed = parse_git_ls_remote_tags(raw)
+    entry = parsed.get(tag_name)
+    sha = entry['commit'] if entry else None
+    return sha if sha and HEX_SHA_RE.fullmatch(sha) else None
+
+
+def _iter_jar_filenames(raw_html: str):
+    """Linear-time bounded extraction of `<name>-<version>.jar` tokens (avoids ReDoS)."""
+    text = str(raw_html or '')
+    low = text.lower()
+    pos = 0
+    seen = set()
+    while True:
+        idx = low.find('.jar', pos)
+        if idx == -1:
+            break
+        pos = idx + 4
+        if pos < len(text) and (text[pos].isalnum() or text[pos] == '_'):
+            continue
+        start = idx
+        limit = max(0, idx - 190)
+        while start > limit and text[start - 1] in _JAR_CHAR_SET:
+            start -= 1
+        stem = text[start:idx]
+        if not stem or stem in seen:
+            continue
+        m = _JAR_STEM_RE.fullmatch(stem)
+        if m:
+            seen.add(stem)
+            yield m.group(1), m.group(2)
+
+
+class _ReleaseLinkParser(HTMLParser):
+    """Linear-time HTML parser collecting `app-release-*` links with optional listed version labels."""
+
+    def __init__(self, app_id=None):
+        super().__init__(convert_charrefs=True)
+        self.app_id = app_id
+        self.order = []
+        self.entries = {}  # slug -> {'priority': int, 'kind': str|None, 'value': any}
+        self._cur_slug = None
+        self._cur_aria = ''
+        self._cur_text = []
+
+    def _match_slug(self, href: str):
+        if not href:
+            return None
+        if self.app_id:
+            prefix = f'/store/apps/{self.app_id}/releases/'
+            if prefix in href:
+                tail = href.split(prefix, 1)[1]
+                slug = tail.split('/', 1)[0].split('?', 1)[0].split('#', 1)[0]
+                if re.fullmatch(r'app-release-[A-Za-z0-9]+', slug):
+                    return slug
+            if '/store/apps/' in href:
+                return None
+        m = RELEASE_SLUG_RE.search(href)
+        return m.group(1) if m else None
+
+    def _record(self, slug: str, priority: int, kind, value):
+        if slug not in self.entries:
+            self.order.append(slug)
+            self.entries[slug] = {'priority': 99, 'kind': None, 'value': None}
+        if kind is not None and priority < self.entries[slug]['priority']:
+            self.entries[slug] = {'priority': priority, 'kind': kind, 'value': value}
+
+    def _classify_label(self, raw_text: str):
+        cleaned = ' '.join(raw_text.split()).strip()
+        if not cleaned:
+            return None, None
+        m = re.match(r'^(?:版本号|版本名称|版本)\s*[:：]\s*(.+)$', cleaned)
+        candidate = m.group(1).strip() if m else cleaned
+        return _classify_version_token(candidate)
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() != 'a':
+            return
+        attr_map = dict(attrs)
+        slug = self._match_slug(attr_map.get('href') or '')
+        if not slug:
+            return
+        self._cur_slug = slug
+        self._cur_aria = attr_map.get('aria-label') or ''
+        self._cur_text = []
+        self._record(slug, 99, None, None)
+
+    def handle_data(self, data):
+        if self._cur_slug is not None:
+            self._cur_text.append(data)
+
+    def handle_endtag(self, tag):
+        if tag.lower() != 'a' or self._cur_slug is None:
+            return
+        slug = self._cur_slug
+        aria = self._cur_aria.strip()
+        text = ''.join(self._cur_text).strip()
+        self._cur_slug = None
+        self._cur_aria = ''
+        self._cur_text = []
+
+        if aria.startswith('版本号'):
+            kind, val = self._classify_label(aria)
+            self._record(slug, 1, kind, val)
+        if text:
+            kind, val = self._classify_label(text)
+            self._record(slug, 2, kind, val)
+        if aria and not aria.startswith('版本号'):
+            kind, val = self._classify_label(aria)
+            self._record(slug, 3, kind, val)
+
+
+def extract_halo_store_release_entries(releases_html, app_id=None):
+    """Extract ordered `[{'slug': ..., 'kind': ..., 'value': ...}]` entries from a Halo Store listing."""
+    parser = _ReleaseLinkParser(app_id=app_id)
+    parser.feed(str(releases_html or ''))
+    parser.close()
+    return [
+        {'slug': slug, 'kind': parser.entries[slug]['kind'], 'value': parser.entries[slug]['value']}
+        for slug in parser.order
+    ]
+
+
+def extract_halo_store_release_slugs(releases_html, app_id=None):
+    """Extract unique Halo Store app-release-* slugs in display order."""
+    return [item['slug'] for item in extract_halo_store_release_entries(releases_html, app_id=app_id)]
+
+
+def extract_halo_store_release_version(page_html, plugin_id=None):
+    """Extract release version from a Halo Store release detail page using strict whole-token rules.
+
+    Priority order:
+    1. Release-specific `<title>` ("应用版本：... X.Y.Z - Halo")
+    2. Exact `plugin_id`-matched `.jar` asset (when `plugin_id` is given)
+    3. Explicit labeled version ("应用版本"/"版本"/"Version"/"Release"), excluding "Halo 版本" and comparisons
+    4. Generic `.jar` asset fallback (only when `plugin_id` is not given and labels are absent)
+    """
+    raw_html = str(page_html or '')
+
+    # 1. Release-specific <title>: validate the entire trailing token (rejects 4-part 1.2.3.4)
+    title_m = _TITLE_TAG_RE.search(raw_html)
+    if title_m:
+        title_text = ' '.join(html.unescape(title_m.group(1)).split())
+        pref_m = _TITLE_PREFIX_RE.match(title_text)
+        if pref_m:
+            head = _TITLE_SUFFIX_RE.sub('', pref_m.group(1)).strip()
+            parts = head.split()
+            if parts:
+                kind, val = _classify_version_token(parts[-1])
+                if kind is not None:
+                    return kind, val
+
+    # 2. Exact plugin_id matching .jar asset
+    if plugin_id:
+        target = plugin_id.strip().lower()
+        for name, ver in _iter_jar_filenames(raw_html):
+            if name.lower() == target:
+                return _classify_version_token(ver)
+
+    # 3. Explicit labeled plugin version in flattened text (preferred over arbitrary dependency JARs)
+    text_flat = html.unescape(re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', raw_html)))
+    for m in _LABEL_TOKEN_RE.finditer(text_flat):
+        halo_prefix, cmp_ops, raw_tok = m.group(1), m.group(2), m.group(3)
+        if halo_prefix or cmp_ops or raw_tok.startswith(('>', '<', '=')):
+            continue
+        ver_start = m.start(3)
+        near_prefix = text_flat[max(0, ver_start - 4):ver_start]
+        if any(op in near_prefix for op in ('>', '<', '=')):
+            continue
+        kind, val = _classify_version_token(raw_tok)
+        if kind is not None:
+            return kind, val
+
+    # 4. Generic .jar asset fallback (only when plugin_id is unknown and no label matched)
+    if not plugin_id:
+        for name, ver in _iter_jar_filenames(raw_html):
+            low_name = name.lower()
+            if low_name == 'halo' or low_name.startswith('halo-core'):
+                continue
+            kind, val = _classify_version_token(ver)
+            if kind is not None:
+                return kind, val
+
+    return None, None
+
+
+def parse_halo_store_releases(
+    store_or_releases_url,
+    releases_html,
+    fetch_fn,
+    plugin_id=None,
+    max_detail_checks=5,
+):
+    """Resolve the highest stable Halo Store release via ranked listing + detail-page verification.
+
+    Ranks all stable release links on the listing page by semver descending BEFORE fetching details
+    so backport patches on older lines cannot mask a newer minor/major release. If unranked links
+    exceed `max_detail_checks`, raises an incomplete-coverage error instead of guessing.
+    """
+    m_app = HALO_STORE_RE.search(str(store_or_releases_url or ''))
+    app_id = m_app.group(1) if m_app else None
+    base_store_url = f'https://www.halo.run/store/apps/{app_id}' if app_id else str(store_or_releases_url).rstrip('/')
+    entries = extract_halo_store_release_entries(releases_html, app_id=app_id)
+
+    stable_candidates = []
+    seen_prereleases = []
+
+    if entries and app_id:
+        ranked_stable = sorted(
+            (e for e in entries if e['kind'] == 'stable'),
+            key=lambda e: e['value'][1],
+            reverse=True,
+        )
+        seen_prereleases.extend(e['value'] for e in entries if e['kind'] == 'prerelease')
+        unranked = [e for e in entries if e['kind'] is None]
+
+        # Prioritize the highest listed stable release(s), then verify any unranked links.
+        budget = max(1, int(max_detail_checks))
+        to_fetch = []
+        fetched_ranked_count = 0
+        if ranked_stable:
+            stable_quota = max(1, budget - len(unranked)) if unranked else min(3, budget)
+            selected_ranked = ranked_stable[:stable_quota]
+            to_fetch.extend(selected_ranked)
+            fetched_ranked_count = len(selected_ranked)
+        remaining = budget - len(to_fetch)
+        if len(unranked) > remaining:
+            raise RuntimeError(
+                f'Incomplete Halo Store release coverage at {store_or_releases_url}: '
+                f'{len(unranked)} unranked release link(s) exceed remaining detail check budget ({remaining})'
+            )
+        to_fetch.extend(unranked)
+
+        for entry in to_fetch:
+            detail_url = f'{base_store_url}/releases/{entry["slug"]}'
+            _, detail_html = fetch_fn(detail_url)
+            kind, value = extract_halo_store_release_version(detail_html, plugin_id=plugin_id)
+            if kind == 'stable':
+                ver_str, ver_tuple = value
+                stable_candidates.append({
+                    'version': ver_str,
+                    'tuple': ver_tuple,
+                    'releaseUrl': detail_url,
+                    'detailHtml': detail_html,
+                })
+            elif kind == 'prerelease':
+                seen_prereleases.append(value)
+
+        # If fetched top ranked entries were mislabeled or lower than remaining ranked ones, scan up to budget.
+        total_fetched = len(to_fetch)
+        while fetched_ranked_count < len(ranked_stable) and total_fetched < budget:
+            next_entry = ranked_stable[fetched_ranked_count]
+            best_so_far = max((c['tuple'] for c in stable_candidates), default=None)
+            if best_so_far is not None and best_so_far >= next_entry['value'][1]:
+                break
+            detail_url = f'{base_store_url}/releases/{next_entry["slug"]}'
+            _, detail_html = fetch_fn(detail_url)
+            fetched_ranked_count += 1
+            total_fetched += 1
+            kind, value = extract_halo_store_release_version(detail_html, plugin_id=plugin_id)
+            if kind == 'stable':
+                ver_str, ver_tuple = value
+                stable_candidates.append({
+                    'version': ver_str,
+                    'tuple': ver_tuple,
+                    'releaseUrl': detail_url,
+                    'detailHtml': detail_html,
+                })
+            elif kind == 'prerelease':
+                seen_prereleases.append(value)
+
+        if fetched_ranked_count < len(ranked_stable):
+            next_unfetched = ranked_stable[fetched_ranked_count]['value']
+            best_so_far = max((c['tuple'] for c in stable_candidates), default=None)
+            if best_so_far is None or best_so_far < next_unfetched[1]:
+                raise RuntimeError(
+                    f'Incomplete Halo Store release coverage at {store_or_releases_url}: '
+                    f'unfetched listed release {next_unfetched[0]} may outrank verified candidates '
+                    f'(detail check budget={budget})'
+                )
+    else:
+        kind, value = extract_halo_store_release_version(releases_html, plugin_id=plugin_id)
+        if kind == 'stable':
+            ver_str, ver_tuple = value
+            stable_candidates.append({
+                'version': ver_str,
+                'tuple': ver_tuple,
+                'releaseUrl': str(store_or_releases_url),
+                'detailHtml': releases_html,
+            })
+        elif kind == 'prerelease':
+            seen_prereleases.append(value)
+
+    if not stable_candidates:
+        if seen_prereleases:
+            raise RuntimeError(
+                f'Only pre-release versions found ({", ".join(seen_prereleases[:3])}) at {store_or_releases_url}'
+            )
+        raise RuntimeError(f'Could not parse stable release version from {store_or_releases_url}')
+
+    return max(stable_candidates, key=lambda c: c['tuple'])
 
 
 def suggest_slug(repo_or_id):
@@ -69,53 +713,98 @@ def is_test_path(path: str) -> bool:
     )
 
 
+def _strip_yaml_scalar(raw: str):
+    val = raw.strip()
+    if not val or val.startswith('#'):
+        return None
+    if val[0] in ('"', "'"):
+        quote = val[0]
+        end = val.find(quote, 1)
+        if end != -1:
+            inner = val[1:end].strip()
+            return inner or None
+        return val[1:].strip() or None
+    if ' #' in val:
+        val = val.split(' #', 1)[0].rstrip()
+    elif '\t#' in val:
+        val = val.split('\t#', 1)[0].rstrip()
+    return val or None
+
+
 def parse_plugin_yaml(yaml_text):
-    name_m = re.search(r'^metadata:\s*(?:\n(?:[ \t]+.*|\s*))*?\n[ \t]+name:\s*["\']?([^"\'\s#]+)', yaml_text, re.M)
-    req_m = re.search(r'^\s*requires:\s*["\']?([^"\'\r\n#]+?)["\']?\s*$', yaml_text, re.M)
-    disp_m = re.search(r'^\s*displayName:\s*["\']?([^"\'\r\n]+?)["\']?\s*$', yaml_text, re.M)
+    """Linear-time line-by-line parser for Halo plugin.yaml metadata/spec fields."""
+    plugin_id = None
+    requires_halo = None
+    display_name = None
+    fallback_requires = None
+    fallback_display = None
+
+    section = None
+    metadata_child_indent = None
+    for line in str(yaml_text or '').splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith('#'):
+            continue
+        indent = len(line) - len(line.lstrip(' \t'))
+        if indent == 0:
+            metadata_child_indent = None
+            key_part, sep, rest = stripped.partition(':')
+            if sep and re.fullmatch(r'[A-Za-z0-9_-]+', key_part):
+                rest_clean = rest.strip()
+                section = key_part if (not rest_clean or rest_clean.startswith('#')) else None
+            else:
+                section = None
+            continue
+
+        key_part, sep, rest = stripped.partition(':')
+        if not sep:
+            continue
+        key = key_part.strip()
+        val = _strip_yaml_scalar(rest)
+        if val is None:
+            continue
+
+        if section == 'metadata':
+            if metadata_child_indent is None:
+                metadata_child_indent = indent
+            if indent == metadata_child_indent and key == 'name' and plugin_id is None:
+                plugin_id = val.split()[0]
+        elif section == 'spec':
+            if key == 'requires' and requires_halo is None:
+                requires_halo = val
+            elif key == 'displayName' and display_name is None:
+                display_name = val
+        else:
+            if key == 'requires' and fallback_requires is None:
+                fallback_requires = val
+            elif key == 'displayName' and fallback_display is None:
+                fallback_display = val
+
     return {
-        'haloPluginId': name_m.group(1).strip() if name_m else None,
-        'requiresHalo': req_m.group(1).strip() if req_m else None,
-        'displayName': disp_m.group(1).strip() if disp_m else None,
+        'haloPluginId': plugin_id,
+        'requiresHalo': requires_halo or fallback_requires,
+        'displayName': display_name or fallback_display,
     }
 
 
 def inspect_github(owner, repo, gh_token):
-    repo = repo.removesuffix('.git')
+    owner, repo = _validate_github_owner_repo(owner, repo)
     upstream = f'https://github.com/{owner}/{repo}'
-    raw = subprocess.check_output(
-        ['git', 'ls-remote', '--tags', f'{upstream}.git'],
-        text=True,
-        timeout=15,
-    )
-    tags = {}
-    for line in raw.splitlines():
-        parts = line.strip().split()
-        if len(parts) != 2 or not parts[1].startswith('refs/tags/'):
-            continue
-        sha, ref = parts
-        peeled = ref.endswith('^{}')
-        tname = ref[len('refs/tags/'):-3 if peeled else None]
-        m = SEMVER_RE.fullmatch(tname)
-        if not m:
-            continue
-        ver_tuple = tuple(int(x) for x in m.groups())
-        ver_str = '.'.join(str(x) for x in ver_tuple)
-        prev = tags.get(tname)
-        if not prev or peeled:
-            tags[tname] = {'tag': tname, 'version': ver_str, 'tuple': ver_tuple, 'commit': sha}
-
+    tags = list_github_stable_tags(owner, repo)
     if not tags:
         raise RuntimeError(f'No stable X.Y.Z git tag found in {upstream}')
 
-    best = max(tags.values(), key=lambda x: x['tuple'])
+    best = max(tags.values(), key=lambda x: (x['tuple'], x['tag'].startswith('v'), x['tag']))
     commit = best['commit']
 
     manifest_path = None
     manifest_info = {}
     for candidate in ('src/main/resources/plugin.yaml', 'plugin.yaml', 'app/src/main/resources/plugin.yaml'):
         try:
-            code, body = http_get(f'https://raw.githubusercontent.com/{owner}/{repo}/{commit}/{candidate}')
+            code, body = http_get(
+                f'https://raw.githubusercontent.com/{owner}/{repo}/{commit}/{candidate}',
+                allowed_hosts={'raw.githubusercontent.com'},
+            )
             if code == 200 and 'kind: Plugin' in body:
                 manifest_path = candidate
                 manifest_info = parse_plugin_yaml(body)
@@ -129,6 +818,7 @@ def inspect_github(owner, repo, gh_token):
             f'https://api.github.com/repos/{owner}/{repo}/git/trees/{commit}?recursive=1',
             gh_token=gh_token,
             accept='application/vnd.github+json',
+            allowed_hosts={'api.github.com'},
         )
         if code == 200:
             tree = json.loads(tree_body).get('tree', [])
@@ -200,7 +890,11 @@ def inspect_github(owner, repo, gh_token):
 
 def inspect_halo_store(app_id, gh_token):
     store_url = f'https://www.halo.run/store/apps/{app_id}'
-    _, store_html = http_get(store_url)
+
+    def _fetch_store(target_url):
+        return http_get(target_url, allowed_hosts={'www.halo.run'})
+
+    _, store_html = _fetch_store(store_url)
 
     # Check Halo Store's explicit <repo-stats ... repo-url="https://github.com/..."> attribute
     repo_attr = re.search(r'repo-url="https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)"', store_html)
@@ -212,18 +906,27 @@ def inspect_halo_store(app_id, gh_token):
             return gh_result
 
     releases_url = f'{store_url}/releases'
-    _, rel_html = http_get(releases_url)
-    slugs = list(dict.fromkeys(re.findall(rf'/store/apps/{re.escape(app_id)}/releases/(app-release-[A-Za-z0-9]+)', rel_html)))
-    latest_release_url = f'{store_url}/releases/{slugs[0]}' if slugs else releases_url
-    detail_html = http_get(latest_release_url)[1] if slugs else rel_html
+    _, rel_html = _fetch_store(releases_url)
+    best_rel = None
+    try:
+        best_rel = parse_halo_store_releases(releases_url, rel_html, _fetch_store)
+    except RuntimeError:
+        best_rel = None
+
+    latest_release_url = best_rel['releaseUrl'] if best_rel else releases_url
+    detail_html = best_rel['detailHtml'] if best_rel else rel_html
     text_flat = html.unescape(re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', detail_html)))
 
-    ver_m = re.search(r'(?:应用版本|版本)\s*[:：]?\s*[^\d]{0,20}?(\d+\.\d+\.\d+)', text_flat)
-    req_m = re.search(r'(?:Halo\s*版本|requires)?\s*(>=\s*\d+\.\d+\.\d+)', text_flat)
-    jar_m = re.search(r'([A-Za-z0-9_-]+)-\d+\.\d+\.\d+\.jar', detail_html)
+    req_m = re.search(r'(?:Halo\s*版本|requires)\s*[:：]?\s*(>=\s*\d+\.\d+\.\d+)', text_flat, re.I)
+    if not req_m:
+        req_m = re.search(r'(>=\s*\d+\.\d+\.\d+)', text_flat)
+
+    jar_names = [name for name, ver in _iter_jar_filenames(detail_html) if best_rel is None or ver == best_rel['version']]
+    if not jar_names:
+        jar_names = [name for name, _ in _iter_jar_filenames(detail_html)]
     docs_m = re.search(r'https://www\.halo\.run/docs/[A-Za-z0-9/_-]+', store_html)
 
-    inferred_id = jar_m.group(1) if jar_m else app_id
+    inferred_id = jar_names[0] if jar_names else app_id
     slug = suggest_slug(inferred_id)
     return {
         'sourceKind': 'official-distribution',
@@ -232,7 +935,7 @@ def inspect_halo_store(app_id, gh_token):
         'suggestedSlug': slug,
         'haloPluginId': inferred_id,
         'haloPluginAliases': [inferred_id],
-        'version': ver_m.group(1) if ver_m else None,
+        'version': best_rel['version'] if best_rel else None,
         'requiresHalo': req_m.group(1).replace(' ', '') if req_m else None,
         'documentationUrl': docs_m.group(0) if docs_m else store_url,
         'requirementsEvidenceUrl': latest_release_url,
@@ -251,15 +954,15 @@ def inspect_url(url):
     if m_store:
         return inspect_halo_store(m_store.group(1), gh_token)
 
-    # Generic docs URL: fetch page to discover linked GitHub repo or Halo Store app
-    _, html = http_get(url)
-    for owner, repo in GITHUB_REPO_RE.findall(html):
+    # Generic docs URL: pin redirects to the initial HTTPS origin (rejecting non-global IP literals)
+    _, page_html = http_get(url)
+    for owner, repo in GITHUB_REPO_RE.findall(page_html):
         repo_clean = repo.removesuffix('.git')
         if (owner, repo_clean) not in IGNORED_GH_REPOS:
             res = inspect_github(owner, repo_clean, gh_token)
             res['discoveredFromDocsUrl'] = url
             return res
-    m_store2 = HALO_STORE_RE.search(html)
+    m_store2 = HALO_STORE_RE.search(page_html)
     if m_store2:
         res = inspect_halo_store(m_store2.group(1), gh_token)
         res['discoveredFromDocsUrl'] = url
@@ -276,4 +979,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

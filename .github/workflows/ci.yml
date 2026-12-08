@@ -32,6 +32,7 @@ jobs:
       - name: Run all offline unit test suites
         run: |
           python3 scripts/test_repo_and_bot.py -v
+          python3 scripts/test_check_upstream_releases.py -v
           python3 skills/halo-plugin-adaptation-contract/scripts/test_check_halo_contracts.py -v
           python3 skills/halo-theme-plugin-contract/scripts/test_scan_theme_stamps.py -v
           python3 skills/halo-plugin-skill-creator/scripts/test_scaffold_plugin_skill.py -v
@@ -52,8 +53,14 @@ jobs:
               print(f"- **状态**：`{r['status']}`")
               print(f"- **已纳管插件基线数**：`{len(r['records'])}`")
               print(f"- **阻断错误数**：`{len(r['errors'])}`")
+              print(f"- **版本偏差告警数**：`{len(r.get('warnings', []))}`")
+              print(f"- **核查周期提示数（>14d）**：`{len(r.get('staleNotices', []))}`")
               if r["errors"]:
                   print("\n#### 阻断项")
                   for err in r["errors"]:
                       print(f"- `{err}`")
+              if r.get("warnings"):
+                  print("\n#### 告警项")
+                  for warn in r["warnings"]:
+                      print(f"- `{warn}`")
           PY

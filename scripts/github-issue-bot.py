@@ -121,6 +121,7 @@ def run_scaffold_branch(issue_number: int, issue_body: str):
         raise RuntimeError('No valid Halo Store or GitHub plugin URL found in approved issue.')
     inspector = load_module('inspect_url', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/inspect-plugin-url.py')
     scaffolder = load_module('scaffold_skill', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/scaffold-plugin-skill.py')
+    checker = load_module('check_contracts', SKILLS_ROOT / 'halo-plugin-adaptation-contract/scripts/check-halo-contracts.py')
 
     probe = inspector.inspect_url(url)
     slug = probe['suggestedSlug']
@@ -129,6 +130,14 @@ def run_scaffold_branch(issue_number: int, issue_body: str):
     req = probe.get('requiresHalo') or '>=2.20.0'
     if not ver:
         raise RuntimeError(f'Could not resolve exact X.Y.Z version for {url}')
+
+    existing_records = checker.inspect(SKILLS_ROOT).get('records', [])
+    matched = next((r for r in existing_records if r['pluginId'] == pid or r['skill'] == f'halo-plugin-{slug}'), None)
+    if matched:
+        raise RuntimeError(
+            f'Plugin {pid} is already managed by {matched["skill"]} (baseline {matched["documentationBaseline"]}); '
+            'auto-scaffold only supports onboarding new plugins.'
+        )
 
     surfaces = probe.get('candidateSurfaces') or ['route']
     branch = f'bot/plugin-{slug}-issue-{issue_number}'
