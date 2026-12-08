@@ -12,14 +12,29 @@ Security properties:
 import ipaddress
 import json
 import os
+import socket
 import subprocess
 import threading
 import urllib.parse
 
 DEFAULT_MAX_BYTES = 5 * 1024 * 1024  # 5 MiB
+WEBHOOK_RESP_MAX_BYTES = 16 * 1024
 STDERR_TAIL_LIMIT = 16 * 1024
 CURL_META_PREFIX = '__CURL_META__\t'
 REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
+
+
+def _safe_url_label(url) -> str:
+    """Return scheme://host without credentials, path, query, or fragment for safe error logs."""
+    try:
+        parsed = urllib.parse.urlparse(str(url or '').strip())
+        if parsed.scheme and parsed.hostname:
+            return f'{parsed.scheme}://{parsed.hostname.lower()}'
+        if parsed.scheme:
+            return f'{parsed.scheme}://<missing-host>'
+    except Exception:
+        pass
+    return '<invalid-url>'
 
 
 def is_disallowed_ip_literal(hostname: str) -> bool:
@@ -30,21 +45,61 @@ def is_disallowed_ip_literal(hostname: str) -> bool:
     return not addr.is_global
 
 
+def resolve_and_pin_host(hostname: str, port: int = 443) -> str:
+    """Resolve `hostname` and ensure EVERY returned IP is global; return first IP for curl `--resolve`."""
+    host = hostname.strip('[]').lower()
+    if is_disallowed_ip_literal(host):
+        raise ValueError(f'Non-global host is not allowed: {host}')
+    try:
+        literal = ipaddress.ip_address(host)
+        return str(literal)
+    except ValueError:
+        pass
+
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise RuntimeError(f'DNS resolution failed for {host}: {exc}') from exc
+
+    ips = []
+    for info in infos:
+        sockaddr = info[4]
+        if not sockaddr:
+            continue
+        raw_ip = str(sockaddr[0]).split('%', 1)[0]
+        try:
+            addr = ipaddress.ip_address(raw_ip)
+        except ValueError:
+            continue
+        if not addr.is_global:
+            raise ValueError(f'Host {host!r} resolved to non-global IP address')
+        ips.append(str(addr))
+    if not ips:
+        raise RuntimeError(f'DNS resolution returned no usable addresses for {host}')
+    return ips[0]
+
+
+def _format_resolve_entry(host: str, port: int, ip_str: str) -> str:
+    formatted_ip = f'[{ip_str}]' if ':' in ip_str else ip_str
+    return f'{host}:{port}:{formatted_ip}'
+
+
 def validate_https_url(url, allowed_hosts=None):
     url_str = str(url or '').strip()
+    label = _safe_url_label(url_str)
     if not url_str or any(ch.isspace() or ord(ch) < 32 for ch in url_str):
-        raise ValueError(f'Invalid URL: {url!r}')
+        raise ValueError(f'Invalid URL format ({label})')
     parsed = urllib.parse.urlparse(url_str)
     if parsed.scheme != 'https' or not parsed.hostname:
-        raise ValueError(f'Only https:// URLs with a valid host are allowed: {url_str}')
+        raise ValueError(f'Only https:// URLs with a valid host are allowed ({label})')
     if parsed.username is not None or parsed.password is not None:
-        raise ValueError('Embedded URL credentials are not allowed')
+        raise ValueError(f'Embedded URL credentials are not allowed ({label})')
     try:
         port = parsed.port
     except ValueError as exc:
-        raise ValueError(f'Invalid port in URL: {url_str}') from exc
+        raise ValueError(f'Invalid port in URL ({label})') from exc
     if port not in (None, 443):
-        raise ValueError(f'Non-standard HTTPS port is not allowed: {url_str}')
+        raise ValueError(f'Non-standard HTTPS port is not allowed ({label})')
 
     host = parsed.hostname.lower()
     if allowed_hosts is not None:
@@ -69,6 +124,7 @@ def build_curl_config(
     accept='text/html,application/json;q=0.9,*/*;q=0.8',
     user_agent='halo-plugin-skill-creator/1.0',
     allowed_hosts=None,
+    pinned_ip=None,
 ) -> str:
     url_str, host, port = validate_https_url(url, allowed_hosts=allowed_hosts)
     lines = [
@@ -76,6 +132,8 @@ def build_curl_config(
         f'header = "User-Agent: {sanitize_curl_value(user_agent, "user-agent")}"',
         f'header = "Accept: {sanitize_curl_value(accept, "accept")}"',
     ]
+    if pinned_ip:
+        lines.append(f'resolve = "{sanitize_curl_value(_format_resolve_entry(host, port or 443, pinned_ip), "resolve")}"')
     is_gh_api = host == 'api.github.com' and port in (None, 443)
     if gh_token and is_gh_api:
         clean_tok = str(gh_token).strip()
@@ -250,17 +308,21 @@ def http_get(
         raise ValueError('max_redirs must be non-negative')
 
     current_url, initial_host, _ = validate_https_url(url, allowed_hosts=allowed_hosts)
+    pin_untrusted_dns = allowed_hosts is None
     pinned_hosts = {h.lower() for h in allowed_hosts} if allowed_hosts is not None else {initial_host}
     clean_tok = str(gh_token).strip() if gh_token else ''
     redact = [(clean_tok, '[REDACTED]')] if clean_tok else ()
 
     for hop in range(int(max_redirs) + 1):
+        _, hop_host, hop_port = validate_https_url(current_url, allowed_hosts=pinned_hosts)
+        pinned_ip = resolve_and_pin_host(hop_host, hop_port or 443) if pin_untrusted_dns else None
         config_text = build_curl_config(
             current_url,
             gh_token=gh_token,
             accept=accept,
             user_agent=user_agent,
             allowed_hosts=pinned_hosts,
+            pinned_ip=pinned_ip,
         )
         http_code, redirect_url, body = run_curl_request(
             config_text,
@@ -290,36 +352,43 @@ def http_post_json(
     payload: dict,
     *,
     timeout: int = 12,
+    max_resp_bytes: int = WEBHOOK_RESP_MAX_BYTES,
     user_agent: str = 'halo-plugin-skills-notifier/1.0',
     allowed_hosts=None,
-) -> int:
-    """POST a JSON payload to an HTTPS endpoint without exposing the URL/token in process argv."""
+):
+    """POST JSON to an HTTPS endpoint, returning `(http_code, body)` without leaking URL/token."""
     if timeout <= 0:
         raise ValueError('timeout must be positive')
-    clean_url, host, _ = validate_https_url(url, allowed_hosts=allowed_hosts)
+    clean_url, host, port = validate_https_url(url, allowed_hosts=allowed_hosts)
+    pinned_ip = resolve_and_pin_host(host, port or 443) if allowed_hosts is None else None
     sanitized_url = sanitize_curl_value(clean_url, 'webhook-url')
     json_body = json.dumps(payload, ensure_ascii=True)
     sanitized_body = sanitize_curl_value(json_body, 'webhook-body')
 
-    config_text = (
-        f'url = "{sanitized_url}"\n'
-        'request = "POST"\n'
-        f'header = "User-Agent: {sanitize_curl_value(user_agent, "user-agent")}"\n'
-        'header = "Content-Type: application/json; charset=utf-8"\n'
-        f'data-raw = "{sanitized_body}"\n'
-    )
+    lines = [
+        f'url = "{sanitized_url}"',
+        'request = "POST"',
+        f'header = "User-Agent: {sanitize_curl_value(user_agent, "user-agent")}"',
+        'header = "Content-Type: application/json; charset=utf-8"',
+        f'data-raw = "{sanitized_body}"',
+    ]
+    if pinned_ip:
+        lines.append(f'resolve = "{sanitize_curl_value(_format_resolve_entry(host, port or 443, pinned_ip), "resolve")}"')
+    config_text = '\n'.join(lines) + '\n'
+
     url_tail = clean_url.split(host, 1)[1] if host in clean_url else ''
     redact = [(clean_url, f'https://{host}/[REDACTED]')]
     if url_tail and len(url_tail) > 1:
         redact.append((url_tail, '/[REDACTED]'))
 
-    http_code, _, _ = run_curl_request(
+    http_code, _, body = run_curl_request(
         config_text,
         timeout=timeout,
-        capture_stdout=False,
+        max_bytes=max_resp_bytes,
+        capture_stdout=True,
         redact_pairs=redact,
-        label='sending webhook',
+        label=f'sending webhook to https://{host}',
     )
     if not (200 <= http_code < 300):
-        raise RuntimeError(f'Webhook returned HTTP {http_code}')
-    return http_code
+        raise RuntimeError(f'Webhook returned HTTP {http_code} from https://{host}')
+    return http_code, body

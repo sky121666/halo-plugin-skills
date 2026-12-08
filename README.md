@@ -41,7 +41,7 @@ flowchart LR
 ```text
 halo-plugin-skills/
 ├── .github/
-│   ├── CODEOWNERS               # 高敏感脚本与 workflow 维护者强制审阅规则
+│   ├── CODEOWNERS               # 高敏感脚本与 workflow 默认审阅人（需配合 GitHub Branch Ruleset 强制生效）
 │   ├── ISSUE_TEMPLATE/          # 结构化插件纳管与版本追更表单
 │   ├── PULL_REQUEST_TEMPLATE.md # 源码契约与安全核查清单
 │   └── workflows/               # CI 门禁 + Issue 自动探测 & Draft PR 机器人

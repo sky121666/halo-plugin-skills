@@ -43,7 +43,54 @@ def _clean_inline_md(value: str) -> str:
     return ' '.join(str(value or '').replace('`', "'").replace('|', '/').split())
 
 
-def build_triage_markdown(url: str, probe: dict, existing_records: list):
+def _norm_url(u: str) -> str:
+    return str(u or '').strip().rstrip('/').removesuffix('.git').lower()
+
+
+def find_existing_record(probe: dict, existing_records: list, alias_map=None, upstream_map=None):
+    """Match a probed plugin against managed skills by canonical ID, alias, skill name, or upstream URL."""
+    pid = (probe.get('haloPluginId') or '').strip()
+    slug = (probe.get('suggestedSlug') or '').strip()
+    candidate_ids = [pid] + [str(a).strip() for a in (probe.get('haloPluginAliases') or []) if str(a).strip()]
+    candidate_ids_low = {c.lower() for c in candidate_ids if c}
+    rec_by_skill = {r['skill']: r for r in existing_records}
+
+    if alias_map:
+        alias_low = {k.lower(): v for k, v in alias_map.items()}
+        for cid in candidate_ids:
+            owner = alias_low.get(cid.lower())
+            if owner and owner in rec_by_skill:
+                return rec_by_skill[owner]
+
+    if upstream_map:
+        for key in ('upstream', 'linkedGithubRepo', 'discoveredViaHaloStore'):
+            norm = _norm_url(probe.get(key))
+            if norm and norm in upstream_map and upstream_map[norm] in rec_by_skill:
+                return rec_by_skill[upstream_map[norm]]
+
+    for r in existing_records:
+        if r['pluginId'].lower() in candidate_ids_low or (slug and r['skill'] == f'halo-plugin-{slug}'):
+            return r
+    return None
+
+
+def _load_upstream_map(skills_root: Path):
+    mapping = {}
+    for src in sorted(skills_root.glob('halo-plugin-*/SOURCE.md')):
+        sname = src.parent.name
+        if sname in {'halo-plugin-adaptation-contract', 'halo-plugin-dev', 'halo-plugin-skill-creator'}:
+            continue
+        try:
+            txt = src.read_text(encoding='utf-8')
+        except (OSError, UnicodeError):
+            continue
+        m = re.search(r'^upstream:[ \t]*(\S+)', txt, re.M)
+        if m:
+            mapping[_norm_url(m.group(1))] = sname
+    return mapping
+
+
+def build_triage_markdown(url: str, probe: dict, existing_records: list, alias_map=None, upstream_map=None):
     pid = probe.get('haloPluginId') or 'unknown'
     ver = probe.get('version') or 'unknown'
     req = probe.get('requiresHalo') or 'unknown'
@@ -51,7 +98,7 @@ def build_triage_markdown(url: str, probe: dict, existing_records: list):
     slug = probe.get('suggestedSlug') or 'custom'
     upstream = probe.get('upstream') or url
 
-    matched = next((r for r in existing_records if r['pluginId'] == pid or r['skill'] == f'halo-plugin-{slug}'), None)
+    matched = find_existing_record(probe, existing_records, alias_map=alias_map, upstream_map=upstream_map)
     if matched:
         cur_ver = matched['documentationBaseline']
         cur_t, new_t = parse_semver(cur_ver), parse_semver(ver)
@@ -131,13 +178,16 @@ def run_triage(issue_body: str):
         }
     inspector = load_module('inspect_url', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/inspect-plugin-url.py')
     checker = load_module('check_contracts', SKILLS_ROOT / 'halo-plugin-adaptation-contract/scripts/check-halo-contracts.py')
+    scaffolder = load_module('scaffold_skill', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/scaffold-plugin-skill.py')
     probe = inspector.inspect_url(url, allow_incomplete=True)
     records = checker.inspect(SKILLS_ROOT).get('records', [])
+    alias_map = scaffolder.load_existing_aliases(SKILLS_ROOT)
+    upstream_map = _load_upstream_map(SKILLS_ROOT)
     return {
         'foundUrl': True,
         'url': url,
         'probe': probe,
-        'markdown': build_triage_markdown(url, probe, records),
+        'markdown': build_triage_markdown(url, probe, records, alias_map=alias_map, upstream_map=upstream_map),
     }
 
 
@@ -158,11 +208,19 @@ def run_scaffold_branch(issue_number: int, issue_body: str):
         raise RuntimeError(f'Could not resolve exact X.Y.Z version for {url}')
 
     existing_records = checker.inspect(SKILLS_ROOT).get('records', [])
-    matched = next((r for r in existing_records if r['pluginId'] == pid or r['skill'] == f'halo-plugin-{slug}'), None)
+    raw_aliases = scaffolder.load_existing_aliases(SKILLS_ROOT) if hasattr(scaffolder, 'load_existing_aliases') else {}
+    alias_map = raw_aliases if isinstance(raw_aliases, dict) else {}
+    upstream_map = _load_upstream_map(SKILLS_ROOT)
+    matched = find_existing_record(probe, existing_records, alias_map=alias_map, upstream_map=upstream_map)
     if matched:
         raise RuntimeError(
-            f'Plugin {pid} is already managed by {matched["skill"]} (baseline {matched["documentationBaseline"]}); '
-            'auto-scaffold only supports onboarding new plugins.'
+            f'Plugin {pid} is already managed by {matched["skill"]} (canonical ID {matched["pluginId"]}, '
+            f'baseline {matched["documentationBaseline"]}); auto-scaffold only supports onboarding new plugins.'
+        )
+    if probe.get('pluginIdNeedsVerification'):
+        raise RuntimeError(
+            f'Probed plugin ID {pid!r} is inferred from {probe.get("pluginIdSource")!r} and unverified; '
+            'verify real metadata.name from plugin.yaml and run scaffold-plugin-skill.py manually.'
         )
 
     surfaces = probe.get('candidateSurfaces') or ['route']

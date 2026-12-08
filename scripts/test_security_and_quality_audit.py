@@ -4,6 +4,7 @@ Malicious fixtures are built dynamically so this test file itself stays clean un
 """
 import importlib.util
 import os
+import subprocess
 import tempfile
 import time
 import unittest
@@ -123,6 +124,20 @@ class SecurityAndQualityAuditTests(unittest.TestCase):
             )
             self.assertEqual([], audit.audit_repo(root)['errors'])
 
+            # Arbitrary Thymeleaf comment with suspicious payload is NOT exempted
+            bad_th = '<!--/* ' + 'curl' + ' https://evil.test */-->'
+            (sdir / 'references/contract.md').write_text(
+                (sdir / 'references/contract.md').read_text(encoding='utf-8') + f'\n{bad_th}\n',
+                encoding='utf-8',
+            )
+            self.assertTrue(any('suspicious hidden HTML comment' in e for e in audit.audit_repo(root)['errors']))
+
+        # Linear-time scan across thousands of Thymeleaf comments (no O(N^2) tail copying)
+        many = ('<!--/* @halo-contract ... */-->\n') * 4000
+        t0 = time.monotonic()
+        self.assertEqual(4000, len(list(audit._iter_html_comments_linear(many))))
+        self.assertLess(time.monotonic() - t0, 0.5)
+
     def test_blocks_symlinks_forbidden_extensions_and_scripts_in_child_skills(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -145,6 +160,8 @@ class SecurityAndQualityAuditTests(unittest.TestCase):
             ('import pic' + 'kle\npic' + 'kle.loads(b"x")', 'pickle.loads'),
             ('def f(**kw): pass\nf(ver' + 'ify=False)', 'TLS verification disabled'),
             ('import urllib.request\nurllib.request.url' + 'open("https://a.test")', 'urllib.request.urlopen'),
+            ('from urllib import request as req\nreq.url' + 'open("https://a.test")', 'urllib.request.urlopen'),
+            ('from http import client as c\nc.HTTPS' + 'Connection("a.test")', 'http.client.HTTPSConnection'),
             ('import subprocess\nsubprocess.run(["curl", "--insec' + 'ure", "https://a.test"])', 'unsafe curl flag'),
         ]
         for code, expected in samples:
@@ -180,6 +197,43 @@ class SecurityAndQualityAuditTests(unittest.TestCase):
             self.assertTrue(any('pull_request_target' in e for e in errs))
             self.assertTrue(any('write-all' in e for e in errs))
             self.assertTrue(any('untrusted GitHub event expression' in e for e in errs))
+
+        for wf in (
+            'on: pull_request_' + 'target\njobs: {}\n',
+            'on: [push, pull_request_' + 'target]\njobs: {}\n',
+            'on:\n  - push\n  - pull_request_' + 'target\njobs: {}\n',
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                p = Path(tmp) / '.github/workflows/t.yml'
+                p.parent.mkdir(parents=True)
+                p.write_text(wf, encoding='utf-8')
+                self.assertTrue(any('pull_request_target' in e for e in audit.audit_repo(Path(tmp))['errors']), wf)
+
+    def test_blocks_unrelated_yaml_allow_implicit_and_tracked_cache_dir_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sdir = _make_clean_child_skill(root)
+            # Setting allow_implicit_invocation: false outside top-level `policy:` must be rejected
+            (sdir / 'agents/openai.yaml').write_text(
+                'metadata:\n  allow_implicit_invocation: false\npolicy:\n  allow_implicit_invocation: true\n',
+                encoding='utf-8',
+            )
+            errs = audit.audit_repo(root)['errors']
+            self.assertTrue(any('policy.allow_implicit_invocation: false' in e for e in errs))
+
+        # Tracked file inside __pycache__ must NOT escape either audit or purity check
+        purity_spec = importlib.util.spec_from_file_location('repo_purity', REPO_ROOT / 'scripts/repo-purity-check.py')
+        purity = importlib.util.module_from_spec(purity_spec)
+        purity_spec.loader.exec_module(purity)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.check_call(['git', 'init', '-q'], cwd=root)
+            cache_file = root / 'skills/halo-plugin-demo/__pycache__/sneaky.md'
+            cache_file.parent.mkdir(parents=True)
+            cache_file.write_text('hidden tracked file\n', encoding='utf-8')
+            subprocess.check_call(['git', 'add', '-f', 'skills/halo-plugin-demo/__pycache__/sneaky.md'], cwd=root)
+            self.assertTrue(any('cache directory' in e for e in audit.audit_repo(root)['errors']))
+            self.assertTrue(any('cache directory' in e for e in purity.check_repo(root)['errors']))
 
     def test_blocks_low_quality_ai_child_skill_submissions(self):
         with tempfile.TemporaryDirectory() as tmp:

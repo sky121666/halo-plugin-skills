@@ -120,6 +120,40 @@ class RepoPurityAndBotTests(unittest.TestCase):
         self.assertIn('https://github.com/example/plugin-steamview', md)
         self.assertIn('app-release-dnhldbdi', md)
 
+        # Registered alias `pluginsteamview` matches existing `halo-plugin-steamview` instead of proposing onboarding
+        records = [{'pluginId': 'steamview', 'skill': 'halo-plugin-steamview', 'documentationBaseline': '1.2.0'}]
+        md_existing = bot.build_triage_markdown(
+            probe['upstream'], probe, records, alias_map={'pluginsteamview': 'halo-plugin-steamview'}
+        )
+        self.assertIn('已在活跃索引中且基线一致', md_existing)
+        self.assertIn('halo-plugin-steamview', md_existing)
+
+    def test_scaffold_rejects_unverified_inferred_plugin_id_before_git_checkout(self):
+        fake_inspector = mock.Mock()
+        fake_inspector.inspect_url.return_value = {
+            'suggestedSlug': 'brandnew',
+            'haloPluginId': 'brandnew',
+            'pluginIdSource': 'jar-filename',
+            'pluginIdNeedsVerification': True,
+            'version': '1.0.0',
+            'requiresHalo': '>=2.27.0',
+            'upstream': 'https://www.halo.run/store/apps/app-brandnew',
+        }
+        fake_checker = mock.Mock()
+        fake_checker.inspect.return_value = {'records': []}
+        fake_scaffolder = mock.Mock()
+        fake_scaffolder.load_existing_aliases.return_value = {}
+
+        def _fake_load(name, _path):
+            return {'inspect_url': fake_inspector, 'check_contracts': fake_checker, 'scaffold_skill': fake_scaffolder}[name]
+
+        with mock.patch.object(bot, 'load_module', side_effect=_fake_load), \
+             mock.patch.object(bot.subprocess, 'check_call') as git_mock:
+            with self.assertRaises(RuntimeError) as ctx:
+                bot.run_scaffold_branch(99, 'https://www.halo.run/store/apps/app-brandnew')
+            self.assertIn('unverified', str(ctx.exception))
+            git_mock.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()

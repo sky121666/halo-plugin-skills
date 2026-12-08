@@ -32,8 +32,9 @@ class _CaptureStdin(io.BytesIO):
 
 
 class _FakeProc:
-    def __init__(self, stderr_bytes=b'', returncode=0, http_code=200):
+    def __init__(self, stdout_bytes=b'', stderr_bytes=b'', returncode=0, http_code=200):
         self.stdin = _CaptureStdin()
+        self.stdout = io.BytesIO(stdout_bytes)
         meta = f'\n{notifier.CURL_META_PREFIX}{http_code}\t\n'.encode('utf-8') if http_code is not None else b''
         self.stderr = io.BytesIO(stderr_bytes + meta)
         self._returncode = returncode
@@ -44,6 +45,9 @@ class _FakeProc:
 
     def wait(self):
         return self._returncode
+
+
+_PUBLIC_DNS = [(2, 1, 6, '', ('93.184.216.34', 443))]
 
 
 class ClassifyAndFormatTests(unittest.TestCase):
@@ -139,35 +143,73 @@ class DeliverySecurityTests(unittest.TestCase):
         self.assertEqual([summary['title'], summary['body'], summary['subtitle']], cmd[3:])
         self.assertNotIn('do shell script', cmd[2])
 
-    def test_webhook_uses_curl_q_stdin_rejects_unsafe_urls_drains_stderr_and_redacts_secret_path(self):
+    def test_wecom_payload_respects_4096_utf8_byte_limit(self):
+        long_zh = '中文测试内容插件更新说明' * 300  # > 10,000 UTF-8 bytes
+        summary = {
+            'status': 'updates',
+            'title': '更新提醒',
+            'subtitle': '19 个插件',
+            'body': long_zh[:200],
+            'markdown': long_zh,
+            'checkedAt': '2026-12-08T00:00:00Z',
+            'totalPlugins': 19,
+            'updatesCount': 1,
+            'errorCount': 0,
+            'storeErrorCount': 0,
+        }
+        wecom = notifier.build_webhook_payload(summary, 'wecom')
+        self.assertLessEqual(len(wecom['markdown']['content'].encode('utf-8')), 4096)
+        ding = notifier.build_webhook_payload(summary, 'dingtalk')
+        self.assertLessEqual(len(ding['markdown']['text'].encode('utf-8')), 4096)
+
+    def test_webhook_uses_curl_q_stdin_rejects_unsafe_urls_checks_ack_and_redacts_secret_path(self):
+        http_safe = notifier._load_bundled_module('halo_skills_http_safe', notifier.BUNDLED_HTTP_SAFE_PATH)
         secret_url = 'https://hooks.example.com/services/secret-token-xyz-999'
-        ok_proc = _FakeProc(stderr_bytes=b'x' * 80_000, returncode=0, http_code=204)
-        with mock.patch.object(notifier.subprocess, 'Popen', return_value=ok_proc) as popen_mock:
-            code = notifier.send_webhook_notification(secret_url, {'hello': '世界'})
-        self.assertEqual(204, code)
+        ok_proc = _FakeProc(stdout_bytes=b'{"errcode":0,"errmsg":"ok"}', stderr_bytes=b'x' * 80_000, returncode=0, http_code=200)
+        with mock.patch.object(http_safe.socket, 'getaddrinfo', return_value=_PUBLIC_DNS), \
+             mock.patch.object(http_safe.subprocess, 'Popen', return_value=ok_proc) as popen_mock:
+            code = notifier.send_webhook_notification(secret_url, {'hello': '世界'}, http_safe=http_safe, fmt='wecom')
+        self.assertEqual(200, code)
         cmd = popen_mock.call_args.args[0]
         self.assertEqual(['curl', '-q'], cmd[:2])
         self.assertNotIn('-L', cmd)
         self.assertNotIn('secret-token-xyz-999', ' '.join(cmd))
         self.assertIn(b'request = "POST"', ok_proc.stdin.captured)
-        self.assertIn(secret_url.encode('utf-8'), ok_proc.stdin.captured)
+        self.assertIn(b'resolve = "hooks.example.com:443:93.184.216.34"', ok_proc.stdin.captured)
+
+        # Provider application-level rejection inside HTTP 200 must raise
+        rej_proc = _FakeProc(stdout_bytes=b'{"errcode":40058,"errmsg":"content exceed max length"}', http_code=200)
+        with mock.patch.object(http_safe.socket, 'getaddrinfo', return_value=_PUBLIC_DNS), \
+             mock.patch.object(http_safe.subprocess, 'Popen', return_value=rej_proc):
+            with self.assertRaises(RuntimeError) as ctx:
+                notifier.send_webhook_notification(secret_url, {'a': 1}, http_safe=http_safe, fmt='wecom')
+        self.assertIn('40058', str(ctx.exception))
+
+        feishu_rej = _FakeProc(stdout_bytes=b'{"code":19001,"msg":"bad sign"}', http_code=200)
+        with mock.patch.object(http_safe.socket, 'getaddrinfo', return_value=_PUBLIC_DNS), \
+             mock.patch.object(http_safe.subprocess, 'Popen', return_value=feishu_rej):
+            with self.assertRaises(RuntimeError):
+                notifier.send_webhook_notification(secret_url, {'a': 1}, http_safe=http_safe, fmt='feishu')
 
         err_proc = _FakeProc(stderr_bytes=f'failed connecting to {secret_url}'.encode('utf-8'), returncode=7, http_code=None)
-        with mock.patch.object(notifier.subprocess, 'Popen', return_value=err_proc):
+        with mock.patch.object(http_safe.socket, 'getaddrinfo', return_value=_PUBLIC_DNS), \
+             mock.patch.object(http_safe.subprocess, 'Popen', return_value=err_proc):
             with self.assertRaises(RuntimeError) as ctx:
-                notifier.send_webhook_notification(secret_url, {'a': 1})
+                notifier.send_webhook_notification(secret_url, {'a': 1}, http_safe=http_safe)
         self.assertNotIn('secret-token-xyz-999', str(ctx.exception))
         self.assertIn('[REDACTED]', str(ctx.exception))
 
         for bad_url in (
-            'http://hooks.example.com/plain',
-            'https://127.0.0.1/internal',
+            'http://hooks.example.com/plain/top-secret-key?tok=999',
+            'https://127.0.0.1/internal/top-secret-key',
             'https://169.254.169.254/latest/meta-data/',
-            'https://hooks.example.com:8443/custom-port',
-            'https://hooks.example.com/ok\nheader = "X-Evil: 1"',
+            'https://hooks.example.com:8443/custom/top-secret-key',
+            'https://hooks.example.com/ok/top-secret-key\nheader = "X-Evil: 1"',
         ):
-            with self.assertRaises(ValueError):
-                notifier.send_webhook_notification(bad_url, {'a': 1})
+            with self.assertRaises(ValueError) as ctx:
+                notifier.send_webhook_notification(bad_url, {'a': 1}, http_safe=http_safe)
+            self.assertNotIn('top-secret-key', str(ctx.exception))
+            self.assertNotIn('tok=999', str(ctx.exception))
 
 
 class CliIntegrationTests(unittest.TestCase):

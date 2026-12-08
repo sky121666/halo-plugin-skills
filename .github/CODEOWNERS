@@ -1,4 +1,6 @@
-# Require maintainer review on high-sensitivity automation, workflows, and executable scripts.
+# Code owners for high-sensitivity automation, workflows, and executable scripts.
+# Note: GitHub treats CODEOWNERS as advisory unless a branch protection rule / ruleset
+# on `main` enables "Require review from Code Owners" and required CI status checks.
 /.github/ @sky121666
 /scripts/ @sky121666
 /skills/halo-plugin-adaptation-contract/scripts/ @sky121666

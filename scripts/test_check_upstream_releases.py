@@ -102,16 +102,54 @@ class CurlConfigAndHttpTests(unittest.TestCase):
         big_proc = _FakeProc(stdout_bytes=b'a' * 200, http_code=200)
         with mock.patch.object(inspector.subprocess, 'Popen', return_value=big_proc):
             with self.assertRaises(RuntimeError) as ctx:
-                inspector.http_get('https://api.github.com/repos/o/r', gh_token='tok-secret-123', max_bytes=128)
+                inspector.http_get(
+                    'https://api.github.com/repos/o/r',
+                    gh_token='tok-secret-123',
+                    max_bytes=128,
+                    allowed_hosts={'api.github.com'},
+                )
             self.assertIn('exceeds 128 bytes', str(ctx.exception))
             self.assertTrue(big_proc.killed)
 
         err_proc = _FakeProc(stderr_bytes=b'curl failed with tok-secret-123', returncode=22, http_code=None)
         with mock.patch.object(inspector.subprocess, 'Popen', return_value=err_proc):
             with self.assertRaises(RuntimeError) as ctx:
-                inspector.http_get('https://api.github.com/repos/o/r', gh_token='tok-secret-123')
+                inspector.http_get(
+                    'https://api.github.com/repos/o/r',
+                    gh_token='tok-secret-123',
+                    allowed_hosts={'api.github.com'},
+                )
             self.assertNotIn('tok-secret-123', str(ctx.exception))
             self.assertIn('[REDACTED]', str(ctx.exception))
+
+    def test_validation_errors_omit_secret_path_query_and_untrusted_dns_is_pinned(self):
+        for bad in (
+            'http://hooks.example.test/secret-path-xyz?token=abc999',
+            'https://hooks.example.test:8443/secret-path-xyz?token=abc999',
+            'https://alice:pw123@hooks.example.test/secret-path-xyz',
+        ):
+            with self.assertRaises(ValueError) as ctx:
+                inspector._validate_https_url(bad)
+            msg = str(ctx.exception)
+            self.assertNotIn('secret-path-xyz', msg)
+            self.assertNotIn('abc999', msg)
+            self.assertNotIn('pw123', msg)
+
+        # Hostname resolving to loopback/private IP is rejected on untrusted generic URLs
+        private_dns = [(2, 1, 6, '', ('127.0.0.1', 443))]
+        with mock.patch.object(inspector._http_safe.socket, 'getaddrinfo', return_value=private_dns):
+            with self.assertRaises(ValueError) as ctx:
+                inspector.http_get('https://rebind.example.test/docs')
+            self.assertIn('non-global', str(ctx.exception))
+
+        # Global IP resolution pins exact address via curl `resolve =`
+        public_dns = [(2, 1, 6, '', ('93.184.216.34', 443))]
+        ok_proc = _FakeProc(stdout_bytes=b'ok', http_code=200)
+        with mock.patch.object(inspector._http_safe.socket, 'getaddrinfo', return_value=public_dns), \
+             mock.patch.object(inspector.subprocess, 'Popen', return_value=ok_proc):
+            code, body = inspector.http_get('https://docs.example.test/page')
+        self.assertEqual((200, 'ok'), (code, body))
+        self.assertIn(b'resolve = "docs.example.test:443:93.184.216.34"', ok_proc.stdin.captured)
 
     def test_http_get_validates_every_redirect_hop_and_strips_auth_off_github_api(self):
         redir_evil = _FakeProc(http_code=302, redirect_url='https://evil.example/steal')
@@ -276,6 +314,93 @@ class TagYamlAndHaloStoreParsingTests(unittest.TestCase):
                 p1,
                 lambda u: (200, broken_pages[u]),
                 max_pages=5,
+            )
+        self.assertIn('Unverified Halo Store release 2.0.0', str(ctx.exception))
+
+        # Listing advertising 2.0.0 whose detail page reports an older 1.5.0 must fail as conflict
+        conflict_pages = dict(pages)
+        conflict_pages['https://www.halo.run/store/apps/app-yffxw/releases/app-release-p2'] = '<title>应用版本：Demo 1.5.0 - Halo</title>'
+        with self.assertRaises(RuntimeError) as ctx:
+            inspector.parse_halo_store_releases(
+                'https://www.halo.run/store/apps/app-yffxw/releases',
+                p1,
+                lambda u: (200, conflict_pages[u]),
+                max_pages=5,
+            )
+        self.assertIn('listing advertised 2.0.0 but detail page reported 1.5.0', str(ctx.exception))
+
+        # Listing advertising 1.3.0 with ONLY an unrelated dependency JAR 4.5.6 must NOT return 4.5.6
+        dep_only_list = '<a href="/store/apps/app-dep/releases/app-release-1" aria-label="版本号: 1.3.0">1.3.0</a>'
+        with self.assertRaises(RuntimeError):
+            inspector.parse_halo_store_releases(
+                'https://www.halo.run/store/apps/app-dep/releases',
+                dep_only_list,
+                lambda _u: (200, '<div>download helper-lib-4.5.6.jar</div>'),
+                plugin_id=None,
+            )
+
+    def test_halo_store_detail_section_isolates_release_version_from_app_sidebar(self):
+        # Mirrors live Halo Store layout (e.g., steamview): every release detail page includes
+        # an app-level sidebar showing the latest version (1.2.0), while older releases may have
+        # free-form titles ("Steam View") or non-semver versions ("View").
+        list_html = '\n'.join([
+            '<a href="/store/apps/app-sv/releases/app-release-new" aria-label="版本号: 1.2.0">1.2.0</a>',
+            '<a href="/store/apps/app-sv/releases/app-release-old" aria-label="版本号: 1.1.1">1.1.1</a>',
+            '<a href="/store/apps/app-sv/releases/app-release-leg" aria-label="版本号: View">View</a>',
+        ])
+        sidebar = '<aside><h2>版本</h2><div>1.2.0</div><h2>Halo 版本</h2><div>&gt;=2.27.0</div></aside>'
+        pages = {
+            'https://www.halo.run/store/apps/app-sv/releases/app-release-new': (
+                f'<title>应用版本：Steam View 1.2.0 - Halo</title>{sidebar}'
+                '<section aria-label="应用版本详情"><article><header>'
+                '<a href="/store/apps/app-sv/releases/app-release-new" aria-label="版本号: 1.2.0">1.2.0</a>'
+                '</header><div class="markdown-body"><img src="x.png"><p>notes</p></div></article></section>'
+            ),
+            'https://www.halo.run/store/apps/app-sv/releases/app-release-old': (
+                f'<title>应用版本：Steam View Steam View - Halo</title>{sidebar}'
+                '<section aria-label="应用版本详情"><article><header>'
+                '<a href="/store/apps/app-sv/releases/app-release-old" aria-label="版本号: 1.1.1">1.1.1</a>'
+                '</header><div class="markdown-body"><p>pluginsteamview-1.1.1.jar</p></div></article></section>'
+            ),
+            'https://www.halo.run/store/apps/app-sv/releases/app-release-leg': (
+                f'<title>应用版本：Steam View pluginsteamview-1.1.0 - Halo</title>{sidebar}'
+                '<section aria-label="应用版本详情"><article><header>'
+                '<a href="/store/apps/app-sv/releases/app-release-leg" aria-label="版本号: View">View</a>'
+                '</header><div class="markdown-body"><p>版本 9.9.9</p></div></article></section>'
+            ),
+        }
+        best = inspector.parse_halo_store_releases(
+            'https://www.halo.run/store/apps/app-sv/releases',
+            list_html,
+            lambda u: (200, pages[u]),
+            plugin_id='steamview',
+            max_detail_checks=5,
+        )
+        self.assertEqual('1.2.0', best['version'])
+        self.assertEqual('https://www.halo.run/store/apps/app-sv/releases/app-release-new', best['releaseUrl'])
+        self.assertEqual(
+            (None, None),
+            inspector.extract_halo_store_release_version(
+                pages['https://www.halo.run/store/apps/app-sv/releases/app-release-leg'],
+                plugin_id='steamview',
+                release_slug='app-release-leg',
+            ),
+        )
+
+        # Sidebar advertising 2.0.0 must NOT validate a detail section missing version info
+        spoofed_list = '<a href="/store/apps/app-sv/releases/app-release-bad" aria-label="版本号: 2.0.0">2.0.0</a>'
+        spoofed_detail = (
+            '<title>应用版本：Steam View Custom Name - Halo</title>'
+            '<aside><h2>版本</h2><div>2.0.0</div></aside>'
+            '<section aria-label="应用版本详情"><article><header></header>'
+            '<div class="markdown-body"><p>no version here</p></div></article></section>'
+        )
+        with self.assertRaises(RuntimeError) as ctx:
+            inspector.parse_halo_store_releases(
+                'https://www.halo.run/store/apps/app-sv/releases',
+                spoofed_list,
+                lambda _u: (200, spoofed_detail),
+                plugin_id='steamview',
             )
         self.assertIn('Unverified Halo Store release 2.0.0', str(ctx.exception))
 
@@ -494,6 +619,14 @@ class DetectorIntegrationTests(unittest.TestCase):
             empty_report = detector.check_all(Path(empty_tmp), inspector=fake_inspector, gh_token='')
             self.assertEqual(0, empty_report['totalPlugins'])
             self.assertEqual(1, empty_report['errorCount'])
+
+        # 1b. Root iterdir() PermissionError becomes a structured discovery error (never crashes notifier)
+        with tempfile.TemporaryDirectory() as perm_tmp:
+            with mock.patch.object(Path, 'iterdir', side_effect=PermissionError('root EACCES')):
+                perm_report = detector.check_all(Path(perm_tmp), inspector=fake_inspector, gh_token='')
+            self.assertEqual(0, perm_report['totalPlugins'])
+            self.assertEqual(1, perm_report['errorCount'])
+            self.assertIn('Failed to enumerate', perm_report['errors'][0]['message'])
 
         # 2. Unreadable SOURCE.md + missing indexed skill do not abort the full report
         with tempfile.TemporaryDirectory() as tmp:

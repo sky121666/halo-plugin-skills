@@ -149,6 +149,23 @@ class ContractChecks(unittest.TestCase):
             readme.write_text(with_indented_fence, encoding='utf-8')
             self.assertTrue(any('missing baseline row' in e for e in check.inspect(skills_dir)['errors']))
 
+            # 3b. Indenting the heading and all baseline rows by 4 spaces (CommonMark code block) is blocked
+            indented_lines = []
+            in_tbl = False
+            for line in orig_txt.splitlines():
+                if line.startswith('### 插件契约基线（'):
+                    in_tbl = True
+                    indented_lines.append('    ' + line)
+                elif in_tbl and (line.startswith('---') or line.startswith('## ')):
+                    in_tbl = False
+                    indented_lines.append(line)
+                elif in_tbl and line.strip():
+                    indented_lines.append('    ' + line)
+                else:
+                    indented_lines.append(line)
+            readme.write_text('\n'.join(indented_lines) + '\n', encoding='utf-8')
+            self.assertTrue(any('missing required section heading' in e for e in check.inspect(skills_dir)['errors']))
+
             # 4. Missing README.md in repository layout (with repo markers) is blocked instead of skipped
             (repo_dir / 'CONTRIBUTING.md').write_text('# contributing\n', encoding='utf-8')
             readme.unlink()

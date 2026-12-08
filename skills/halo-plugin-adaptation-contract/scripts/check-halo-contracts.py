@@ -61,8 +61,9 @@ def check_readme_table(root, records, errors):
         return
 
     lines = text.splitlines()
-    heading_re = re.compile(r'^### 插件契约基线（(\d+) 个）$')
-    total_re = re.compile(r'^## 技能目录（(\d+) 个）$')
+    # Allow only 0-3 leading spaces per CommonMark (4+ spaces or tabs render as indented code blocks).
+    heading_re = re.compile(r'^[ ]{0,3}### 插件契约基线（(\d+) 个）[ \t]*$')
+    total_re = re.compile(r'^[ ]{0,3}## 技能目录（(\d+) 个）[ \t]*$')
     # Match top-level and list-indented Markdown fenced code blocks (any leading whitespace or list marker).
     fence_re = re.compile(r'^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)$')
 
@@ -89,11 +90,10 @@ def check_readme_table(root, records, errors):
         active_fence, toggled = _step_fence(line, active_fence)
         if toggled or active_fence is not None:
             continue
-        stripped = line.strip()
-        tm = total_re.match(stripped)
+        tm = total_re.match(line)
         if tm and total_count is None:
             total_count = int(tm.group(1))
-        hm = heading_re.match(stripped)
+        hm = heading_re.match(line)
         if hm and heading_idx is None:
             heading_idx = idx
             heading_count = int(hm.group(1))
@@ -110,20 +110,20 @@ def check_readme_table(root, records, errors):
     elif total_count != total_skills:
         errors.append(f'README.md: total skill heading count={total_count} != {total_skills}')
 
-    # Parse ONLY rows inside the `### 插件契约基线（...）` section (outside any top-level or list-indented code fences).
+    # Parse ONLY rows inside `### 插件契约基线（...）` outside code fences and indented code blocks (<=3 leading spaces).
     row_re = re.compile(
-        r'^\| `([^`]+)` \| `skills/(halo-plugin-[^`]+)` \| `([^`]+)` \| `([^`]+)` \| `([^`]+)` \|$'
+        r'^[ ]{0,3}\| `([^`]+)` \| `skills/(halo-plugin-[^`]+)` \| `([^`]+)` \| `([^`]+)` \| `([^`]+)` \|[ \t]*$'
     )
+    section_break_re = re.compile(r'^[ ]{0,3}(?:#|---[ \t]*$)')
     rows = {}
     active_fence = None
     for line in lines[heading_idx + 1:]:
         active_fence, toggled = _step_fence(line, active_fence)
         if toggled or active_fence is not None:
             continue
-        stripped = line.strip()
-        if stripped.startswith('#') or stripped == '---':
+        if section_break_re.match(line):
             break
-        m = row_re.match(stripped)
+        m = row_re.match(line)
         if not m:
             continue
         pid, sname, ver, req, surfaces = m.groups()

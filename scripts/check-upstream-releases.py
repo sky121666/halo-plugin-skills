@@ -53,7 +53,18 @@ def discover_managed_plugins(skills_root: Path):
     discovery_errors = []
     errored_skills = set()
 
-    for entry in sorted(skills_root.iterdir(), key=lambda p: p.name):
+    try:
+        children = sorted(skills_root.iterdir(), key=lambda p: p.name)
+    except OSError as exc:
+        discovery_errors.append({
+            'skill': None,
+            'pluginId': None,
+            'upstream': None,
+            'message': f'Failed to enumerate skills directory: {exc}',
+        })
+        return entries, discovery_errors
+
+    for entry in children:
         if not entry.name.startswith('halo-plugin-') or entry.name in NON_PLUGIN_SKILLS:
             continue
         try:

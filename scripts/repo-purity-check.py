@@ -2,7 +2,9 @@
 """Open-source repository purity gate: blocks local machine paths, tokens, and oversized files."""
 import argparse
 import json
+import os
 import re
+import subprocess
 from pathlib import Path
 
 SKIP_PARTS = {'.git', '__pycache__', '.pytest_cache'}
@@ -19,25 +21,65 @@ FORBIDDEN_PATTERNS = [
 
 
 def check_repo(repo_root: Path):
+    root = repo_root.resolve()
     errors = []
     checked_files = 0
-    for path in sorted(repo_root.rglob('*')):
-        if not path.is_file() or any(part in SKIP_PARTS for part in path.parts):
-            continue
+    visited = set()
+
+    tracked = set()
+    if (root / '.git').exists():
+        try:
+            raw = subprocess.check_output(['git', 'ls-files', '-z', '--stage'], cwd=root, timeout=15)
+            for entry in raw.split(b'\x00'):
+                if not entry:
+                    continue
+                meta, sep, path_b = entry.partition(b'\t')
+                if not sep:
+                    continue
+                mode = meta.split(b' ', 1)[0].decode('ascii', errors='replace')
+                rel = path_b.decode('utf-8', errors='replace')
+                tracked.add(rel)
+                if mode == '120000':
+                    errors.append(f'{rel}: tracked Git symlink is disallowed')
+                if any(part in SKIP_PARTS for part in rel.split('/')[:-1]):
+                    errors.append(f'{rel}: tracked file inside cache directory is disallowed')
+        except Exception as exc:
+            errors.append(f'git ls-files failed: {exc}')
+
+    def _scan_file(path: Path, rel: str):
+        nonlocal checked_files
+        if rel in visited:
+            return
+        visited.add(rel)
+        if path.is_symlink():
+            errors.append(f'{rel}: symlink is disallowed')
+            return
         checked_files += 1
-        rel = path.relative_to(repo_root).as_posix()
         size = path.stat().st_size
         if size > MAX_FILE_BYTES:
             errors.append(f'{rel}: file size {size} exceeds {MAX_FILE_BYTES} bytes')
-            continue
+            return
         try:
             text = path.read_text(encoding='utf-8')
-        except UnicodeDecodeError:
+        except (OSError, UnicodeDecodeError):
             errors.append(f'{rel}: binary or non-UTF-8 file is not allowed in skills repository')
-            continue
+            return
         for label, pattern in FORBIDDEN_PATTERNS:
             if pattern.search(text):
                 errors.append(f'{rel}: forbidden {label} pattern detected')
+
+    for cur_root, dirnames, filenames in os.walk(root, followlinks=False):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_PARTS)
+        cur_path = Path(cur_root)
+        for fname in sorted(filenames):
+            fpath = cur_path / fname
+            _scan_file(fpath, fpath.relative_to(root).as_posix())
+
+    for rel in sorted(tracked - visited):
+        fpath = root / rel
+        if fpath.exists() or fpath.is_symlink():
+            _scan_file(fpath, rel)
+
     return {
         'status': 'blocked' if errors else 'passed',
         'checkedFiles': checked_files,

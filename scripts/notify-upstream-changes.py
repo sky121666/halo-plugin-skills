@@ -196,8 +196,18 @@ def classify_report(report: dict) -> dict:
     }
 
 
+def _truncate_utf8_bytes(text: str, max_bytes: int, suffix: str = '\n…(已截断)') -> str:
+    raw = text.encode('utf-8')
+    if len(raw) <= max_bytes:
+        return text
+    suffix_bytes = suffix.encode('utf-8')
+    budget = max(0, max_bytes - len(suffix_bytes))
+    trimmed = raw[:budget].decode('utf-8', errors='ignore').rstrip()
+    return trimmed + suffix
+
+
 def build_webhook_payload(summary: dict, fmt: str) -> dict:
-    """Format a notification summary for common webhook receivers."""
+    """Format a notification summary enforcing per-provider UTF-8 byte / character limits."""
     title = summary['title']
     subtitle = summary['subtitle']
     body = summary['body']
@@ -219,32 +229,88 @@ def build_webhook_payload(summary: dict, fmt: str) -> dict:
         }
     if fmt == 'bark':
         return {
-            'title': title,
-            'subtitle': subtitle,
-            'body': body,
+            'title': _truncate_utf8_bytes(title, 256, '…'),
+            'subtitle': _truncate_utf8_bytes(subtitle, 256, '…'),
+            'body': _truncate_utf8_bytes(body, 2000, '…'),
             'group': 'halo-plugin-skills',
         }
     if fmt == 'feishu':
         return {
             'msg_type': 'text',
-            'content': {'text': markdown},
+            'content': {'text': _truncate_utf8_bytes(markdown, 16000)},
         }
     if fmt == 'dingtalk':
         return {
             'msgtype': 'markdown',
-            'markdown': {'title': title, 'text': markdown},
+            'markdown': {
+                'title': _truncate_utf8_bytes(title, 256, '…'),
+                'text': _truncate_utf8_bytes(markdown, 4096),
+            },
         }
     if fmt == 'wecom':
+        # WeCom markdown `content` limit is strictly 4,096 UTF-8 bytes.
         return {
             'msgtype': 'markdown',
-            'markdown': {'content': markdown},
+            'markdown': {'content': _truncate_utf8_bytes(markdown, 4096)},
         }
     if fmt == 'slack':
-        return {'text': markdown}
+        return {'text': _truncate_utf8_bytes(markdown, 12000)}
     if fmt == 'discord':
         content = markdown if len(markdown) <= 1950 else (markdown[:1940].rstrip() + '\n…')
         return {'content': content}
     raise ValueError(f'Unsupported webhook format: {fmt} (expected: {", ".join(WEBHOOK_FORMATS)})')
+
+
+def validate_webhook_response(fmt: str, http_code: int, resp_body: str) -> None:
+    """Validate provider application-level acknowledgment inside HTTP 2xx responses."""
+    text = (resp_body or '').strip()
+    if fmt in {'wecom', 'dingtalk'}:
+        if not text:
+            raise RuntimeError(f'{fmt} webhook returned empty body (HTTP {http_code})')
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f'{fmt} webhook returned non-JSON response (HTTP {http_code})') from exc
+        if not isinstance(data, dict) or data.get('errcode') != 0:
+            raise RuntimeError(f'{fmt} webhook rejected message: errcode={data.get("errcode") if isinstance(data, dict) else "?"} errmsg={_clean_text(data.get("errmsg", "") if isinstance(data, dict) else text, 160)}')
+        return
+    if fmt == 'feishu':
+        if not text:
+            raise RuntimeError(f'feishu webhook returned empty body (HTTP {http_code})')
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f'feishu webhook returned non-JSON response (HTTP {http_code})') from exc
+        code = data.get('code', data.get('StatusCode')) if isinstance(data, dict) else None
+        if code != 0:
+            msg = data.get('msg', data.get('StatusMessage', '')) if isinstance(data, dict) else text
+            raise RuntimeError(f'feishu webhook rejected message: code={code} msg={_clean_text(msg, 160)}')
+        return
+    if fmt == 'bark':
+        if text:
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise RuntimeError(f'bark webhook returned non-JSON response (HTTP {http_code})') from exc
+            if isinstance(data, dict) and data.get('code') not in (None, 200):
+                raise RuntimeError(f'bark webhook rejected message: code={data.get("code")} message={_clean_text(data.get("message", ""), 160)}')
+        return
+    if fmt == 'slack':
+        if text and text.lower() != 'ok':
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError:
+                raise RuntimeError(f'slack webhook rejected message: {_clean_text(text, 160)}')
+            if isinstance(data, dict) and data.get('ok') is False:
+                raise RuntimeError(f'slack webhook rejected message: {_clean_text(data.get("error", ""), 160)}')
+        return
+    if text:
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            return
+        if isinstance(data, dict) and data.get('ok') is False:
+            raise RuntimeError(f'{fmt} webhook returned ok=false: {_clean_text(data.get("error", ""), 160)}')
 
 
 def send_desktop_notification(summary: dict, timeout: int = 8) -> str:
@@ -286,17 +352,23 @@ def send_desktop_notification(summary: dict, timeout: int = 8) -> str:
     raise RuntimeError(f'Desktop notification is unsupported on platform: {system}')
 
 
-def send_webhook_notification(url: str, payload: dict, http_safe=None, timeout: int = 12) -> int:
-    """POST JSON payload to an HTTPS webhook via shared `_http_safe.http_post_json`."""
+def send_webhook_notification(url: str, payload: dict, http_safe=None, timeout: int = 12, fmt: str = 'json') -> int:
+    """POST JSON payload to an HTTPS webhook via shared `_http_safe.http_post_json` and verify ack."""
     if http_safe is None:
         http_safe = _load_bundled_module('halo_skills_http_safe', BUNDLED_HTTP_SAFE_PATH)
-    return http_safe.http_post_json(
-        url,
-        payload,
-        timeout=timeout,
-        user_agent='halo-plugin-skills-notifier/1.0',
-        allowed_hosts=None,
-    )
+    try:
+        http_code, resp_body = http_safe.http_post_json(
+            url,
+            payload,
+            timeout=timeout,
+            user_agent='halo-plugin-skills-notifier/1.0',
+            allowed_hosts=None,
+        )
+    except Exception as exc:
+        safe_msg = str(exc).replace(str(url or '').strip(), '[REDACTED_WEBHOOK]')
+        raise type(exc)(safe_msg) from None
+    validate_webhook_response(fmt, http_code, resp_body)
+    return http_code
 
 
 def main(argv=None) -> int:
@@ -441,9 +513,10 @@ def main(argv=None) -> int:
     if webhook_url:
         try:
             payload = build_webhook_payload(summary, args.webhook_format)
-            send_webhook_notification(webhook_url, payload)
+            send_webhook_notification(webhook_url, payload, fmt=args.webhook_format)
         except Exception as exc:
-            delivery_errors.append(f'webhook: {exc}')
+            safe_err = str(exc).replace(webhook_url, '[REDACTED_WEBHOOK]')
+            delivery_errors.append(f'webhook: {safe_err}')
 
     if delivery_errors:
         print(json.dumps({'status': 'notify_failed', 'errors': delivery_errors}, ensure_ascii=False), file=sys.stderr)
