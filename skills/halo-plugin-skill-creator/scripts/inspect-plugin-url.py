@@ -31,9 +31,10 @@ IGNORED_GH_REPOS = {
     ('halo-dev', 'dev-skills'),
 }
 
-_TITLE_TAG_RE = re.compile(r'<title[^>]*>([^<]{0,512})</title>', re.I)
 _TITLE_PREFIX_RE = re.compile(r'^应用版本\s*[:：]\s*(.+)$', re.S)
 _TITLE_SUFFIX_RE = re.compile(r'\s+-\s+Halo\b.*$', re.I)
+_HTML_TAG_BOUNDED_RE = re.compile(r'<[^<>]{1,4096}>')
+_TRAILING_PUNCT = '.,;:!?)】）」\'"'
 _LABEL_TOKEN_RE = re.compile(
     r'(?<![A-Za-z0-9])(Halo[ \t]*)?(?:应用版本|版本|Version|Release)[ \t]*[:：]?[ \t]*([><=]*)[ \t]*([^\s<>,;；，。)\]]{1,64})',
     re.I,
@@ -421,17 +422,76 @@ def _iter_jar_filenames(raw_html: str):
             yield m.group(1), m.group(2)
 
 
-class _ReleaseLinkParser(HTMLParser):
-    """Linear-time HTML parser collecting `app-release-*` links with optional listed version labels."""
+def _extract_title_text(raw_html: str):
+    """Linear-time bounded `<title>...</title>` extractor safe against malformed HTML."""
+    text = str(raw_html or '')
+    low = text.lower()
+    pos = 0
+    n = len(text)
+    while pos < n:
+        start = low.find('<title', pos)
+        if start == -1:
+            return None
+        after = start + 6
+        if after < n and text[after] not in ('>', ' ', '\t', '\r', '\n', '/'):
+            pos = after
+            continue
+        gt = text.find('>', after, min(n, after + 256))
+        if gt == -1:
+            pos = after
+            continue
+        end = low.find('</title>', gt + 1, min(n, gt + 1 + 512))
+        if end == -1:
+            pos = gt + 1
+            continue
+        inner = text[gt + 1:end]
+        if '<' in inner:
+            pos = gt + 1
+            continue
+        return ' '.join(html.unescape(inner).split())
+    return None
 
-    def __init__(self, app_id=None):
+
+def _flatten_html_text(raw_html: str) -> str:
+    """Linear-time bounded tag stripper (cannot scan quadratically on unclosed `<`)."""
+    stripped = _HTML_TAG_BOUNDED_RE.sub(' ', str(raw_html or ''))
+    return html.unescape(re.sub(r'\s+', ' ', stripped))
+
+
+class _ReleaseLinkParser(HTMLParser):
+    """Linear-time HTML parser collecting `app-release-*` links and pagination URLs."""
+
+    def __init__(self, app_id=None, page_url=None):
         super().__init__(convert_charrefs=True)
         self.app_id = app_id
+        self.page_url = page_url or (f'https://www.halo.run/store/apps/{app_id}/releases' if app_id else '')
+        self.expected_path = f'/store/apps/{app_id}/releases' if app_id else urllib.parse.urlparse(self.page_url).path
         self.order = []
         self.entries = {}  # slug -> {'priority': int, 'kind': str|None, 'value': any}
+        self.page_links = {}  # page_num (int) -> resolved_url
         self._cur_slug = None
         self._cur_aria = ''
         self._cur_text = []
+
+    def _record_pagination(self, href: str, rel: str, aria: str):
+        if not href or not self.page_url:
+            return
+        if '?' not in href and 'next' not in rel.lower() and '下一页' not in aria:
+            return
+        resolved = urllib.parse.urljoin(self.page_url, href)
+        parsed = urllib.parse.urlparse(resolved)
+        if parsed.scheme != 'https' or (parsed.hostname or '').lower() != 'www.halo.run':
+            return
+        if parsed.path.rstrip('/') != self.expected_path.rstrip('/'):
+            return
+        qs = urllib.parse.parse_qs(parsed.query, keep_blank_values=False)
+        page_vals = qs.get('page')
+        if not page_vals or not page_vals[0].isdigit():
+            return
+        page_num = int(page_vals[0])
+        if page_num > 1 and page_num not in self.page_links:
+            clean_url = urllib.parse.urlunparse((parsed.scheme, parsed.netloc, parsed.path, '', parsed.query, ''))
+            self.page_links[page_num] = clean_url
 
     def _match_slug(self, href: str):
         if not href:
@@ -460,18 +520,22 @@ class _ReleaseLinkParser(HTMLParser):
         if not cleaned:
             return None, None
         m = re.match(r'^(?:版本号|版本名称|版本)\s*[:：]\s*(.+)$', cleaned)
-        candidate = m.group(1).strip() if m else cleaned
+        candidate = (m.group(1).strip() if m else cleaned).rstrip(_TRAILING_PUNCT)
         return _classify_version_token(candidate)
 
     def handle_starttag(self, tag, attrs):
         if tag.lower() != 'a':
             return
         attr_map = dict(attrs)
-        slug = self._match_slug(attr_map.get('href') or '')
+        href = attr_map.get('href') or ''
+        aria = attr_map.get('aria-label') or ''
+        rel = attr_map.get('rel') or ''
+        self._record_pagination(href, rel, aria)
+        slug = self._match_slug(href)
         if not slug:
             return
         self._cur_slug = slug
-        self._cur_aria = attr_map.get('aria-label') or ''
+        self._cur_aria = aria
         self._cur_text = []
         self._record(slug, 99, None, None)
 
@@ -500,9 +564,9 @@ class _ReleaseLinkParser(HTMLParser):
             self._record(slug, 3, kind, val)
 
 
-def extract_halo_store_release_entries(releases_html, app_id=None):
+def extract_halo_store_release_entries(releases_html, app_id=None, page_url=None):
     """Extract ordered `[{'slug': ..., 'kind': ..., 'value': ...}]` entries from a Halo Store listing."""
-    parser = _ReleaseLinkParser(app_id=app_id)
+    parser = _ReleaseLinkParser(app_id=app_id, page_url=page_url)
     parser.feed(str(releases_html or ''))
     parser.close()
     return [
@@ -528,15 +592,14 @@ def extract_halo_store_release_version(page_html, plugin_id=None):
     raw_html = str(page_html or '')
 
     # 1. Release-specific <title>: validate the entire trailing token (rejects 4-part 1.2.3.4)
-    title_m = _TITLE_TAG_RE.search(raw_html)
-    if title_m:
-        title_text = ' '.join(html.unescape(title_m.group(1)).split())
+    title_text = _extract_title_text(raw_html)
+    if title_text:
         pref_m = _TITLE_PREFIX_RE.match(title_text)
         if pref_m:
             head = _TITLE_SUFFIX_RE.sub('', pref_m.group(1)).strip()
             parts = head.split()
             if parts:
-                kind, val = _classify_version_token(parts[-1])
+                kind, val = _classify_version_token(parts[-1].rstrip(_TRAILING_PUNCT))
                 if kind is not None:
                     return kind, val
 
@@ -548,7 +611,7 @@ def extract_halo_store_release_version(page_html, plugin_id=None):
                 return _classify_version_token(ver)
 
     # 3. Explicit labeled plugin version in flattened text (preferred over arbitrary dependency JARs)
-    text_flat = html.unescape(re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', raw_html)))
+    text_flat = _flatten_html_text(raw_html)
     for m in _LABEL_TOKEN_RE.finditer(text_flat):
         halo_prefix, cmp_ops, raw_tok = m.group(1), m.group(2), m.group(3)
         if halo_prefix or cmp_ops or raw_tok.startswith(('>', '<', '=')):
@@ -557,7 +620,8 @@ def extract_halo_store_release_version(page_html, plugin_id=None):
         near_prefix = text_flat[max(0, ver_start - 4):ver_start]
         if any(op in near_prefix for op in ('>', '<', '=')):
             continue
-        kind, val = _classify_version_token(raw_tok)
+        cleaned_tok = raw_tok.rstrip(_TRAILING_PUNCT)
+        kind, val = _classify_version_token(cleaned_tok)
         if kind is not None:
             return kind, val
 
@@ -574,26 +638,94 @@ def extract_halo_store_release_version(page_html, plugin_id=None):
     return None, None
 
 
+def _collect_all_release_entries(start_url, first_page_html, fetch_fn, app_id=None, max_pages=10):
+    """Collect release link entries across all paginated Halo Store listing pages up to `max_pages`."""
+    page_limit = max(1, int(max_pages))
+    order = []
+    merged = {}  # slug -> {'priority': int, 'kind': ..., 'value': ...}
+    discovered_pages = {}  # page_num -> url
+    visited_nums = {1}
+    pages_fetched = 1
+
+    def _ingest(page_html, page_url):
+        parser = _ReleaseLinkParser(app_id=app_id, page_url=page_url)
+        parser.feed(str(page_html or ''))
+        parser.close()
+        for slug in parser.order:
+            info = parser.entries[slug]
+            if slug not in merged:
+                order.append(slug)
+                merged[slug] = dict(info)
+            elif info['kind'] is not None and info['priority'] < merged[slug]['priority']:
+                merged[slug] = dict(info)
+        for pnum, purl in parser.page_links.items():
+            if pnum not in discovered_pages:
+                discovered_pages[pnum] = purl
+
+    _ingest(first_page_html, start_url)
+
+    while True:
+        pending = sorted(pnum for pnum in discovered_pages if pnum not in visited_nums)
+        if not pending:
+            break
+        if pages_fetched >= page_limit:
+            raise RuntimeError(
+                f'Incomplete Halo Store release coverage at {start_url}: '
+                f'pagination exceeds max_pages={page_limit} (unvisited page {pending[0]})'
+            )
+        next_num = pending[0]
+        next_url = discovered_pages[next_num]
+        visited_nums.add(next_num)
+        _, next_html = fetch_fn(next_url)
+        pages_fetched += 1
+        _ingest(next_html, next_url)
+
+    return [{'slug': slug, 'kind': merged[slug]['kind'], 'value': merged[slug]['value']} for slug in order]
+
+
 def parse_halo_store_releases(
     store_or_releases_url,
     releases_html,
     fetch_fn,
     plugin_id=None,
     max_detail_checks=5,
+    max_pages=10,
 ):
-    """Resolve the highest stable Halo Store release via ranked listing + detail-page verification.
+    """Resolve the highest stable Halo Store release across all listing pages + detail verification.
 
-    Ranks all stable release links on the listing page by semver descending BEFORE fetching details
-    so backport patches on older lines cannot mask a newer minor/major release. If unranked links
-    exceed `max_detail_checks`, raises an incomplete-coverage error instead of guessing.
+    - Follows paginated `?page=N` links up to `max_pages` (errors on incomplete pagination).
+    - Ranks all listed stable releases by semver descending BEFORE fetching details so backport
+      patches on older lines cannot mask a newer minor/major release.
+    - Refuses to return a lower version when a higher listed stable release's detail page cannot
+      be verified (e.g. unparseable HTML) or when unranked links exceed `max_detail_checks`.
     """
     m_app = HALO_STORE_RE.search(str(store_or_releases_url or ''))
     app_id = m_app.group(1) if m_app else None
     base_store_url = f'https://www.halo.run/store/apps/{app_id}' if app_id else str(store_or_releases_url).rstrip('/')
-    entries = extract_halo_store_release_entries(releases_html, app_id=app_id)
+    start_url = str(store_or_releases_url)
+    entries = _collect_all_release_entries(start_url, releases_html, fetch_fn, app_id=app_id, max_pages=max_pages)
 
     stable_candidates = []
     seen_prereleases = []
+    unverified_higher = []  # (ver_str, ver_tuple, detail_url)
+
+    def _verify_entry(entry):
+        detail_url = f'{base_store_url}/releases/{entry["slug"]}'
+        _, detail_html = fetch_fn(detail_url)
+        kind, value = extract_halo_store_release_version(detail_html, plugin_id=plugin_id)
+        if kind == 'stable':
+            ver_str, ver_tuple = value
+            stable_candidates.append({
+                'version': ver_str,
+                'tuple': ver_tuple,
+                'releaseUrl': detail_url,
+                'detailHtml': detail_html,
+            })
+        elif kind == 'prerelease':
+            seen_prereleases.append(value)
+        elif entry['kind'] == 'stable':
+            # Detail page was unparseable (not proven to be a pre-release): do not silently downgrade.
+            unverified_higher.append((entry['value'][0], entry['value'][1], detail_url))
 
     if entries and app_id:
         ranked_stable = sorted(
@@ -604,7 +736,6 @@ def parse_halo_store_releases(
         seen_prereleases.extend(e['value'] for e in entries if e['kind'] == 'prerelease')
         unranked = [e for e in entries if e['kind'] is None]
 
-        # Prioritize the highest listed stable release(s), then verify any unranked links.
         budget = max(1, int(max_detail_checks))
         to_fetch = []
         fetched_ranked_count = 0
@@ -622,42 +753,17 @@ def parse_halo_store_releases(
         to_fetch.extend(unranked)
 
         for entry in to_fetch:
-            detail_url = f'{base_store_url}/releases/{entry["slug"]}'
-            _, detail_html = fetch_fn(detail_url)
-            kind, value = extract_halo_store_release_version(detail_html, plugin_id=plugin_id)
-            if kind == 'stable':
-                ver_str, ver_tuple = value
-                stable_candidates.append({
-                    'version': ver_str,
-                    'tuple': ver_tuple,
-                    'releaseUrl': detail_url,
-                    'detailHtml': detail_html,
-                })
-            elif kind == 'prerelease':
-                seen_prereleases.append(value)
+            _verify_entry(entry)
 
-        # If fetched top ranked entries were mislabeled or lower than remaining ranked ones, scan up to budget.
         total_fetched = len(to_fetch)
         while fetched_ranked_count < len(ranked_stable) and total_fetched < budget:
             next_entry = ranked_stable[fetched_ranked_count]
             best_so_far = max((c['tuple'] for c in stable_candidates), default=None)
             if best_so_far is not None and best_so_far >= next_entry['value'][1]:
                 break
-            detail_url = f'{base_store_url}/releases/{next_entry["slug"]}'
-            _, detail_html = fetch_fn(detail_url)
+            _verify_entry(next_entry)
             fetched_ranked_count += 1
             total_fetched += 1
-            kind, value = extract_halo_store_release_version(detail_html, plugin_id=plugin_id)
-            if kind == 'stable':
-                ver_str, ver_tuple = value
-                stable_candidates.append({
-                    'version': ver_str,
-                    'tuple': ver_tuple,
-                    'releaseUrl': detail_url,
-                    'detailHtml': detail_html,
-                })
-            elif kind == 'prerelease':
-                seen_prereleases.append(value)
 
         if fetched_ranked_count < len(ranked_stable):
             next_unfetched = ranked_stable[fetched_ranked_count]['value']
@@ -675,20 +781,33 @@ def parse_halo_store_releases(
             stable_candidates.append({
                 'version': ver_str,
                 'tuple': ver_tuple,
-                'releaseUrl': str(store_or_releases_url),
+                'releaseUrl': start_url,
                 'detailHtml': releases_html,
             })
         elif kind == 'prerelease':
             seen_prereleases.append(value)
 
     if not stable_candidates:
+        if unverified_higher:
+            lver, _, durl = max(unverified_higher, key=lambda x: x[1])
+            raise RuntimeError(
+                f'Unverified Halo Store release {lver} ({durl}): detail page version could not be parsed'
+            )
         if seen_prereleases:
             raise RuntimeError(
                 f'Only pre-release versions found ({", ".join(seen_prereleases[:3])}) at {store_or_releases_url}'
             )
         raise RuntimeError(f'Could not parse stable release version from {store_or_releases_url}')
 
-    return max(stable_candidates, key=lambda c: c['tuple'])
+    best = max(stable_candidates, key=lambda c: c['tuple'])
+    blocking = [item for item in unverified_higher if item[1] > best['tuple']]
+    if blocking:
+        lver, _, durl = max(blocking, key=lambda x: x[1])
+        raise RuntimeError(
+            f'Unverified Halo Store release {lver} ({durl}) could not be parsed on its detail page; '
+            f'refusing to report lower version {best["version"]}'
+        )
+    return best
 
 
 def suggest_slug(repo_or_id):
@@ -741,6 +860,7 @@ def parse_plugin_yaml(yaml_text):
 
     section = None
     metadata_child_indent = None
+    spec_child_indent = None
     for line in str(yaml_text or '').splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith('#'):
@@ -748,6 +868,7 @@ def parse_plugin_yaml(yaml_text):
         indent = len(line) - len(line.lstrip(' \t'))
         if indent == 0:
             metadata_child_indent = None
+            spec_child_indent = None
             key_part, sep, rest = stripped.partition(':')
             if sep and re.fullmatch(r'[A-Za-z0-9_-]+', key_part):
                 rest_clean = rest.strip()
@@ -755,6 +876,15 @@ def parse_plugin_yaml(yaml_text):
             else:
                 section = None
             continue
+
+        # Record direct child indentation BEFORE checking scalar value so mapping keys
+        # like `metadata.annotations:` (empty scalar) set the true child indent.
+        if section == 'metadata':
+            if metadata_child_indent is None or indent < metadata_child_indent:
+                metadata_child_indent = indent
+        elif section == 'spec':
+            if spec_child_indent is None or indent < spec_child_indent:
+                spec_child_indent = indent
 
         key_part, sep, rest = stripped.partition(':')
         if not sep:
@@ -765,15 +895,14 @@ def parse_plugin_yaml(yaml_text):
             continue
 
         if section == 'metadata':
-            if metadata_child_indent is None:
-                metadata_child_indent = indent
             if indent == metadata_child_indent and key == 'name' and plugin_id is None:
                 plugin_id = val.split()[0]
         elif section == 'spec':
-            if key == 'requires' and requires_halo is None:
-                requires_halo = val
-            elif key == 'displayName' and display_name is None:
-                display_name = val
+            if indent == spec_child_indent:
+                if key == 'requires' and requires_halo is None:
+                    requires_halo = val
+                elif key == 'displayName' and display_name is None:
+                    display_name = val
         else:
             if key == 'requires' and fallback_requires is None:
                 fallback_requires = val
@@ -888,7 +1017,7 @@ def inspect_github(owner, repo, gh_token):
     }
 
 
-def inspect_halo_store(app_id, gh_token):
+def inspect_halo_store(app_id, gh_token, allow_incomplete=False):
     store_url = f'https://www.halo.run/store/apps/{app_id}'
 
     def _fetch_store(target_url):
@@ -896,63 +1025,114 @@ def inspect_halo_store(app_id, gh_token):
 
     _, store_html = _fetch_store(store_url)
 
-    # Check Halo Store's explicit <repo-stats ... repo-url="https://github.com/..."> attribute
+    # Check Halo Store's explicit <repo-stats ... repo-url="https://github.com/..."> attribute.
+    # If the linked repo has no fixed stable X.Y.Z tag (or is temporarily unresolvable),
+    # fall back to Halo Store official-distribution metadata instead of failing triage.
+    linked_github_repo = None
+    github_fallback_reason = None
     repo_attr = re.search(r'repo-url="https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)"', store_html)
     if repo_attr:
-        owner, repo = repo_attr.group(1), repo_attr.group(2).removesuffix('.git')
-        if (owner, repo) not in IGNORED_GH_REPOS:
-            gh_result = inspect_github(owner, repo, gh_token)
-            gh_result['discoveredViaHaloStore'] = store_url
-            return gh_result
+        raw_owner, raw_repo = repo_attr.group(1), repo_attr.group(2).removesuffix('.git')
+        if (raw_owner, raw_repo) not in IGNORED_GH_REPOS:
+            try:
+                owner, repo = _validate_github_owner_repo(raw_owner, raw_repo)
+                linked_github_repo = f'https://github.com/{owner}/{repo}'
+                gh_result = inspect_github(owner, repo, gh_token)
+                gh_result['discoveredViaHaloStore'] = store_url
+                return gh_result
+            except (RuntimeError, ValueError, subprocess.SubprocessError, OSError) as exc:
+                github_fallback_reason = str(exc)
 
     releases_url = f'{store_url}/releases'
     _, rel_html = _fetch_store(releases_url)
     best_rel = None
+    release_parse_error = None
     try:
         best_rel = parse_halo_store_releases(releases_url, rel_html, _fetch_store)
-    except RuntimeError:
+    except RuntimeError as exc:
+        if not allow_incomplete:
+            raise
         best_rel = None
+        release_parse_error = str(exc)
 
     latest_release_url = best_rel['releaseUrl'] if best_rel else releases_url
     detail_html = best_rel['detailHtml'] if best_rel else rel_html
-    text_flat = html.unescape(re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', detail_html)))
+    text_flat = _flatten_html_text(detail_html)
 
     req_m = re.search(r'(?:Halo\s*版本|requires)\s*[:：]?\s*(>=\s*\d+\.\d+\.\d+)', text_flat, re.I)
     if not req_m:
         req_m = re.search(r'(>=\s*\d+\.\d+\.\d+)', text_flat)
 
-    jar_names = [name for name, ver in _iter_jar_filenames(detail_html) if best_rel is None or ver == best_rel['version']]
-    if not jar_names:
-        jar_names = [name for name, _ in _iter_jar_filenames(detail_html)]
+    def _is_plugin_jar(name: str) -> bool:
+        low = name.lower()
+        return low != 'halo' and not low.startswith('halo-core')
+
+    # Only infer plugin ID from a .jar whose version matches the resolved release version;
+    # never borrow a mismatched-version dependency JAR name (e.g. helper-lib-4.5.6.jar).
+    if best_rel is not None:
+        jar_names = [
+            name for name, ver in _iter_jar_filenames(detail_html)
+            if _is_plugin_jar(name) and ver.lstrip('vV') == best_rel['version']
+        ]
+    else:
+        jar_names = []
     docs_m = re.search(r'https://www\.halo\.run/docs/[A-Za-z0-9/_-]+', store_html)
 
-    inferred_id = jar_names[0] if jar_names else app_id
+    if jar_names:
+        inferred_id = jar_names[0]
+        plugin_id_source = 'jar-filename'
+    else:
+        inferred_id = app_id
+        plugin_id_source = 'halo-store-app-id'
     slug = suggest_slug(inferred_id)
-    return {
+
+    if linked_github_repo:
+        note = (
+            f'Linked GitHub repository ({linked_github_repo}) did not yield a fixed stable X.Y.Z tag '
+            f'({github_fallback_reason}); fell back to Halo Store official-distribution probing. '
+            'Verify the real metadata.name (haloPluginId) from the release package plugin.yaml before scaffolding '
+            '(JAR filename prefixes may differ from metadata.name).'
+        )
+    else:
+        note = (
+            'No public GitHub repository linked on Halo Store page; inspect official documentation and release notes. '
+            'Verify the real metadata.name (haloPluginId) before scaffolding.'
+        )
+
+    result = {
         'sourceKind': 'official-distribution',
         'upstream': store_url,
         'suggestedSkillName': f'halo-plugin-{slug}',
         'suggestedSlug': slug,
         'haloPluginId': inferred_id,
         'haloPluginAliases': [inferred_id],
+        'pluginIdSource': plugin_id_source,
+        'pluginIdNeedsVerification': True,
         'version': best_rel['version'] if best_rel else None,
         'requiresHalo': req_m.group(1).replace(' ', '') if req_m else None,
         'documentationUrl': docs_m.group(0) if docs_m else store_url,
         'requirementsEvidenceUrl': latest_release_url,
         'releaseNotesUrl': latest_release_url,
         'releaseHistoryUrl': releases_url,
-        'note': 'No public GitHub repository linked on Halo Store page; inspect official documentation and release notes.',
+        'note': note,
     }
+    if linked_github_repo:
+        result['linkedGithubRepo'] = linked_github_repo
+    if github_fallback_reason:
+        result['fallbackReason'] = github_fallback_reason
+    if release_parse_error:
+        result['releaseParseError'] = release_parse_error
+    return result
 
 
-def inspect_url(url):
+def inspect_url(url, allow_incomplete=False):
     gh_token = get_github_token()
     m_gh = GITHUB_REPO_RE.search(url)
     if m_gh:
         return inspect_github(m_gh.group(1), m_gh.group(2), gh_token)
     m_store = HALO_STORE_RE.search(url)
     if m_store:
-        return inspect_halo_store(m_store.group(1), gh_token)
+        return inspect_halo_store(m_store.group(1), gh_token, allow_incomplete=allow_incomplete)
 
     # Generic docs URL: pin redirects to the initial HTTPS origin (rejecting non-global IP literals)
     _, page_html = http_get(url)
@@ -964,7 +1144,7 @@ def inspect_url(url):
             return res
     m_store2 = HALO_STORE_RE.search(page_html)
     if m_store2:
-        res = inspect_halo_store(m_store2.group(1), gh_token)
+        res = inspect_halo_store(m_store2.group(1), gh_token, allow_incomplete=allow_incomplete)
         res['discoveredFromDocsUrl'] = url
         return res
     raise RuntimeError(f'Could not locate a GitHub plugin repository or Halo Store app from {url}')

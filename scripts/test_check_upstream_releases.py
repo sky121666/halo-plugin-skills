@@ -160,9 +160,11 @@ class TagYamlAndHaloStoreParsingTests(unittest.TestCase):
         self.assertEqual('2' * 40, tags['v1.2.0']['commit'])
         self.assertEqual((1, 2, 1), tags['1.2.1']['tuple'])
 
-    def test_jar_and_yaml_parsers_are_linear_time_and_accurate(self):
+    def test_jar_yaml_title_and_html_strip_are_linear_time_and_handle_annotations_first(self):
         t0 = time.monotonic()
         self.assertEqual([], list(inspector._iter_jar_filenames('a' * 120_000)))
+        self.assertIsNone(inspector._extract_title_text('<title ' * 20_000))
+        _ = inspector._flatten_html_text('<' * 120_000)
         manifest_evil = 'metadata:\n' + ('   \n' * 10_000) + '  name: "plugin-safe" # comment\nspec:\n  requires: ">=2.26.0"\n  displayName: \'Safe Plugin\'\n'
         parsed = inspector.parse_plugin_yaml(manifest_evil)
         elapsed = time.monotonic() - t0
@@ -170,6 +172,25 @@ class TagYamlAndHaloStoreParsingTests(unittest.TestCase):
         self.assertEqual('plugin-safe', parsed['haloPluginId'])
         self.assertEqual('>=2.26.0', parsed['requiresHalo'])
         self.assertEqual('Safe Plugin', parsed['displayName'])
+
+        manifest_annot_first = (
+            'apiVersion: plugin.halo.run/v1alpha1\n'
+            'kind: Plugin\n'
+            'metadata:\n'
+            '  annotations:\n'
+            '    store.halo.run/app-id: app-demo\n'
+            '    name: nested-annotation-not-plugin-id\n'
+            '  name: canonical-plugin\n'
+            'spec:\n'
+            '  author:\n'
+            '    displayName: AuthorName\n'
+            '  requires: ">=2.26.0"\n'
+            '  displayName: "Canonical Display"\n'
+        )
+        p2 = inspector.parse_plugin_yaml(manifest_annot_first)
+        self.assertEqual('canonical-plugin', p2['haloPluginId'])
+        self.assertEqual('>=2.26.0', p2['requiresHalo'])
+        self.assertEqual('Canonical Display', p2['displayName'])
 
     def test_halo_store_ranks_listing_so_many_backports_cannot_hide_newer_major(self):
         list_html = '\n'.join([
@@ -216,12 +237,54 @@ class TagYamlAndHaloStoreParsingTests(unittest.TestCase):
             )
         self.assertIn('Incomplete Halo Store release coverage', str(ctx.exception))
 
-    def test_halo_store_prefers_labeled_version_over_dependency_jar_and_rejects_four_part_title(self):
-        # Dependency JAR at 4.5.6 must NOT override explicit plugin version 1.3.0
+    def test_halo_store_follows_pagination_and_rejects_overflow_or_unverified_higher_release(self):
+        p1 = (
+            '<a href="/store/apps/app-yffxw/releases/app-release-p1" aria-label="版本号: 1.0.9">1.0.9</a>'
+            '<a href="?page=2&amp;size=30" rel="next" aria-label="下一页">Next</a>'
+        )
+        p2 = '<a href="/store/apps/app-yffxw/releases/app-release-p2" aria-label="版本号: 2.0.0">2.0.0</a>'
+        pages = {
+            'https://www.halo.run/store/apps/app-yffxw/releases?page=2&size=30': p2,
+            'https://www.halo.run/store/apps/app-yffxw/releases/app-release-p1': '<title>应用版本：Demo 1.0.9 - Halo</title>',
+            'https://www.halo.run/store/apps/app-yffxw/releases/app-release-p2': '<title>应用版本：Demo 2.0.0 - Halo</title>',
+        }
+        best = inspector.parse_halo_store_releases(
+            'https://www.halo.run/store/apps/app-yffxw/releases',
+            p1,
+            lambda u: (200, pages[u]),
+            max_pages=5,
+        )
+        self.assertEqual('2.0.0', best['version'])
+        self.assertEqual('https://www.halo.run/store/apps/app-yffxw/releases/app-release-p2', best['releaseUrl'])
+
+        # Pagination exceeding max_pages raises incomplete coverage
+        with self.assertRaises(RuntimeError) as ctx:
+            inspector.parse_halo_store_releases(
+                'https://www.halo.run/store/apps/app-yffxw/releases',
+                p1,
+                lambda u: (200, pages[u]),
+                max_pages=1,
+            )
+        self.assertIn('pagination exceeds max_pages=1', str(ctx.exception))
+
+        # Listed 2.0.0 whose detail page is unparseable must NOT downgrade to 1.0.9
+        broken_pages = dict(pages)
+        broken_pages['https://www.halo.run/store/apps/app-yffxw/releases/app-release-p2'] = '<div>broken layout</div>'
+        with self.assertRaises(RuntimeError) as ctx:
+            inspector.parse_halo_store_releases(
+                'https://www.halo.run/store/apps/app-yffxw/releases',
+                p1,
+                lambda u: (200, broken_pages[u]),
+                max_pages=5,
+            )
+        self.assertIn('Unverified Halo Store release 2.0.0', str(ctx.exception))
+
+    def test_halo_store_prefers_labeled_version_with_trailing_period_and_rejects_mismatched_dep_jar_id(self):
+        # Trailing sentence period "Version: 1.3.0." must still win over helper-lib-4.5.6.jar
         dep_html = (
-            '<div>依赖包：helper-lib-4.5.6.jar</div>'
+            '<div>Dependency: helper-lib-4.5.6.jar</div>'
             '<div>Halo 版本 >=2.26.0</div>'
-            '<div>版本：1.3.0</div>'
+            '<div>Version: 1.3.0.</div>'
         )
         self.assertEqual(
             ('stable', ('1.3.0', (1, 3, 0))),
@@ -232,7 +295,33 @@ class TagYamlAndHaloStoreParsingTests(unittest.TestCase):
             inspector.extract_halo_store_release_version(dep_html, plugin_id=None),
         )
 
-        # 4-part title 1.2.3.4 must NOT yield 3-part suffix 2.3.4
+        # inspect_halo_store must NOT infer plugin ID `helper-lib` when its JAR version (4.5.6) != 1.3.0
+        pages = {
+            'https://www.halo.run/store/apps/app-dep': '<html><body>no repo</body></html>',
+            'https://www.halo.run/store/apps/app-dep/releases': '<a href="/store/apps/app-dep/releases/app-release-r1">1.3.0</a>',
+            'https://www.halo.run/store/apps/app-dep/releases/app-release-r1': dep_html,
+        }
+        with mock.patch.object(inspector, 'http_get', side_effect=lambda u, **kw: (200, pages[u])):
+            info = inspector.inspect_halo_store('app-dep', gh_token=None)
+        self.assertEqual('1.3.0', info['version'])
+        self.assertEqual('app-dep', info['haloPluginId'])
+        self.assertEqual('halo-store-app-id', info['pluginIdSource'])
+
+        # Strict inspect_halo_store raises on incomplete coverage by default instead of returning version=None
+        unranked_pages = {
+            'https://www.halo.run/store/apps/app-inc': '<html></html>',
+            'https://www.halo.run/store/apps/app-inc/releases': ''.join(
+                f'<a href="/store/apps/app-inc/releases/app-release-u{i}">detail</a>' for i in range(8)
+            ),
+        }
+        with mock.patch.object(inspector, 'http_get', side_effect=lambda u, **kw: (200, unranked_pages[u])):
+            with self.assertRaises(RuntimeError):
+                inspector.inspect_halo_store('app-inc', gh_token=None)
+            soft = inspector.inspect_halo_store('app-inc', gh_token=None, allow_incomplete=True)
+            self.assertIsNone(soft['version'])
+            self.assertIn('Incomplete', soft['releaseParseError'])
+
+        # 4-part title 1.2.3.4 (even with trailing period) must NOT yield 3-part suffix 2.3.4
         four_part_html = '<title>应用版本：Demo 1.2.3.4 - Halo</title><div>Halo 版本 >=2.26.0</div>'
         self.assertEqual((None, None), inspector.extract_halo_store_release_version(four_part_html))
 
@@ -253,6 +342,42 @@ class TagYamlAndHaloStoreParsingTests(unittest.TestCase):
                 lambda _u: (200, detail),
             )
         self.assertIn('pre-release', str(ctx.exception))
+
+    def test_inspect_halo_store_falls_back_when_linked_github_lacks_semver_tag(self):
+        store_html = '<repo-stats repo-url="https://github.com/example/plugin-steamview"></repo-stats>'
+        releases_html = (
+            '<a href="/store/apps/app-hq8t1vfs/releases/app-release-v120" aria-label="版本号: 1.2.0">1.2.0</a>'
+            '<a href="/store/apps/app-hq8t1vfs/releases/app-release-v111" aria-label="版本号: 1.1.1">1.1.1</a>'
+            '<a href="/store/apps/app-hq8t1vfs/releases/app-release-view" aria-label="版本号: View">View</a>'
+        )
+        pages = {
+            'https://www.halo.run/store/apps/app-hq8t1vfs': store_html,
+            'https://www.halo.run/store/apps/app-hq8t1vfs/releases': releases_html,
+            'https://www.halo.run/store/apps/app-hq8t1vfs/releases/app-release-v120': (
+                '<title>应用版本：Steam View 1.2.0 - Halo</title>'
+                '<div>Halo 版本 >=2.22.0 pluginsteamview-1.2.0.jar</div>'
+            ),
+            'https://www.halo.run/store/apps/app-hq8t1vfs/releases/app-release-v111': (
+                '<title>应用版本：Steam View 1.1.1 - Halo</title>'
+                '<div>Halo 版本 >=2.22.0 pluginsteamview-1.1.1.jar</div>'
+            ),
+            'https://www.halo.run/store/apps/app-hq8t1vfs/releases/app-release-view': (
+                '<title>应用版本：Steam View View - Halo</title><div>non-semver release</div>'
+            ),
+        }
+        with mock.patch.object(inspector, 'http_get', side_effect=lambda u, **kw: (200, pages[u])), \
+             mock.patch.object(inspector, 'inspect_github', side_effect=RuntimeError('No stable X.Y.Z git tag found in https://github.com/example/plugin-steamview')):
+            res = inspector.inspect_halo_store('app-hq8t1vfs', gh_token=None)
+
+        self.assertEqual('official-distribution', res['sourceKind'])
+        self.assertEqual('1.2.0', res['version'])
+        self.assertEqual('>=2.22.0', res['requiresHalo'])
+        self.assertEqual('https://www.halo.run/store/apps/app-hq8t1vfs/releases/app-release-v120', res['releaseNotesUrl'])
+        self.assertEqual('https://github.com/example/plugin-steamview', res['linkedGithubRepo'])
+        self.assertIn('No stable X.Y.Z git tag', res['fallbackReason'])
+        self.assertTrue(res['pluginIdNeedsVerification'])
+        self.assertEqual('jar-filename', res['pluginIdSource'])
+        self.assertEqual('pluginsteamview', res['haloPluginId'])
 
 
 class DetectorIntegrationTests(unittest.TestCase):
@@ -385,6 +510,18 @@ class DetectorIntegrationTests(unittest.TestCase):
             bad_utf8.mkdir()
             (bad_utf8 / 'SOURCE.md').write_bytes(b'\xff\xfe')
 
+            no_ver = root / 'halo-plugin-nover'
+            no_ver.mkdir()
+            (no_ver / 'SOURCE.md').write_text(
+                'auditScope: halo-plugin\nhaloPluginId: nover\nsourceKind: github\n'
+                'sourceRef: v1.0.0\nupstream: https://github.com/org/nover\n',
+                encoding='utf-8',
+            )
+
+            stat_err = root / 'halo-plugin-perm'
+            stat_err.mkdir()
+            (stat_err / 'SOURCE.md').write_text('placeholder\n', encoding='utf-8')
+
             idx = root / 'halo-plugin-adaptation-contract/references/plugin-skill-index.md'
             idx.parent.mkdir(parents=True)
             idx.write_text(
@@ -393,12 +530,20 @@ class DetectorIntegrationTests(unittest.TestCase):
                 encoding='utf-8',
             )
 
-            report = detector.check_all(root, inspector=fake_inspector, gh_token='', concurrency=2)
-            self.assertEqual(3, report['totalPlugins'])
+            orig_is_file = Path.is_file
+
+            def _flaky_is_file(path_self):
+                if path_self.parent.name == 'halo-plugin-perm' and path_self.name == 'SOURCE.md':
+                    raise PermissionError('simulated EACCES on stat')
+                return orig_is_file(path_self)
+
+            with mock.patch.object(Path, 'is_file', _flaky_is_file):
+                report = detector.check_all(root, inspector=fake_inspector, gh_token='', concurrency=2)
+            self.assertEqual(5, report['totalPlugins'])
             self.assertEqual(1, report['upToDateCount'])
-            self.assertEqual(2, report['errorCount'])
+            self.assertEqual(4, report['errorCount'])
             err_skills = {e['skill'] for e in report['errors']}
-            self.assertEqual({'halo-plugin-corrupt', 'halo-plugin-ghost'}, err_skills)
+            self.assertEqual({'halo-plugin-corrupt', 'halo-plugin-nover', 'halo-plugin-perm', 'halo-plugin-ghost'}, err_skills)
 
         # 3. CLI argument / nonexistent root exit codes
         self.assertEqual(2, detector.main(['--skills-root', '/nonexistent/halo-skills-path']))

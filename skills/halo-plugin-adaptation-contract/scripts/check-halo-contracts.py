@@ -39,10 +39,20 @@ def local_ref(base, value, errors):
 
 def check_readme_table(root, records, errors):
     """When running against the repository layout, require and validate the README.md baseline table."""
-    repo_dir = root.resolve().parent
+    resolved_root = root.resolve()
+    repo_dir = resolved_root.parent
     readme_path = repo_dir / 'README.md'
-    is_repo_layout = root.resolve().name == 'skills' or (repo_dir / '.github').is_dir()
-    if not is_repo_layout or not readme_path.is_file():
+    has_repo_markers = (
+        (repo_dir / '.github').is_dir()
+        or (repo_dir / 'CONTRIBUTING.md').is_file()
+        or (repo_dir / 'LICENSE').is_file()
+        or readme_path.exists()
+    )
+    is_repo_layout = resolved_root.name == 'skills' and has_repo_markers
+    if not is_repo_layout:
+        return
+    if not readme_path.is_file():
+        errors.append('README.md: missing required repository README.md')
         return
     try:
         text = readme_path.read_text(encoding='utf-8')
@@ -53,22 +63,31 @@ def check_readme_table(root, records, errors):
     lines = text.splitlines()
     heading_re = re.compile(r'^### 插件契约基线（(\d+) 个）$')
     total_re = re.compile(r'^## 技能目录（(\d+) 个）$')
-    fence_re = re.compile(r'^[ \t]{0,3}(`{3,}|~{3,})')
+    # Match top-level and list-indented Markdown fenced code blocks (any leading whitespace or list marker).
+    fence_re = re.compile(r'^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)$')
+
+    def _step_fence(line, active):
+        fm = fence_re.match(line)
+        if not fm:
+            return active, False
+        seq, rest = fm.group(1), fm.group(2)
+        marker = seq[0]
+        if active is None:
+            # Per CommonMark, backtick info strings cannot contain backticks.
+            if marker == '`' and '`' in rest:
+                return active, False
+            return (marker, len(seq)), True
+        if active[0] == marker and len(seq) >= active[1] and not rest.strip():
+            return None, True
+        return active, False
 
     heading_idx = None
     heading_count = None
     total_count = None
     active_fence = None
     for idx, line in enumerate(lines):
-        fm = fence_re.match(line)
-        if fm:
-            marker = fm.group(1)[0]
-            if active_fence is None:
-                active_fence = (marker, len(fm.group(1)))
-            elif active_fence[0] == marker and len(fm.group(1)) >= active_fence[1] and line.strip() == fm.group(1):
-                active_fence = None
-            continue
-        if active_fence is not None:
+        active_fence, toggled = _step_fence(line, active_fence)
+        if toggled or active_fence is not None:
             continue
         stripped = line.strip()
         tm = total_re.match(stripped)
@@ -91,22 +110,15 @@ def check_readme_table(root, records, errors):
     elif total_count != total_skills:
         errors.append(f'README.md: total skill heading count={total_count} != {total_skills}')
 
-    # Parse ONLY rows inside the `### 插件契约基线（...）` section (outside any fenced code blocks).
+    # Parse ONLY rows inside the `### 插件契约基线（...）` section (outside any top-level or list-indented code fences).
     row_re = re.compile(
         r'^\| `([^`]+)` \| `skills/(halo-plugin-[^`]+)` \| `([^`]+)` \| `([^`]+)` \| `([^`]+)` \|$'
     )
     rows = {}
     active_fence = None
     for line in lines[heading_idx + 1:]:
-        fm = fence_re.match(line)
-        if fm:
-            marker = fm.group(1)[0]
-            if active_fence is None:
-                active_fence = (marker, len(fm.group(1)))
-            elif active_fence[0] == marker and len(fm.group(1)) >= active_fence[1] and line.strip() == fm.group(1):
-                active_fence = None
-            continue
-        if active_fence is not None:
+        active_fence, toggled = _step_fence(line, active_fence)
+        if toggled or active_fence is not None:
             continue
         stripped = line.strip()
         if stripped.startswith('#') or stripped == '---':

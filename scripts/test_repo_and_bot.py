@@ -99,6 +99,27 @@ class RepoPurityAndBotTests(unittest.TestCase):
             self.assertIn('already managed', str(ctx.exception))
             git_mock.assert_not_called()
 
+    def test_triage_markdown_renders_github_fallback_and_unverified_id_warning(self):
+        probe = {
+            'haloPluginId': 'pluginsteamview',
+            'pluginIdSource': 'jar-filename',
+            'pluginIdNeedsVerification': True,
+            'sourceKind': 'official-distribution',
+            'version': '1.2.0',
+            'requiresHalo': '>=2.22.0',
+            'suggestedSlug': 'steamview',
+            'upstream': 'https://www.halo.run/store/apps/app-hq8t1vfs',
+            'releaseNotesUrl': 'https://www.halo.run/store/apps/app-hq8t1vfs/releases/app-release-dnhldbdi',
+            'linkedGithubRepo': 'https://github.com/example/plugin-steamview',
+            'fallbackReason': 'No stable X.Y.Z git tag found',
+        }
+        md = bot.build_triage_markdown(probe['upstream'], probe, [])
+        self.assertIn('metadata.name', md)
+        self.assertIn('jar-filename', md)
+        self.assertIn('降级提示', md)
+        self.assertIn('https://github.com/example/plugin-steamview', md)
+        self.assertIn('app-release-dnhldbdi', md)
+
 
 if __name__ == '__main__':
     unittest.main()

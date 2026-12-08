@@ -39,6 +39,10 @@ def parse_semver(ver: str):
     return tuple(int(x) for x in m.groups()) if m else None
 
 
+def _clean_inline_md(value: str) -> str:
+    return ' '.join(str(value or '').replace('`', "'").replace('|', '/').split())
+
+
 def build_triage_markdown(url: str, probe: dict, existing_records: list):
     pid = probe.get('haloPluginId') or 'unknown'
     ver = probe.get('version') or 'unknown'
@@ -58,6 +62,11 @@ def build_triage_markdown(url: str, probe: dict, existing_records: list):
     else:
         status_line = f'🆕 **待纳管新插件**：建议技能目录 `skills/halo-plugin-{slug}`'
 
+    pid_cell = f'`{pid}`'
+    if probe.get('pluginIdNeedsVerification'):
+        id_src = _clean_inline_md(probe.get('pluginIdSource') or 'inferred')
+        pid_cell += f' *（由 `{id_src}` 推断，须核实 `plugin.yaml` 中真实 `metadata.name`）*'
+
     lines = [
         BOT_MARKER,
         '### 🤖 Halo 插件契约自动探测报告',
@@ -66,16 +75,33 @@ def build_triage_markdown(url: str, probe: dict, existing_records: list):
         '',
         '| 字段 | 探测结果 |',
         '| --- | --- |',
-        f'| Canonical Plugin ID | `{pid}` |',
+        f'| Canonical Plugin ID | {pid_cell} |',
         f'| 来源类型 (`sourceKind`) | `{kind}` |',
         f'| 最新稳定版本 | `{ver}` |',
         f'| Halo 版本约束 | `{req}` |',
         f'| 上游地址 | {upstream} |',
     ]
+    if probe.get('linkedGithubRepo'):
+        lines.append(f'| 关联 GitHub 仓库 | {probe["linkedGithubRepo"]} *（已降级为商店发行探测）* |')
     if probe.get('sourceCommit'):
         lines.append(f'| 锁定 Ref / Commit | `{probe.get("sourceRef")}` (`{probe["sourceCommit"][:12]}`) |')
+    if probe.get('releaseNotesUrl') and kind == 'official-distribution':
+        lines.append(f'| 商店发版详情页 | {probe["releaseNotesUrl"]} |')
     if probe.get('candidateSurfaces'):
         lines.append(f'| 初步识别切面 | `{", ".join(probe["candidateSurfaces"])}` |')
+
+    if probe.get('fallbackReason'):
+        reason = _clean_inline_md(probe['fallbackReason'])
+        lines += [
+            '',
+            f'> ⚠️ **降级提示**：关联 GitHub 仓库未能解析出固定 `X.Y.Z` 稳定 Tag（`{reason}`），已自动降级为 Halo 应用市场 `official-distribution` 探测。请勿直接将默认分支源码当作商店新版的固定证据，并在纳管前核实发行包 `plugin.yaml` 的真实 `metadata.name`。',
+        ]
+    if probe.get('releaseParseError'):
+        perr = _clean_inline_md(probe['releaseParseError'])
+        lines += [
+            '',
+            f'> ⚠️ **版本解析受阻**：`{perr}`',
+        ]
 
     kf = probe.get('keyFilesToReview') or {}
     highlights = []
@@ -105,7 +131,7 @@ def run_triage(issue_body: str):
         }
     inspector = load_module('inspect_url', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/inspect-plugin-url.py')
     checker = load_module('check_contracts', SKILLS_ROOT / 'halo-plugin-adaptation-contract/scripts/check-halo-contracts.py')
-    probe = inspector.inspect_url(url)
+    probe = inspector.inspect_url(url, allow_incomplete=True)
     records = checker.inspect(SKILLS_ROOT).get('records', [])
     return {
         'foundUrl': True,

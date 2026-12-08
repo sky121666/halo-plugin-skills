@@ -38,8 +38,14 @@ class ContractChecks(unittest.TestCase):
         p.write_text(p.read_text() + '\nversion: 9.9.9\n')
         self.assertTrue(any('duplicate field version' in e for e in check.inspect(self.root)['errors']))
 
+    def _photos_version(self):
+        txt = (self.root / 'halo-plugin-photos/SOURCE.md').read_text(encoding='utf-8')
+        return re.search(r'^version:\s*(\S+)$', txt, re.M).group(1)
+
     def test_contract_drift_is_blocked(self):
-        self.alter('halo-plugin-photos/references/contract.md', '| Documentation baseline | `2.1.2` |', '| Documentation baseline | `2.1.1` |')
+        cur = self._photos_version()
+        drifted = '0.0.1' if cur != '0.0.1' else '0.0.2'
+        self.alter('halo-plugin-photos/references/contract.md', f'| Documentation baseline | `{cur}` |', f'| Documentation baseline | `{drifted}` |')
         self.assertTrue(any('contract baseline' in e for e in check.inspect(self.root)['errors']))
 
     def test_missing_history_is_blocked(self):
@@ -55,11 +61,14 @@ class ContractChecks(unittest.TestCase):
         self.assertTrue(any('conflicts with' in e for e in check.inspect(self.root)['errors']))
 
     def test_newer_release_is_warning_not_automatic_baseline_change(self):
-        self.alter('halo-plugin-photos/SOURCE.md', 'latestVersion: 2.1.2', 'latestVersion: 2.2.0')
+        cur = self._photos_version()
+        maj, minor, patch = (int(x) for x in cur.split('.'))
+        newer = f'{maj}.{minor + 1}.{patch}'
+        self.alter('halo-plugin-photos/SOURCE.md', f'latestVersion: {cur}', f'latestVersion: {newer}')
         r = check.inspect(self.root)
         self.assertEqual([], r['errors'])
         self.assertTrue(any('observed latest' in w for w in r['warnings']))
-        self.assertEqual('2.1.2', next(x for x in r['records'] if x['pluginId'] == 'PluginPhotos')['documentationBaseline'])
+        self.assertEqual(cur, next(x for x in r['records'] if x['pluginId'] == 'PluginPhotos')['documentationBaseline'])
 
     def test_empty_required_value_is_blocked(self):
         self.alter('halo-plugin-photos/SOURCE.md', 'requiresHalo: >=2.22.0', 'requiresHalo: ')
@@ -130,15 +139,20 @@ class ContractChecks(unittest.TestCase):
             readme.write_text(re.sub(r'^### 插件契约基线（\d+ 个）$', '### 其他说明', orig_txt, flags=re.M), encoding='utf-8')
             self.assertTrue(any('missing required section heading' in e for e in check.inspect(skills_dir)['errors']))
 
-            # 3. Moving a missing row into a fenced code block does NOT satisfy the table check
+            # 3. Moving a missing row into a top-level OR list-indented fenced code block inside the section is blocked
             row_line = next(l for l in orig_txt.splitlines() if l.startswith(old_prefix))
             without_row = '\n'.join(l for l in orig_txt.splitlines() if l != row_line)
-            with_fenced = without_row.replace(
-                '## 贡献与反馈',
-                f'```markdown\n{row_line}\n```\n\n## 贡献与反馈',
+            with_indented_fence = without_row.replace(
+                '\n---\n\n## 双向版本标签',
+                f'\n- 示例：\n    ```markdown\n    {row_line}\n    ```\n\n---\n\n## 双向版本标签',
             )
-            readme.write_text(with_fenced, encoding='utf-8')
+            readme.write_text(with_indented_fence, encoding='utf-8')
             self.assertTrue(any('missing baseline row' in e for e in check.inspect(skills_dir)['errors']))
+
+            # 4. Missing README.md in repository layout (with repo markers) is blocked instead of skipped
+            (repo_dir / 'CONTRIBUTING.md').write_text('# contributing\n', encoding='utf-8')
+            readme.unlink()
+            self.assertTrue(any('missing required repository README.md' in e for e in check.inspect(skills_dir)['errors']))
 
 
 if __name__ == '__main__':

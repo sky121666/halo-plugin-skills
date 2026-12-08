@@ -21,6 +21,7 @@ USER_AGENT = 'halo-plugin-skills-release-checker/1.0'
 FIELD_RE = re.compile(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', re.M)
 INDEX_ROW_RE = re.compile(r'\| `([^`]+)` \| \[(halo-plugin-[^\]]+)\]\(\.\./\.\./[^)]+/SOURCE\.md\)')
 HEX_SHA_RE = re.compile(r'^[0-9a-f]{40}$')
+STRICT_VERSION_RE = re.compile(r'^\d+\.\d+\.\d+$')
 OFFICIAL_DISTRIBUTION_HOSTS = frozenset({'www.halo.run'})
 NON_PLUGIN_SKILLS = frozenset({
     'halo-plugin-adaptation-contract',
@@ -53,21 +54,21 @@ def discover_managed_plugins(skills_root: Path):
     errored_skills = set()
 
     for entry in sorted(skills_root.iterdir(), key=lambda p: p.name):
-        if not entry.is_dir() or not entry.name.startswith('halo-plugin-'):
-            continue
-        if entry.name in NON_PLUGIN_SKILLS:
-            continue
-        src_path = entry / 'SOURCE.md'
-        if not src_path.is_file():
-            errored_skills.add(entry.name)
-            discovery_errors.append({
-                'skill': entry.name,
-                'pluginId': None,
-                'upstream': None,
-                'message': f'Missing SOURCE.md in {entry.name}',
-            })
+        if not entry.name.startswith('halo-plugin-') or entry.name in NON_PLUGIN_SKILLS:
             continue
         try:
+            if not entry.is_dir():
+                continue
+            src_path = entry / 'SOURCE.md'
+            if not src_path.is_file():
+                errored_skills.add(entry.name)
+                discovery_errors.append({
+                    'skill': entry.name,
+                    'pluginId': None,
+                    'upstream': None,
+                    'message': f'Missing SOURCE.md in {entry.name}',
+                })
+                continue
             fields = parse_source_md(src_path)
         except (OSError, UnicodeError) as exc:
             errored_skills.add(entry.name)
@@ -87,11 +88,21 @@ def discover_managed_plugins(skills_root: Path):
                 'message': f'Unexpected or missing auditScope in SOURCE.md: {fields.get("auditScope")!r}',
             })
             continue
+        base_ver = (fields.get('version') or '').strip()
+        if not STRICT_VERSION_RE.fullmatch(base_ver):
+            errored_skills.add(entry.name)
+            discovery_errors.append({
+                'skill': entry.name,
+                'pluginId': fields.get('haloPluginId'),
+                'upstream': fields.get('upstream'),
+                'message': f'Missing or invalid baseline version in SOURCE.md: {fields.get("version")!r}',
+            })
+            continue
         entries.append({
             'skill': entry.name,
             'pluginId': fields.get('haloPluginId'),
             'sourceKind': fields.get('sourceKind'),
-            'baselineVersion': fields.get('version'),
+            'baselineVersion': base_ver,
             'recordedLatestVersion': fields.get('latestVersion'),
             'sourceRef': fields.get('sourceRef') or None,
             'upstream': fields.get('upstream'),
@@ -100,7 +111,17 @@ def discover_managed_plugins(skills_root: Path):
 
     # When the managed router index exists, ensure no indexed skill silently vanished.
     index_path = skills_root / 'halo-plugin-adaptation-contract/references/plugin-skill-index.md'
-    if index_path.exists():
+    try:
+        index_exists = index_path.exists()
+    except OSError as exc:
+        index_exists = False
+        discovery_errors.append({
+            'skill': 'halo-plugin-adaptation-contract',
+            'pluginId': None,
+            'upstream': None,
+            'message': f'Failed to stat plugin-skill-index.md: {exc}',
+        })
+    if index_exists:
         try:
             index_text = index_path.read_text(encoding='utf-8')
         except (OSError, UnicodeError) as exc:
@@ -136,7 +157,10 @@ def check_github_plugin(item, inspector, gh_token=None):
         raise ValueError(f'Unsupported GitHub upstream URL: {upstream}')
     owner, repo = m.group(1), m.group(2)
 
-    base_ver = item.get('baselineVersion')
+    base_ver = str(item.get('baselineVersion') or '').strip()
+    base_parsed = inspector.parse_stable_semver(base_ver) if STRICT_VERSION_RE.fullmatch(base_ver) else None
+    if not base_parsed:
+        raise ValueError(f'Missing or invalid baselineVersion for {item.get("skill")}: {item.get("baselineVersion")!r}')
     old_ref = item.get('sourceRef') or f'v{base_ver}'
 
     # 1. Primary tag & peeled commit discovery via `git ls-remote` (rate-limit-free)
@@ -195,8 +219,7 @@ def check_github_plugin(item, inspector, gh_token=None):
     if not _valid_sha(best.get('commit')):
         raise RuntimeError(f'Missing valid 40-char commit SHA for tag {best["tag"]} on {owner}/{repo}')
 
-    base_parsed = inspector.parse_stable_semver(base_ver)
-    has_update = (best['tuple'] > base_parsed[1]) if base_parsed else (best['version'] != base_ver)
+    has_update = best['tuple'] > base_parsed[1]
 
     return {
         'skill': item['skill'],
@@ -226,6 +249,11 @@ def check_official_distribution_plugin(item, inspector):
             allowed_hosts=OFFICIAL_DISTRIBUTION_HOSTS,
         )
 
+    base_ver = str(item.get('baselineVersion') or '').strip()
+    base_parsed = inspector.parse_stable_semver(base_ver) if STRICT_VERSION_RE.fullmatch(base_ver) else None
+    if not base_parsed:
+        raise ValueError(f'Missing or invalid baselineVersion for {item.get("skill")}: {item.get("baselineVersion")!r}')
+
     _, releases_html = _fetch(url)
     best = inspector.parse_halo_store_releases(
         url,
@@ -233,9 +261,7 @@ def check_official_distribution_plugin(item, inspector):
         _fetch,
         plugin_id=item.get('pluginId'),
     )
-    base_ver = item.get('baselineVersion')
-    base_parsed = inspector.parse_stable_semver(base_ver)
-    has_update = (best['tuple'] > base_parsed[1]) if base_parsed else (best['version'] != base_ver)
+    has_update = best['tuple'] > base_parsed[1]
 
     return {
         'skill': item['skill'],
