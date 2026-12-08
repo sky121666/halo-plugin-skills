@@ -4,7 +4,7 @@
 
 只收敛**项目无关**的插件契约基线、版本选择规则与主题源码印章校验；站点实测记录与主题兼容矩阵保留在各自主题仓库中。
 
-## 技能目录（20 个）
+## 技能目录（21 个）
 
 ### 路由、生成与主题契约（3 个）
 
@@ -14,10 +14,11 @@
 | `skills/halo-theme-plugin-contract` | 主题兼容矩阵规范、`@halo-contract` 自动打标与扫描 | `scripts/scan-theme-stamps.py` |
 | `skills/halo-plugin-skill-creator` | 粘贴 GitHub 或 Halo 应用市场链接，自动探测源码清单、生成新插件技能并注册索引 | `scripts/inspect-plugin-url.py`、`scripts/scaffold-plugin-skill.py` |
 
-### 插件契约基线（17 个）
+### 插件契约基线（18 个）
 
 | Canonical Plugin ID | 技能目录 | 当前文档基线 | Halo 约束 | 适配切面 (`surfaces`) |
 | --- | --- | --- | --- | --- |
+| `ai-foundation` | `skills/halo-plugin-ai-foundation` | `1.4.0` | `>=2.26.0` | `availability-guard, js-api, rest-api, permission, plugin-sdk` |
 | `auth-passkey` | `skills/halo-plugin-auth-passkey` | `2.0.0` | `>=2.26.0` | `login-template, auth-flow, rest-api` |
 | `plugin-bilibili-bangumi` | `skills/halo-plugin-bilibili-bangumi` | `1.4.1` | `>=2.21.0` | `route, template, finder` |
 | `PluginCommentWidget` | `skills/halo-plugin-comment-widget` | `3.5.1` | `>=2.27.0` | `template-tag, css-vars, permalink, color-scheme` |

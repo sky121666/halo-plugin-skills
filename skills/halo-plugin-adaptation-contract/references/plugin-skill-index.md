@@ -4,6 +4,7 @@ Accepted shared source skills only. Baseline/latest/review dates are authoritati
 
 | Canonical plugin ID | Skill / source record | Primary contract evidence |
 | --- | --- | --- |
+| `ai-foundation` | [halo-plugin-ai-foundation](../../halo-plugin-ai-foundation/SOURCE.md) | [Documentation](https://github.com/halo-dev/plugin-ai-foundation/blob/1f671e3516d6ebbe2dc64d5196fbcd6947bb2a82/dev/zh-CN/README.md) |
 | `auth-passkey` | [halo-plugin-auth-passkey](../../halo-plugin-auth-passkey/SOURCE.md) | [Documentation](https://github.com/iLay1678/halo-plugin-auth-passkey/blob/7f4acb5a9329bc3666dadad77c4f9ccfe8f24abf/README.md#api-%E6%96%87%E6%A1%A3) |
 | `plugin-bilibili-bangumi` | [halo-plugin-bilibili-bangumi](../../halo-plugin-bilibili-bangumi/SOURCE.md) | [Documentation](https://github.com/Roozenlz/plugin-bilibili-bangumi/blob/87bcd652b6947b5bfd33035191ae5777e113ed01/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
 | `PluginCommentWidget` | [halo-plugin-comment-widget](../../halo-plugin-comment-widget/SOURCE.md) | [Documentation](https://github.com/halo-dev/plugin-comment-widget/blob/46b91be1d5cbbbd0bb1720b65b322f599639c35f/dev/theme-integration.md) |
@@ -27,4 +28,4 @@ For version matching read [version-model.md](version-model.md).
 
 ## 补充发行变化
 
-[2026-11 额外插件变化](additional-plugin-release-deltas-2026-11.md)覆盖 `PluginBytemd`、`content-tools`、`data-studio`、`dishes`、`mcp-server`、`restricted-reading`、`seo-tools` 的指定版本区间。它们是有限来源说明，不是新增专属技能；上表 active skill 数量仍为 17。
+[2026-11 额外插件变化](additional-plugin-release-deltas-2026-11.md)覆盖 `PluginBytemd`、`content-tools`、`data-studio`、`dishes`、`mcp-server`、`restricted-reading`、`seo-tools` 的指定版本区间。它们是有限来源说明，不是新增专属技能；上表 active skill 数量仍为 18。

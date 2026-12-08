@@ -28,6 +28,7 @@ Select only tokens that match real theme or public-frontend integration points v
 | `login-template` | Custom `login.html` / authentication page integration | `templates/login.html` |
 | `auth-flow` | WebAuthn / OIDC / session redirect parameters | `templates/login.html`, `src/*.ts` |
 | `permission` | Per-project or per-content visibility/authorization modes (`404`, prompt, redirect) | `templates/*.html` |
+| `plugin-sdk` | Cross-plugin Java `ExtensionGetter` API, npm UI stream SDK, or FormKit setting inputs | `build.gradle`, `settings.yaml`, `src/*.ts` |
 
 All tokens must match `^[a-z0-9]+(?:-[a-z0-9]+)*$` (comma-separated, no duplicates).
 
