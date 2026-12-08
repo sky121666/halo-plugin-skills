@@ -82,7 +82,7 @@ def scaffold(args):
         raise ValueError(f'Unsupported sourceKind: {args.source_kind}')
 
     today = args.date or dt.datetime.now(dt.timezone.utc).date().isoformat()
-    display_name = args.display_name or f'Halo Plugin {title_from_slug(slug)}'
+    display_name = args.display_name or f'Halo {pid} 插件适配'
     surfaces_str = ', '.join(surfaces)
     aliases_str = ', '.join(alias_list)
     rel_history = args.release_history or (
@@ -95,15 +95,17 @@ name: {skill_name}
 description: "{args.description.strip()}"
 ---
 
-# Halo {pid} Adaptation
+# Halo `{pid}` 插件适配契约
 
-Read [SOURCE.md](SOURCE.md) for identity, explanation baseline, observed upstream version and review dates, then [the contract](references/contract.md) for the relevant surface.
+先阅读 [SOURCE.md](SOURCE.md) 确认规范插件 ID、文档基线版本、上游观测版本与核查日期，再按需阅读 [契约详情](references/contract.md) 对应切面。
 
-For an installed or target version, follow [version selection](../halo-plugin-adaptation-contract/references/version-model.md). Use exact-version evidence/history when it differs from the explanation baseline; never label a baseline as installed, latest forever, or runtime-tested.
+- **版本选择**：目标站点或主题版本与当前基线不一致时，遵循 [版本归属与选择模型](../halo-plugin-adaptation-contract/references/version-model.md)，优先读取 `references/history/` 历史快照或对应版本的固定源码证据；禁止将文档基线写成“站点已安装版本”或“已通过实测”。
+- **源码维护**：更新 `SOURCE.md` 与契约前须核查固定 Tag/Commit 的 `plugin.yaml`、发布说明与受影响接口；无人值守巡检保持 `policy: report-only`，仅在用户明确授权时修改基线。
+- **主题兼容与自动印章**：主题适配与实测矩阵遵循 `halo-theme-plugin-contract`，记录保留在目标主题仓库中。新建或修改 `{pid}` 相关主题源码时，在受影响的模板（`<!--/* @halo-contract ... */-->`）或 CSS/JS 源码（`/* @halo-contract ... */`）写入 `plugin={pid} surface=<已用切面> contract=<采用基线X.Y.Z>`，规范见 [源码契约印章](../halo-theme-plugin-contract/references/matrix-schema.md#源码契约印章-halo-contract)。
 
-For source maintenance, verify the relevant primary docs, manifest and release changes before updating SOURCE.md and the contract. Keep future unattended maintenance report-only; follow the current user's authorization for edits. For theme compatibility, use `halo-theme-plugin-contract` and keep its matrix and test evidence in the target repository. When writing or updating theme files for `{pid}`, stamp each adapted template (`<!--/* @halo-contract ... */-->`) or CSS/JS source (`/* @halo-contract ... */`) with `plugin={pid} surface=<used-surfaces> contract=<adopted-X.Y.Z>` per [source stamps](../halo-theme-plugin-contract/references/matrix-schema.md#source-file-contract-stamps-halo-contract).
+## 插件专属边界
 
-Report source/document status separately from site and theme status. Read only evidence needed for the requested surface; the contract is a focused guide, not an exhaustive API manual.
+- 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。
 """
 
     # 2. Write SOURCE.md
@@ -204,8 +206,8 @@ Report source/document status separately from site and theme status. Read only e
     # 4. Write agents/openai.yaml
     openai_yaml = f"""interface:
   display_name: "{display_name}"
-  short_description: "Halo plugin adaptation contract baseline"
-  default_prompt: "Use ${skill_name} to audit or update this Halo plugin adaptation contract."
+  short_description: "Halo {pid} 插件适配契约基线"
+  default_prompt: "使用 ${skill_name} 核查或适配 Halo {pid} 插件契约。"
 policy:
   allow_implicit_invocation: false
 """
@@ -220,7 +222,7 @@ policy:
     # 5. Update plugin-skill-index.md & router SOURCE.md
     router_dir = skills_root / 'halo-plugin-adaptation-contract'
     index_path = router_dir / 'references/plugin-skill-index.md'
-    new_row = f'| `{pid}` | [{skill_name}](../../{skill_name}/SOURCE.md) | [Documentation]({args.documentation}) |'
+    new_row = f'| `{pid}` | [{skill_name}](../../{skill_name}/SOURCE.md) | [主文档]({args.documentation}) |'
     active_count = None
     if index_path.is_file():
         lines = index_path.read_text(encoding='utf-8').splitlines()

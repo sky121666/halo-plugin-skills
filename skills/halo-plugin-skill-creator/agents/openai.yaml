@@ -1,6 +1,6 @@
 interface:
-  display_name: "Halo Plugin Skill Creator"
-  short_description: "Generate a verified Halo plugin contract skill from a GitHub or Halo Store URL"
-  default_prompt: "Use $halo-plugin-skill-creator to inspect the plugin URL, verify its manifest and theme surfaces, and scaffold a registered Halo plugin skill."
+  display_name: "Halo 插件技能生成器"
+  short_description: "粘贴 GitHub 或 Halo 应用市场链接自动生成中文插件契约技能"
+  default_prompt: "使用 $halo-plugin-skill-creator 探测该插件链接并生成已注册的中文适配契约技能。"
 policy:
   allow_implicit_invocation: true

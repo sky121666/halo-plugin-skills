@@ -1,6 +1,6 @@
 # Halo Plugin Skills
 
-[![Contracts & Purity CI](https://github.com/sky121666/halo-plugin-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/sky121666/halo-plugin-skills/actions/workflows/ci.yml)
+[![契约与纯净度 CI](https://github.com/sky121666/halo-plugin-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/sky121666/halo-plugin-skills/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Halo](https://img.shields.io/badge/Halo-2.20%2B%20%2F%202.27-4f46e5)](https://www.halo.run)
 

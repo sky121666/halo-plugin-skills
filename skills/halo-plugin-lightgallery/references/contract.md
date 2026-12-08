@@ -1,6 +1,6 @@
-# PluginLightGallery Contract
+# PluginLightGallery 契约
 
-Explanation metadata and version applicability are recorded in [SOURCE.md](../SOURCE.md). Review scope is static source/documentation, not installed or theme-tested status.
+版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录是静态源码／文档审查，不代表站点安装或主题实测。
 
 ## Baseline
 
@@ -8,26 +8,21 @@ Explanation metadata and version applicability are recorded in [SOURCE.md](../SO
 | --- | --- |
 | Plugin ID | `PluginLightGallery` |
 | Documentation baseline | `1.2.1` |
+| Baseline Halo requirement | `>=2.10.0` |
 | Source | `https://github.com/halo-sigs/plugin-lightgallery` |
-| Evidence | Git tag `v1.2.1` at commit `d0fb02e`; pinned README documents automatic script injection and DOM selector settings |
+| Evidence | Git tag `v1.2.1` / `d0fb02e`；固定 README 核实自动脚本注入与 DOM 选择器配置 |
 | Skill policy | `report-only` |
 
-## Theme Contract
+## 主题接口
 
-- Primary behavior: integrates `lightgallery.js` for image zoom on content pages.
-- Theme responsibility: usually no active theme integration is required.
-- Setting dependency: plugin setting `DOM 节点选择` controls which image containers are bound.
-- Injection behavior: plugin injects dependencies and initialization code into content pages.
+- 核心行为：集成 `lightgallery.js`，向内容页自动注入依赖与初始化脚本以提供图片灯箱放大。
+- 主题职责：通常无需主动编写集成代码，但正文容器须匹配插件设置项 `DOM 节点选择`。
 
-## Validation
+## 验证边界
 
-- Check article/page content images with the configured DOM selector.
-- Check galleries, lazy-loaded images, images inside links, captions, and mobile zoom.
-- Check that theme CSS does not hide injected gallery controls or break fixed overlays.
-- If raising the baseline, inspect release notes and selector behavior before updating `SOURCE.md`.
+核查配置选择器下的文章／独立页正文图片、图集、懒加载图片、带超链接的图片、图注与移动端手势缩放；确认主题 CSS 与 `z-index` 未遮挡灯箱控件或破坏固定浮层。本记录未执行站点实测。
 
-## Sources
+## 固定来源
 
-- Theme behavior guide (`v1.2.1`): https://github.com/halo-sigs/plugin-lightgallery/blob/d0fb02e0b78124bf3ddacf2f5958f34b3966c879/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D
-- Releases: https://github.com/halo-sigs/plugin-lightgallery/releases
-- lightGallery project: https://github.com/sachinchoolur/lightgallery.js
+- [主题行为指南（`v1.2.1`）](https://github.com/halo-sigs/plugin-lightgallery/blob/d0fb02e0b78124bf3ddacf2f5958f34b3966c879/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D)
+- [GitHub Releases](https://github.com/halo-sigs/plugin-lightgallery/releases)、[lightGallery 上游项目](https://github.com/sachinchoolur/lightgallery.js)

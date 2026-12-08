@@ -1,41 +1,39 @@
 ---
 name: halo-plugin-skill-creator
-description: Create and register a new Halo plugin adaptation contract skill from a pasted GitHub repository URL, Halo Store app link, or official plugin documentation URL. Use when onboarding a new Halo plugin into the shared plugin skills repository.
+description: "Halo 插件技能生成器：粘贴 GitHub 仓库、Halo 应用市场链接或官方文档页，自动穿透探测 plugin.yaml 与源码树、生成中文契约技能并注册索引。"
 ---
 
-# Halo Plugin Skill Creator
+# Halo 插件适配技能自动生成器
 
-Turn a single pasted **GitHub URL**, **Halo Store app URL** (`https://www.halo.run/store/apps/app-*`), or **official plugin docs URL** into a verified, schema-compliant `halo-plugin-<slug>` skill registered in the active index.
+只需粘贴一个 **GitHub 仓库链接**、**Halo 应用市场链接**（`https://www.halo.run/store/apps/app-*`）或 **官方插件文档链接**，即可自动完成元数据探测、源码核查、脚手架生成、索引注册与门禁校验。
 
-## End-to-end onboarding workflow
+## 端到端纳管流程
 
-Execute autonomously without asking boilerplate questions unless the plugin has zero theme/frontend surface or conflicts with an explicit exclusion (`plugin-forum`).
+除非目标插件完全没有主题／前端适配面或命中显式排除项（如 `plugin-forum`），否则自主连续执行以下 4 步：
 
-### 1. Probe primary upstream facts from the URL
+### 1. 自动探测上游主事实
 
-Run the bundled read-only inspector:
+运行内置只读探测脚本：
 
 ```bash
-python3 scripts/inspect-plugin-url.py --url "<pasted-url>"
+python3 scripts/inspect-plugin-url.py --url "<粘贴的链接>"
 ```
 
-- If a Halo Store page links to a public GitHub plugin repository, the inspector automatically upgrades `sourceKind` to `github` and resolves the latest stable `X.Y.Z` tag + peeled 40-char `sourceCommit` via `git ls-remote --tags`.
-- Never guess `haloPluginId` from the repository slug (`plugin-equipment` → manifest `metadata.name: equipment`). Always take `haloPluginId` and `requiresHalo` from commit-pinned `plugin.yaml` (or official Store release metadata when closed-source).
+- 若 Halo 应用市场页面关联了公开 GitHub 仓库（`<repo-stats repo-url="...">`），脚本会自动升级为 `sourceKind: github`，通过 `git ls-remote --tags` 获取最新稳定 `X.Y.Z` 标签与 40 位 Commit SHA（免受 REST API 限流），并自动过滤测试目录与测试文件。
+- **严禁用仓库名猜测 `haloPluginId`**（例如 `plugin-equipment` 的规范 ID 实际是 `equipment`），始终以固定 Commit 的 `plugin.yaml`（闭源插件以官方发行页）为准。
 
-### 2. Review theme/frontend surfaces in commit-pinned source
+### 2. 核查固定版本源码中的适配切面
 
-Read [surface-vocabulary.md](references/surface-vocabulary.md) and inspect the commit-pinned files listed by `inspect-plugin-url.py`:
+对照 [切面词表与 Schema 规范](references/surface-vocabulary.md)，阅读 `inspect-plugin-url.py` 列出的关键源码文件：
 
-- **Routes & templates**: `*Router.java`, `templates/*.html`, fragment namespaces (`plugin:<PluginId>:modules/*`), route context variables.
-- **Finders**: `@Finder("...")` classes and public method signatures, return types, pagination (`1`-based vs `0`-based), `null` / empty / enum caveats.
-- **Widgets, DOM & CSS**: custom tags (`<halo:...>` or Web Components), `TemplateHeadProcessor` / `TemplateFooterProcessor` injections, `window.*` JS triggers, `--*` CSS variables, and `color-scheme` / dark-mode attributes.
-- **Public APIs & permissions**: anonymous `/apis/...` REST or WebSocket endpoints vs Console-only endpoints; authentication/visibility boundaries.
+- **路由与模板**：`*Router.java`、`templates/*.html`、片段命名空间（`plugin:<PluginId>:modules/*`）及路由上下文变量。
+- **Finder 接口**：`@Finder("...")` 类、方法签名、返回类型、分页起始值（0/1）、空值／枚举／废弃方法差异（文档与源码冲突时以固定源码为准）。
+- **组件、DOM 与样式**：自定义标签（`<halo:...>` / Web Component）、`TemplateHeadProcessor` / `TemplateFooterProcessor` 注入条件、全局 JS 接口、`--*` CSS 变量与明暗配色优先级。
+- **公共 API 与权限**：匿名 `/apis/...` 接口与 Console／个人接口的权限边界。
 
-If the plugin is purely Console/admin-only with **no** theme, frontend, DOM, or public API surface, stop and tell the user why an active theme-adaptation skill is unnecessary (or offer a brief note in `additional-plugin-release-deltas` instead).
+若插件纯属后台管理且无任何主题／前端／公开 SDK 切面，应先向用户说明原因并确认是否仍需纳管。
 
-### 3. Scaffold files & register into the index
-
-Run `scripts/scaffold-plugin-skill.py` with the verified metadata:
+### 3. 运行脚手架生成并注册索引
 
 ```bash
 python3 scripts/scaffold-plugin-skill.py \
@@ -46,33 +44,24 @@ python3 scripts/scaffold-plugin-skill.py \
   --requires-halo "<>=2.26.0>" \
   --surfaces "<s1,s2>" \
   --source-kind "<github|official-distribution>" \
-  --upstream "<upstream-url>" \
-  --documentation "<commit-pinned-or-official-doc-url>" \
-  --requirements-evidence "<commit-pinned-plugin-yaml-or-release-url>" \
-  --plugin-id-evidence "<commit-pinned-plugin-yaml-or-doc-url>" \
-  --release-notes "<release-tag-or-store-release-url>" \
+  --upstream "<上游地址>" \
+  --documentation "<固定 Commit 文档或官方指南 URL>" \
+  --requirements-evidence "<固定 plugin.yaml 或发行页 URL>" \
+  --plugin-id-evidence "<固定 plugin.yaml 或文档 URL>" \
+  --release-notes "<Release Tag 或发行页 URL>" \
   --source-ref "<tag>" \
-  --source-commit "<40-char-sha>" \
-  --description "<concise English discovery summary under 160 chars>"
+  --source-commit "<40位SHA>" \
+  --description "<简洁中文发现说明>"
 ```
 
-This deterministically creates:
-- `skills/halo-plugin-<slug>/SKILL.md` (with `@halo-contract` auto-stamp rule)
-- `skills/halo-plugin-<slug>/SOURCE.md` (`sourceSchemaVersion: 2`)
-- `skills/halo-plugin-<slug>/references/contract.md` (structured contract template)
-- `skills/halo-plugin-<slug>/agents/openai.yaml` (`allow_implicit_invocation: false` to protect implicit prompt budget)
+脚手架会确定性生成 `skills/halo-plugin-<slug>/`（含中文 `SKILL.md`、`@halo-contract` 自动印章指令、`SOURCE.md`、`references/contract.md` 及 `allow_implicit_invocation: false` 的 `agents/openai.yaml`），并自动同步 `plugin-skill-index.md`、`activeSkillCount` 与根目录 `README.md`。
 
-And atomically updates:
-- `skills/halo-plugin-adaptation-contract/references/plugin-skill-index.md`
-- `skills/halo-plugin-adaptation-contract/SOURCE.md` (`activeSkillCount`)
-- Repository root `README.md` plugin table (when present)
+### 4. 补全实质契约、校验并打标
 
-### 4. Complete contract prose, verify & tag
-
-1. Edit `skills/halo-plugin-<slug>/references/contract.md` to replace all `TODO:` sections with verified facts, migration caveats, validation checks, and commit-pinned evidence links. Distinguish mutable web guides from commit-pinned source.
-2. Run offline consistency and unit tests (must return **0 errors**):
+1. 用核实后的源码事实替换 `references/contract.md` 中的全部 `TODO:` 占位符，区分固定源码与可变网页文档。
+2. 运行全套离线校验（必须 **0 错误**）：
    ```bash
    python3 ../halo-plugin-adaptation-contract/scripts/check-halo-contracts.py
    python3 ../halo-plugin-adaptation-contract/scripts/test_check_halo_contracts.py
    ```
-3. When authorized in a Git-managed skill repository, commit (`feat(plugin): 新增 <PluginId> <version> 插件适配技能`) and create the baseline tag `<haloPluginId>@<version>`.
+3. 在 Git 仓库获授权后提交（`feat(plugin): 新增 <PluginId> <version> 插件适配技能`）并打 `<haloPluginId>@<version>` 注解标签。

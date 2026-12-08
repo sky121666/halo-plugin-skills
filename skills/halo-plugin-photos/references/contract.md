@@ -1,6 +1,6 @@
-# PluginPhotos Contract
+# PluginPhotos 契约
 
-Explanation metadata and version applicability are recorded in [SOURCE.md](../SOURCE.md). Review scope is static source/documentation, not installed or theme-tested status.
+版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录是静态源码／文档审查，不代表站点安装或主题实测。
 
 ## Baseline
 
@@ -10,43 +10,29 @@ Explanation metadata and version applicability are recorded in [SOURCE.md](../SO
 | Documentation baseline | `2.1.2` |
 | Baseline Halo requirement | `>=2.22.0` |
 | Source | `https://github.com/halo-sigs/plugin-photos` |
-| Evidence | Git tag `v2.1.2` at commit `64e3b2f`; pinned theme API, generated OpenAPI, and release notes inspected on 2026-07-11 |
+| Evidence | Git tag `v2.1.2` / `64e3b2f`；核对固定主题 API、OpenAPI 与发布说明 |
 | Skill policy | `report-only` |
 
-## Theme Contract
+## 主题接口
 
-- Routes: `/photos` and `/photos/{name}`.
-- Templates: `photos.html` and `photo.html`.
-- Finder API: `photoFinder`.
-- Public API: anonymous read-only REST API is available for client-rendered gallery pages.
-- Data shape: photos can expose name, description, link, cover, tags, group, EXIF/camera fields, shooting parameters, and dimensions when available.
+- 路由与模板：`/photos`（`photos.html`）与 `/photos/{name}`（`photo.html`）。
+- Finder API：`photoFinder`，支持 `groupBy`、`listAll`、`listBy(group)` 及带／不带分组的分页 `list`；另提供匿名只读 REST API 供客户端渲染。
+- 数据字段：支持名称、描述、链接、封面、标签、分组、EXIF／相机参数与尺寸（均需判空，勿假设每张图都有 EXIF）。
+- 评论对象：按固定指南使用 `group="core.halo.run"`、`kind="Photo"` 及 `metadata.name`。
 
-## Latest Upstream Delta
+## 导航上下文与错误边界
 
-- `2.1.1 -> 2.1.2`: PhotoRouter now resolves list/detail titles before rendering instead of wrapping titles in lazy context variables.
-- The change targets non-blocking title handling; route names, templates, Finder API, and public data shape are otherwise unchanged in the inspected diff.
+- 优先使用 `photoUrl` 构建链接；`detail(photo)` 仅携带 `group/page/size` 上下文，避免手拼查询串。
+- 详情页变量包括 `neighbors`、可空 `prev/next`、`position`、`total`、`backUrl` 与 `photo`，须保留返回列表上下文并对相邻项判空。
+- 旧路径 `/photos/page/{page}` `301` 重定向到查询分页；缺失／已删图片返回 `404`；分组不匹配时剥离错误分组并 `302` 重定向。
+- **无详情默认模板回退**：主题未提供 `photo.html` 时会触发 Halo 缺模板行为，插件不内置详情页兜底。
+- **`2.1.1 → 2.1.2`**：`PhotoRouter` 改为渲染前解析列表／详情标题（非阻塞优化），路由、模板、Finder 与公开数据结构未变。
 
-## Adaptation Decision
+## 验证边界
 
-- This shared plugin skill records the source baseline only; update target-theme contract versions in the target theme evidence after validation.
+核查 `/photos` 与真实 `/photos/{name}` 详情页渲染、空相册、缺封面、无 EXIF 字段、分组／标签筛选及缺失 `photo.html` 时的行为。本记录未执行站点实测。
 
-## Navigation and error boundaries
+## 固定来源
 
-- `photoUrl` is the documented URL builder; `detail(photo)` carries only `group/page/size` context. Prefer it over manual query concatenation.
-- Detail variables include `neighbors`, nullable `prev/next`, `position`, `total`, `backUrl`, and `photo`. Preserve the return-to-list context and guard null neighbors.
-- Legacy `/photos/page/{page}` redirects with 301 to query pagination. Missing/deleted images return 404; a mismatched group redirects with 302 after removing the wrong group context.
-- No `photo.html` means Halo's missing-template behavior; the plugin has no detail fallback. Test this explicitly rather than claiming automatic detail support.
-- Finder methods include `groupBy`, `listAll`, `listBy(group)`, and paged `list` with/without group. Photo comments use group `core.halo.run`, kind `Photo`, metadata name per the pinned guide.
-
-## Validation
-
-- Check that `/photos` and a real `/photos/{name}` detail page render.
-- Check empty galleries, missing cover images, missing EXIF metadata, and grouped/tagged photos.
-- Check that custom detail templates do not assume every photo has camera metadata.
-- If raising the theme baseline, compare upstream route behavior and the target theme templates before updating the target theme contract evidence.
-
-## Sources
-
-- Theme API (`v2.1.2`): https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/dev/theme-api.md
-- OpenAPI (`v2.1.2`): https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/api-docs/openapi/v3_0/photosApi.json
-- Release `v2.1.2`: https://github.com/halo-sigs/plugin-photos/releases/tag/v2.1.2
+- [主题 API（`v2.1.2`）](https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/dev/theme-api.md)、[OpenAPI（`v2.1.2`）](https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/api-docs/openapi/v3_0/photosApi.json)
+- [`v2.1.2` 发布说明](https://github.com/halo-sigs/plugin-photos/releases/tag/v2.1.2)

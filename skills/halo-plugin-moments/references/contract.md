@@ -1,6 +1,6 @@
-# PluginMoments Contract
+# PluginMoments 契约
 
-Explanation metadata and version applicability are recorded in [SOURCE.md](../SOURCE.md). Review scope is static source/documentation, not installed or theme-tested status.
+版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录是静态源码／文档审查，不代表站点安装或主题实测。
 
 ## Baseline
 
@@ -10,50 +10,27 @@ Explanation metadata and version applicability are recorded in [SOURCE.md](../SO
 | Documentation baseline | `1.19.0` |
 | Baseline Halo requirement | `>=2.26.0` |
 | Source | `https://github.com/halo-sigs/plugin-moments` |
-| Evidence | Git tag `v1.19.0` at commit `0f631c3`; pinned documentation, plugin manifest and release notes checked on 2026-09-22; target-theme runtime not tested |
+| Evidence | Git tag `v1.19.0` / `0f631c3`；2026-09-22 核对固定文档、`plugin.yaml`、OpenAPI 与发布说明 |
 | Skill policy | `report-only` |
 
-## Theme Contract
+## 主题接口
 
-- Routes: `/moments` and `/moments/{name}`.
-- Templates: `moments.html` and `moment.html`.
-- Finder API: `momentFinder`.
-- Public API: anonymous read-only REST API is available for client-rendered moment lists.
-- RSS: `/moments/rss.xml`.
-- Search integration: syncs to Halo search with type `moment.moment.halo.run`.
-- Content: moments can include text, image, video, audio, and tags.
+- 路由与模板：`/moments`（`moments.html`）与 `/moments/{name}`（`moment.html`）。
+- Finder API：`momentFinder`，包含 `listAll()`、`list({...})` 与 `list(page, size)`；具体筛选与返回类型见固定 `dev/theme-api.md`。
+- 公开接口与订阅：提供匿名只读 REST API 供客户端渲染瞬间列表；RSS 路径 `/moments/rss.xml`。
+- 搜索同步与内容类型：同步至 Halo 搜索，类型为 `moment.moment.halo.run`；支持文本、图片、视频、音频与标签。
 
-## Latest Upstream Delta
+## 版本变化
 
-- 1.19.0 adds editable publish times, date-filter improvements and an MCP deletion tool. This does not authorize content changes or deletion.
-- The compared `dev/theme-api.md` and public `momentsApi.json` are byte-identical between 1.18.0 and 1.19.0; this limited comparison does not prove every internal behavior unchanged.
-- 1.18.0 introduced built-in templates and query/read/create MCP tools. Check template overrides, list/detail/RSS and missing-author behavior when those surfaces are changed.
-- Finder API includes `listAll()`, `list({...})` and `list(page,size)`; consult the pinned theme guide for filtering and returned data types.
+- **`1.18.0 → 1.19.0`**：新增可编辑发布时间、日期筛选改进与 MCP 删除工具（不代表授权内容修改或删除）。对比显示 `dev/theme-api.md` 与 `momentsApi.json` 字节一致；`1.18.0` 完整快照见 [history/1.18.0/contract.md](history/1.18.0/contract.md)。
+- **`1.18.0`**：引入插件内置默认模板与查询／读取／创建 MCP 工具。
+- **`1.16.0 → 1.16.1`**：修复瞬间作者账号已删除时的 RSS 输出与主题渲染异常。
 
-For installed 1.18.0 use [its source and contract snapshot](history/1.18.0/contract.md).
+## 验证边界
 
-### Earlier release history
+核查列表页、详情页、空态、按标签筛选与富媒体瞬间；重点测试**作者账号缺失／已删除**时的列表、详情与 RSS 兜底渲染；若主题暴露搜索或 RSS 入口则一并验证。本记录未执行站点实测。
 
-- `1.16.0 -> 1.16.1`: fixes RSS output and theme rendering when a moment's author no longer exists.
-- The remaining `1.16.1` changes affect Console list styling, search-index completeness beyond 200 moments, attachment-dialog state, and notification-setting visibility.
-- No route, Finder method, or public OpenAPI shape change is documented for this patch release; theme impact is the missing-author fallback path.
+## 固定来源
 
-## Adaptation Decision
-
-- Keep each theme's existing `contractVersion` until its own matrix and tests are updated.
-- A theme may raise only `testedVersion` after list/detail/RSS behavior passes against `1.19.0`; raise `contractVersion` only if theme code changes to handle a newly adopted contract.
-
-## Validation
-
-- Check list, detail, empty state, tag-filtered state, and media-rich moments.
-- Check a moment whose author account is missing or deleted; list/detail and RSS must not fail.
-- Check RSS route if the theme exposes RSS links.
-- Check search integration only when the search widget or Halo search path is part of the theme flow.
-- If raising the baseline, compare upstream theme API docs and generated OpenAPI docs before updating `SOURCE.md`.
-
-## Sources
-
-- Theme API (`v1.19.0`): https://github.com/halo-sigs/plugin-moments/blob/0f631c3f6ab9526c656b4210cb00014ff41bf9c6/dev/theme-api.md
-- OpenAPI (`v1.19.0`): https://github.com/halo-sigs/plugin-moments/blob/0f631c3f6ab9526c656b4210cb00014ff41bf9c6/api-docs/openapi/v3_0/momentsApi.json
-- Release `v1.19.0`: https://github.com/halo-sigs/plugin-moments/releases/tag/v1.19.0
-- Version comparison: https://github.com/halo-sigs/plugin-moments/compare/v1.16.0...v1.16.1
+- [主题 API（`v1.19.0`）](https://github.com/halo-sigs/plugin-moments/blob/0f631c3f6ab9526c656b4210cb00014ff41bf9c6/dev/theme-api.md)、[OpenAPI（`v1.19.0`）](https://github.com/halo-sigs/plugin-moments/blob/0f631c3f6ab9526c656b4210cb00014ff41bf9c6/api-docs/openapi/v3_0/momentsApi.json)
+- [`v1.19.0` 发布说明](https://github.com/halo-sigs/plugin-moments/releases/tag/v1.19.0)、[`v1.16.0 → v1.16.1` 对比](https://github.com/halo-sigs/plugin-moments/compare/v1.16.0...v1.16.1)

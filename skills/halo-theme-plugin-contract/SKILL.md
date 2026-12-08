@@ -1,40 +1,39 @@
 ---
 name: halo-theme-plugin-contract
-description: Match Halo core, installed plugin versions and theme integration contracts, then record evidence for the exact tested combination. Use for theme compatibility audits or implementation; not for source-version freshness alone.
+description: "Halo 主题与插件兼容契约管理：匹配 Halo 核心、已装插件版本与主题集成切面，自动写入 @halo-contract 源码印章并记录精确测试组合证据。"
 ---
 
-# Halo Theme Plugin Compatibility
+# Halo 主题插件兼容契约与印章规范
 
-Keep implementation contracts and test evidence in the target theme repository. Read the target repository's instructions and existing canonical plugin matrix before making changes; do not create a parallel matrix merely to change format.
+将主题实现契约与实测证据保留在**目标主题仓库**中。修改前先阅读目标仓库既有说明与插件兼容矩阵，不要为了换格式另建第二套矩阵。
 
-For a local development site, apply the [development instance rules](references/compatibility-acceptance.md#本地开发实例). Use the existing project and data. Theme and plugin Upgrade is prohibited; use in-place reload.
+本地开发站点测试须遵循 [本地开发实例规则](references/compatibility-acceptance.md#本地开发实例)：复用既有项目与数据，禁止升级主题或插件，使用原地重载。
 
-## Match the target
+## 1. 匹配目标环境与切面
 
-1. Identify the theme repository/revision and requested surfaces. For a live-site decision, obtain that site's observed Halo version, canonical plugin ID, installed version/build and enabled state. If unavailable, continue source/code analysis with the runtime fields marked unknown.
-2. Use `halo-plugin-adaptation-contract` to find the corresponding shared skill; read its SOURCE.md and relevant contract. For a mismatched version, select historical/exact-target documentation using the shared [version model](../halo-plugin-adaptation-contract/references/version-model.md).
-3. Check baseline-specific Halo requirements and the theme's own `spec.requires`. A satisfied version constraint is an eligibility check, not proof that templates or APIs work. Do not install or upgrade anything merely to make the versions match.
-4. Inspect the used routes, Finder calls, fragments, widgets, data fields and lifecycle behavior. Keep independently adapted surfaces separate. Run `python3 scripts/scan-theme-stamps.py --theme-dir <theme-root>` (from this skill directory or via absolute path) to discover existing `@halo-contract` source stamps and compare their adopted `contract` versions against current skill baselines.
+1. 明确目标主题仓库／提交版本及待适配切面；涉及线上决策时，获取站点 Halo 版本、规范插件 ID、已装版本／构建号及启用状态（不可得时标注 `unknown` 并继续静态源码分析）。
+2. 通过 `halo-plugin-adaptation-contract` 定位对应共享插件技能，读取 `SOURCE.md` 与 `references/contract.md`；版本不一致时按 [版本归属与选择模型](../halo-plugin-adaptation-contract/references/version-model.md) 选用历史快照或精确版本证据。
+3. 核对基线 `requiresHalo` 与主题自身的 `spec.requires`（版本约束通过不代表模板或 API 已实测通过）。
+4. 核查实际用到的路由、Finder、片段、小组件、数据字段与生命周期，独立切面分开记录。运行离线印章扫描器识别既有 `@halo-contract` 标记并计算可升级版本差：
+   ```bash
+   python3 scripts/scan-theme-stamps.py --theme-dir <主题根目录>
+   ```
 
-## Decide and verify
+## 2. 决策矩阵
 
-| Evidence | Action |
+| 证据情况 | 动作 |
 | --- | --- |
-| Only newer upstream documentation exists | Record source freshness; leave theme contract/tested versions unchanged. |
-| Relevant diff shows no theme-facing change | Record a static no-change assessment if useful; do not label it runtime-tested. |
-| Existing implementation passes with another plugin version | Keep contractVersion; record the tested version and exact environment evidence. |
-| Theme code adopts a changed plugin contract | Update contractVersion for affected surfaces; record code revision and validation. |
-| Unknown runtime, unreviewed version gap or stale test combination | Mark the affected conclusion unconfirmed; continue independent work. |
-| Disabled, admin-only or intentionally unsupported plugin | Mark the applicable scope not-adapted/not-applicable; never report a theme test pass. |
+| 仅上游文档基线有新版本 | 记录来源新鲜度；保持主题 `contractVersion` 与 `testedVersion` 不变。 |
+| 源码 Diff 无主题侧变化 | 可记录静态无影响评估；不得标记为已通过运行时测试。 |
+| 现有主题代码在另一插件版本下实测通过 | 保持 `contractVersion`；新增精确环境组合的测试记录。 |
+| 主题代码改写了新版插件契约 | 更新受影响切面的 `contractVersion` 与源码印章，记录代码修订号与验证结果。 |
+| 运行态未知、版本跨度未审查或测试记录过期 | 将对应结论标记为 `unconfirmed`，继续处理独立工作。 |
+| 插件已禁用、纯后台或明确不支持 | 标记 `not-adapted` / `not-applicable`，禁止报测试通过。 |
 
-Before creating or materially revising the matrix, read [matrix-schema.md](references/matrix-schema.md). Preserve established formatting and existing evidence; append test records instead of overwriting the only history. When writing or updating theme source files for a plugin, stamp each adapted template (`<!--/* @halo-contract plugin=<PluginId> surface=<s1,s2> contract=<X.Y.Z> */-->`) and style/script source (`/* @halo-contract ... */`) with the exact adopted baseline `X.Y.Z`, keeping stamp `contract` values aligned with the matrix's `Contract version`.
+修改矩阵或写入印章前阅读 [matrix-schema.md](references/matrix-schema.md)。**新建或更新主题中与插件相关的开发源码时**，自动在模板（`<!--/* @halo-contract plugin=<PluginId> surface=<s1,s2> contract=<X.Y.Z> */-->`）和样式／脚本源码（`/* @halo-contract ... */`）写入精确采用基线 `X.Y.Z`，并与主题矩阵的 `Contract version` 保持一致。
 
-Run the repository's relevant checks and authorized runtime tests. Build success is not a browser/API test, and a source review cannot advance testedVersion. Reuse existing explicit authorization; only missing target choices or actions outside scope need clarification.
+构建成功不等于浏览器／API 实测，源码审查不能推进 `testedVersion`。核心升级、最低版本决策或最终验收请参阅 [compatibility-acceptance.md](references/compatibility-acceptance.md)；Halo 2.26 → 2.27 核心与插件变化参阅 [halo-2.27-source-delta.md](references/halo-2.27-source-delta.md)。
 
-For core upgrades, minimum-version decisions or final acceptance, read [compatibility and acceptance decisions](references/compatibility-acceptance.md). It covers capability-gated fallbacks, optional-plugin requirements, final-build identity and precise completion claims. A request to cover all installed plugins uses the site's observed inventory, not just the shared skill index.
+## 3. 输出要求
 
-For Halo 2.26 → 2.27 source comparisons, read [the dated 2.27 source delta](references/halo-2.27-source-delta.md) when relevant. It records selected core/theme/plugin changes without changing a target theme's minimum requirement or test status.
-
-## Output
-
-Show separately: site/Halo version and observation date; installed plugin/build and enablement; selected explanation baseline and applicability; theme contract/revision; exact test combination, covered surfaces and remaining unknowns. Do not persist a global site snapshot or copy a theme matrix into shared plugin skills.
+分开列示：站点／Halo 版本与观测日期、已装插件版本与启用状态、选用的说明基线、主题契约版本与代码修订号、精确测试组合与覆盖切面、剩余未知项。禁止将站点快照或主题矩阵反向拷贝进共享插件技能仓。

@@ -1,6 +1,6 @@
-# halo-plugin-steam Contract
+# halo-plugin-steam 契约
 
-Explanation metadata and version applicability are recorded in [SOURCE.md](../SOURCE.md). Review scope is static source/documentation, not installed or theme-tested status.
+版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录是静态源码／文档审查，不代表站点安装或主题实测。
 
 ## Baseline
 
@@ -10,43 +10,30 @@ Explanation metadata and version applicability are recorded in [SOURCE.md](../SO
 | Documentation baseline | `1.0.0` |
 | Baseline Halo requirement | `>=2.22.1` |
 | Source | `https://github.com/Tim0x0/halo-plugin-steam` |
-| Evidence | Git tag `v1.0.0` at commit `7bba040`; pinned usage guide, Finder/REST reference, and release notes inspected on 2026-07-11 |
+| Evidence | Git tag `v1.0.0` / `7bba040`；核对固定使用指南、Finder/REST 参考与发布说明 |
 | Skill policy | `report-only` |
 
-Canonical runtime plugin ID: `steam`. `halo-plugin-steam` is a repository/skill lookup alias.
+规范运行时插件 ID 为 `steam`；仓库与技能名 `halo-plugin-steam` 仅作检索别名。
 
-## Theme Contract
+## 主题接口
 
-- Route: `/steam`.
-- Finder API: `steamFinder`.
-- Finder methods to preserve: `getProfile()`, `getRecentGames(limit)`, `getOwnedGames(page, size)`, `getStats()`, `getBadges()`.
-- REST base path: `/apis/api.steam.timxs.com/v1alpha1`.
-- Public REST endpoints include `/profile`, `/games`, `/recent`, `/stats`, `/achievements/{appId}`, `/badges`, `/game-detail/{appId}`, and `/heatmap/records`.
-- Fallback caveat: Finder calls can return `null` on request failure; templates must guard every block.
-- External dependency caveat: Steam API key, Steam ID, public Steam profile/game privacy, proxy/CDN settings, and cache freshness can affect visible data.
+- 路由：`/steam`。
+- Finder API：`steamFinder`，方法包含 `getProfile()`、`getRecentGames(limit)`、`getOwnedGames(page, size)`、`getStats()`、`getBadges()`。
+- 公开 REST 基础路径：`/apis/api.steam.timxs.com/v1alpha1`，包含 `/profile`、`/games`、`/recent`、`/stats`、`/achievements/{appId}`、`/badges`、`/game-detail/{appId}` 与 `/heatmap/records`。
+- 降级与外部依赖：请求失败时 Finder 可能返回 `null`，模板必须对每个区块判空；Steam API Key、Steam ID、隐私设置、代理／CDN 与缓存新鲜度均影响可见数据。
 
-## Latest Upstream Delta
+## 1.0.0 关键变化
 
-- `1.0.0` adds background cache warmers for activity data and library data, with separate refresh intervals for profile/recent games and games/badges.
-- Game cover handling changed: `headerImageUrl` can be `null` and should be guarded with a placeholder; `realHeaderImage` preserves the Steam-provided source when present.
-- Game objects can expose `delisted` / unavailable state for region-locked, removed, or invalid games. The bundled `/steam` template renders an `不可用` badge and editor cards render an unavailable state.
-- REST-facing objects now use VO classes such as `OwnedGameVO`, `RecentGameVO`, `ProfileVO`, and badge VOs to avoid exposing internal rendering fields.
-- Usage docs now prefer `playtimeFormatted` in game-library examples and explicitly warn to null-check `headerImageUrl`.
+- 新增活动数据与游戏库后台缓存预热（资料／近期游玩与游戏／徽章独立刷新间隔）。
+- 封面图字段调整：`headerImageUrl` 可能为 `null`，须配置占位图兜底；`realHeaderImage` 保留 Steam 原始源地址。
+- 下架／不可用状态：游戏对象支持暴露 `delisted`／不可用态，内置 `/steam` 模板展示「不可用」徽章。
+- REST 返回统一采用 VO（`OwnedGameVO`、`RecentGameVO`、`ProfileVO` 等），避免暴露内部渲染字段；文档示例推荐优先使用 `playtimeFormatted`。
 
-## Adaptation Decision
+## 验证边界
 
-- This shared plugin skill records the source baseline only; update target-theme contract versions in the target theme evidence after validation.
-- If a theme uses custom Steam templates instead of the plugin bundled `/steam` template, audit all image, game-card, recent-game, pagination, heatmap, and failure blocks.
+核查正常配置、未配置、缓存为空与 Steam API 失败四种状态；检查空资料、空列表、缺封面、分页、热力图，并确保主题模板不泄露 Steam API Key 或后端异常堆栈。本记录未执行站点实测。
 
-## Validation
+## 固定来源
 
-- Check `/steam` with valid configuration, missing configuration, and Steam API failure fallback.
-- Check null profile, empty recent games, empty library page, missing cover images, and pagination.
-- Check that theme templates do not reveal Steam API keys or backend trace data.
-- If raising the theme baseline, compare Finder/REST changes and run the target theme through configured, unconfigured, cache-empty, and Steam API failure states before updating the target theme contract evidence.
-
-## Sources
-
-- Theme usage guide (`v1.0.0`): https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/docs/usage-guide.md
-- Finder and REST API reference (`v1.0.0`): https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/docs/steam-api-reference.md
-- Release `v1.0.0`: https://github.com/Tim0x0/halo-plugin-steam/releases/tag/v1.0.0
+- [主题使用指南（`v1.0.0`）](https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/docs/usage-guide.md)、[Finder 与 REST 参考（`v1.0.0`）](https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/docs/steam-api-reference.md)
+- [`v1.0.0` 发布说明](https://github.com/Tim0x0/halo-plugin-steam/releases/tag/v1.0.0)

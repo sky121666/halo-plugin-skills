@@ -1,6 +1,6 @@
 interface:
-  display_name: "Halo Plugin Link Submit"
-  short_description: "Halo plugin adaptation contract baseline"
-  default_prompt: "Use $halo-plugin-link-submit to audit or update this Halo plugin adaptation contract."
+  display_name: "Halo 友链自助提交适配"
+  short_description: "Halo link-submit 插件适配契约基线"
+  default_prompt: "使用 $halo-plugin-link-submit 核查或适配 Halo link-submit 插件契约。"
 policy:
   allow_implicit_invocation: false

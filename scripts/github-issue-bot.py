@@ -151,7 +151,7 @@ def run_scaffold_branch(issue_number: int, issue_body: str):
         release_history=probe.get('releaseHistoryUrl') or '',
         source_ref=probe.get('sourceRef') or '',
         source_commit=probe.get('sourceCommit') or '',
-        description=f'Halo {pid} plugin contract: version matching and theme integration surfaces.',
+        description=f'Halo {pid} 插件适配契约：版本匹配与主题集成切面说明。',
         display_name='',
         contract_summary='',
         validation_notes='',

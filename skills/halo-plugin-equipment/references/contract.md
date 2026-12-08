@@ -1,6 +1,6 @@
-# plugin-equipment Contract
+# plugin-equipment 契约
 
-Explanation metadata and version applicability are recorded in [SOURCE.md](../SOURCE.md). Review scope is static source/documentation, not installed or theme-tested status.
+版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录是静态源码／文档审查，不代表站点安装或主题实测。
 
 ## Baseline
 
@@ -8,34 +8,27 @@ Explanation metadata and version applicability are recorded in [SOURCE.md](../SO
 | --- | --- |
 | Plugin ID | `equipment` |
 | Documentation baseline | `1.1.1` |
+| Baseline Halo requirement | `>=2.22.0` |
 | Source | `https://github.com/chengzhongxue/plugin-equipment` |
-| Evidence | Git tag `1.1.1` at commit `cd2043c`; maintainer docs and pinned README document `/equipments` and `equipments.html` |
+| Evidence | Git tag `1.1.1` / `cd2043c`；维护者文档、固定 README 与 `EquipmentFinder.java` 核实 `/equipments` 与 `equipments.html` |
 | Skill policy | `report-only` |
 
-## Theme Contract
+规范运行时插件 ID 为 `equipment`；仓库与技能名 `plugin-equipment` 仅作检索别名。
 
-- Route: `/equipments`.
-- Template: `equipments.html`.
-- Built-in template: plugin can work without theme support.
-- Custom template: themes may provide `equipments.html`.
-- Management scope: Console equipment management.
-- Canonical manifest ID is `equipment`; the repository/skill name `plugin-equipment` is a lookup alias. Built-in fragments use `plugin:equipment:modules/*`.
-- `equipmentFinder` supports `groupBy()`, `listAll()`, `listBy(group)`, `list(page,size)`, `list(page,size,group)`; confirmed by the 1.1.1 interface and maintainer theme guide.
-- Routes include `/equipments/page/{page}` and optional `group`. Template variables include `groups` (`EquipmentGroupVo` list) and `equipments` (paged `EquipmentVo` results).
-- `spec.cover` is the image; `spec.url` is the equipment link. Some upstream examples mix them: follow the documented model/source, not the inconsistent example.
-- Annotation targets use group `equipment.kunkunyu.com`, kinds `Equipment` and `EquipmentGroup`.
+## 主题接口
 
-## Validation
+- 路由：`/equipments` 与 `/equipments/page/{page}`（可选 `group` 参数）；插件自带默认模板，主题可提供 `equipments.html` 覆盖。
+- 内置可复用片段命名空间：`plugin:equipment:modules/*`。
+- 模板上下文变量：`groups`（`EquipmentGroupVo` 列表）与 `equipments`（分页 `EquipmentVo` 结果）。
+- `equipmentFinder` 经 `1.1.1` 接口源码确认支持：`groupBy()`、`listAll()`、`listBy(group)`、`list(page, size)`、`list(page, size, group)`。
+- **字段纠偏**：`spec.cover` 为封面图、`spec.url` 为装备链接；部分上游示例将两者写混，须以模型与源码为准。
+- 注解目标分组为 `equipment.kunkunyu.com`，类型 `Equipment` 与 `EquipmentGroup`。
 
-- Check `/equipments` with built-in behavior before adding custom templates.
-- If custom template exists, check empty list, populated list, missing images, long names, and external links.
-- Verify grouped/paged rendering, missing covers and the selected Finder overload.
-- If raising the baseline, inspect upstream docs and release notes before updating `SOURCE.md`.
+## 验证边界
 
-## Sources
+新增自定义模板前先核对 `/equipments` 默认行为；检查空列表、分组与分页渲染、缺失封面、长名称与外链跳转。本记录未执行站点实测。
 
-- Maintainer documentation: https://docs.kunkunyu.com/docs/equipment/theme
-- Pinned README (`1.1.1`): https://github.com/chengzhongxue/plugin-equipment/blob/cd2043cc3c7d299ca78e3021ee78a87a00d1fdd9/README.md
-- Tags: https://github.com/chengzhongxue/plugin-equipment/tags
+## 固定来源
 
-- Finder interface (1.1.1): https://github.com/chengzhongxue/plugin-equipment/blob/1.1.1/src/main/java/com/kunkunyu/equipment/finders/EquipmentFinder.java
+- [固定 README（`1.1.1`）](https://github.com/chengzhongxue/plugin-equipment/blob/cd2043cc3c7d299ca78e3021ee78a87a00d1fdd9/README.md)、[`EquipmentFinder.java`（`1.1.1`）](https://github.com/chengzhongxue/plugin-equipment/blob/1.1.1/src/main/java/com/kunkunyu/equipment/finders/EquipmentFinder.java)
+- [维护者主题文档（可变）](https://docs.kunkunyu.com/docs/equipment/theme)、[Git Tags](https://github.com/chengzhongxue/plugin-equipment/tags)

@@ -1,4 +1,4 @@
-name: Contracts & Purity CI
+name: 契约与纯净度 CI
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   verify:
-    name: Purity, Schema & Unit Tests
+    name: 纯净度、Schema 与离线单测
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

@@ -1,6 +1,6 @@
 interface:
-  display_name: "Halo Plugin Photos"
-  short_description: "Halo plugin adaptation contract baseline"
-  default_prompt: "Use $halo-plugin-photos to audit or update this Halo plugin adaptation contract."
+  display_name: "Halo 图库相册适配"
+  short_description: "Halo PluginPhotos 插件适配契约基线"
+  default_prompt: "使用 $halo-plugin-photos 核查或适配 Halo PluginPhotos 插件契约。"
 policy:
   allow_implicit_invocation: false

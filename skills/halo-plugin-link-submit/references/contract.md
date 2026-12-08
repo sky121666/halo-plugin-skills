@@ -1,6 +1,6 @@
-# link-submit Contract
+# link-submit 契约
 
-Explanation metadata and version applicability are recorded in [SOURCE.md](../SOURCE.md). Review scope is static source/documentation, not installed or theme-tested status.
+版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录是静态源码／文档审查，不代表站点安装或主题实测。
 
 ## Baseline
 
@@ -8,34 +8,27 @@ Explanation metadata and version applicability are recorded in [SOURCE.md](../SO
 | --- | --- |
 | Plugin ID | `link-submit` |
 | Documentation baseline | `1.0.7` |
+| Baseline Halo requirement | `>=2.22.1` |
 | Source | `https://github.com/chengzhongxue/link-submit` |
-| Evidence | Git tag `1.0.7` at commit `3a630b9`; pinned theme guide documents `LinkSubmitWidget.open()` and CSS variables, with generated OpenAPI for backend contracts |
+| Evidence | Git tag `1.0.7` / `3a630b9`；固定主题指南与 OpenAPI 核实 `LinkSubmitWidget.open()`、CSS 变量与匿名提交接口 |
 | Skill policy | `report-only` |
 
-## Theme Contract
+## 主题接口
 
-- Availability guard: `pluginFinder.available('link-submit')`.
-- Trigger API: `LinkSubmitWidget.open()`.
-- Feature scope: self-service friend-link submission and modification.
-- Styling: theme can set CSS variables such as `--link-submit-widget-base-font-size`, `--link-submit-widget-base-font-family`, `--link-submit-widget-base-rounded`, background, modal layer, form, border, label, and placeholder colors.
-- Relationship: usually paired with a friend-link page; do not assume PluginLinks and link-submit share the same lifecycle unless the project confirms it.
+- 可用性守卫：`pluginFinder.available('link-submit')`。
+- 触发接口：`LinkSubmitWidget.open()`，提供访客自助友链申请与修改弹窗。
+- 样式定制：支持 `--link-submit-widget-base-font-size`、`--link-submit-widget-base-font-family`、`--link-submit-widget-base-rounded` 及背景、遮罩层、表单、边框、标签与占位符颜色等 CSS 变量。
+- 与 `PluginLinks` 的关系：常配合友链页使用，但除非目标项目明确确认，勿假定两者生命周期或启停状态绑定。
 
-## Optional direct API integration
+## 可选直连 REST API
 
-The maintainer theme guide also documents `POST /apis/anonymous.link.submit.kunkunyu.com/v1alpha1/linksubmits/-/submit` and `GET /apis/anonymous.link.submit.kunkunyu.com/v1alpha1/linkgroups`. Submission fields include `type` (`add`/`update`), `displayName`, `url`, `logo`, `email`, `description`, `updateDescription`, `groupName`, `rssUrl`. Confirm current validation and permissions before implementing a custom form. Do not silently replace a working widget integration or submit real data during a source audit.
+维护者指南另提供匿名接口：`POST /apis/anonymous.link.submit.kunkunyu.com/v1alpha1/linksubmits/-/submit` 与 `GET /apis/anonymous.link.submit.kunkunyu.com/v1alpha1/linkgroups`。提交字段包含 `type`（`add`/`update`）、`displayName`、`url`、`logo`、`email`、`description`、`updateDescription`、`groupName`、`rssUrl`。自建表单前须核对当前校验与权限规则，勿静默替换既有可用弹窗或于审计期间提交真实数据。
 
-## Validation
+## 验证边界
 
-- Check that no submit entry renders when the plugin is unavailable.
-- Check modal open/close, required fields, submission errors, success state, duplicate submission, and mobile layout.
-- Check CSS variable overrides in light and dark modes.
-- If raising the baseline, inspect upstream docs and release notes before updating `SOURCE.md`.
+确认插件不可用时不渲染提交入口；核查弹窗开关、必填校验、错误与成功态、重复提交、移动端布局及浅色／深色模式下的 CSS 变量覆盖。本记录未执行站点实测。
 
-## Sources
+## 固定来源
 
-- Theme integration guide (`1.0.7`): https://github.com/chengzhongxue/link-submit/blob/3a630b91323dbe0a4d3cd96802f6705c178df232/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D
-- OpenAPI (`1.0.7`): https://github.com/chengzhongxue/link-submit/blob/3a630b91323dbe0a4d3cd96802f6705c178df232/api-docs/openapi/v3_0/linkSubmitApi.json
-- Maintainer documentation: https://docs.kunkunyu.com/docs/link-submit
-- Tags: https://github.com/chengzhongxue/link-submit/tags
-
-- Direct API and widget guide: https://docs.kunkunyu.com/docs/link-submit/theme
+- [主题集成指南（`1.0.7`）](https://github.com/chengzhongxue/link-submit/blob/3a630b91323dbe0a4d3cd96802f6705c178df232/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D)、[OpenAPI（`1.0.7`）](https://github.com/chengzhongxue/link-submit/blob/3a630b91323dbe0a4d3cd96802f6705c178df232/api-docs/openapi/v3_0/linkSubmitApi.json)
+- [维护者文档（可变）](https://docs.kunkunyu.com/docs/link-submit/theme)、[Git Tags](https://github.com/chengzhongxue/link-submit/tags)

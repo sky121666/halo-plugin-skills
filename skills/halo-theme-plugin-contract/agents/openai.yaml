@@ -1,6 +1,6 @@
 interface:
-  display_name: "Halo Theme Plugin Contract"
-  short_description: "Track per-theme Halo plugin compatibility versions"
-  default_prompt: "Use $halo-theme-plugin-contract to compare a theme plugin contract with the latest shared plugin baseline."
+  display_name: "Halo 主题插件兼容契约"
+  short_description: "管理主题插件兼容矩阵与 @halo-contract 自动源码印章"
+  default_prompt: "使用 $halo-theme-plugin-contract 扫描主题 @halo-contract 印章并核对插件兼容契约。"
 policy:
   allow_implicit_invocation: true

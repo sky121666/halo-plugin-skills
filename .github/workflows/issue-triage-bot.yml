@@ -1,4 +1,4 @@
-name: Issue Triage & Scaffold Bot
+name: Issue 自动探测与脚手架机器人
 
 on:
   issues:
@@ -6,7 +6,7 @@ on:
 
 jobs:
   triage:
-    name: Auto-probe pasted plugin URL
+    name: 自动探测插件链接与源码清单
     if: >-
       github.event.action != 'labeled' &&
       (contains(github.event.issue.body, 'halo.run/store/apps/') ||
@@ -62,7 +62,7 @@ jobs:
             }
 
   scaffold_draft_pr:
-    name: Scaffold Draft PR on maintainer approval
+    name: 维护者授权后生成脚手架 Draft PR
     if: github.event.action == 'labeled' && github.event.label.name == 'approved'
     runs-on: ubuntu-latest
     permissions:
