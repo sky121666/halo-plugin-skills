@@ -13,7 +13,7 @@ MAX_FILE_BYTES = 512 * 1024  # 512 KiB per file in a pure markdown/python skills
 FORBIDDEN_PATTERNS = [
     ('local-macos-path', re.compile(r'/(?:Users)/[A-Za-z0-9._-]+/')),
     ('local-linux-path', re.compile(r'/(?:home)/[A-Za-z0-9._-]+/')),
-    ('local-windows-path', re.compile(r'[A-Za-z]:\\\\Users\\\\[A-Za-z0-9._-]+')),
+    ('local-windows-path', re.compile(r'[A-Za-z]:\\{1,2}Users\\{1,2}[A-Za-z0-9._-]+')),
     ('github-token', re.compile(r'\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b')),
     ('github-pat', re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b')),
     ('openai-key', re.compile(r'\bsk-[A-Za-z0-9_-]{24,}\b')),
@@ -69,8 +69,17 @@ def check_repo(repo_root: Path):
                 errors.append(f'{rel}: forbidden {label} pattern detected')
 
     for cur_root, dirnames, filenames in os.walk(root, followlinks=False):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_PARTS)
         cur_path = Path(cur_root)
+        kept = []
+        for d in sorted(dirnames):
+            if d in SKIP_PARTS:
+                continue
+            dpath = cur_path / d
+            if dpath.is_symlink():
+                errors.append(f'{dpath.relative_to(root).as_posix()}: symlink directory is disallowed')
+                continue
+            kept.append(d)
+        dirnames[:] = kept
         for fname in sorted(filenames):
             fpath = cur_path / fname
             _scan_file(fpath, fpath.relative_to(root).as_posix())

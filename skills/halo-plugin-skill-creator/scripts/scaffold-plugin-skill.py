@@ -31,9 +31,20 @@ def title_from_slug(slug):
     return ' '.join(part.capitalize() for part in slug.split('-'))
 
 
+def _require_single_line(name: str, value: str) -> str:
+    text = str(value or '').strip()
+    if any(ch in text for ch in ('\r', '\n', '\x00')):
+        raise ValueError(f'{name} must be a single line without control characters')
+    return text
+
+
+def _yaml_quote(value: str) -> str:
+    return json.dumps(_require_single_line('yaml-scalar', value), ensure_ascii=False)
+
+
 def scaffold(args):
     skills_root = args.skills_root.resolve()
-    slug = args.slug.strip().removeprefix('halo-plugin-').strip('/')
+    slug = _require_single_line('slug', args.slug).removeprefix('halo-plugin-').strip('/')
     if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', slug) or slug in RESERVED_SLUGS:
         raise ValueError(f'Invalid or reserved plugin skill slug: {slug}')
     skill_name = f'halo-plugin-{slug}'
@@ -41,12 +52,20 @@ def scaffold(args):
     if skill_dir.exists() and not args.overwrite:
         raise FileExistsError(f'Skill directory already exists: {skill_dir}')
 
-    pid = args.plugin_id.strip()
-    if not pid or pid in EXCLUDED_PLUGIN_IDS:
+    pid = _require_single_line('pluginId', args.plugin_id)
+    if not pid or pid in EXCLUDED_PLUGIN_IDS or not re.fullmatch(r'[A-Za-z0-9._-]+', pid):
         raise ValueError(f'Excluded or invalid haloPluginId: {pid}')
 
-    if not SEMVER_RE.fullmatch(args.version):
-        raise ValueError(f'version must be exact X.Y.Z: {args.version}')
+    version = _require_single_line('version', args.version)
+    if not SEMVER_RE.fullmatch(version):
+        raise ValueError(f'version must be exact X.Y.Z: {version}')
+    args.version = version
+    args.requires_halo = _require_single_line('requiresHalo', args.requires_halo)
+    args.description = _require_single_line('description', args.description)
+    if args.source_ref:
+        args.source_ref = _require_single_line('sourceRef', args.source_ref)
+    if args.release_history:
+        args.release_history = _require_single_line('releaseHistory', args.release_history)
 
     surfaces = [s.strip() for s in args.surfaces.split(',') if s.strip()]
     if not surfaces or any(not SURFACE_TOKEN_RE.fullmatch(s) for s in surfaces) or len(set(surfaces)) != len(surfaces):
@@ -63,15 +82,17 @@ def scaffold(args):
         if owner and owner != skill_name:
             raise ValueError(f'Alias "{a}" conflicts with existing skill {owner}')
 
-    for url_name, url_val in (
-        ('upstream', args.upstream),
-        ('documentation', args.documentation),
-        ('requirementsEvidence', args.requirements_evidence),
-        ('pluginIdEvidence', args.plugin_id_evidence),
-        ('releaseNotes', args.release_notes),
+    for url_name, attr_name in (
+        ('upstream', 'upstream'),
+        ('documentation', 'documentation'),
+        ('requirementsEvidence', 'requirements_evidence'),
+        ('pluginIdEvidence', 'plugin_id_evidence'),
+        ('releaseNotes', 'release_notes'),
     ):
-        if not (url_val or '').startswith('https://'):
-            raise ValueError(f'{url_name} must be an https:// URL: {url_val}')
+        url_val = _require_single_line(url_name, getattr(args, attr_name))
+        if not url_val.startswith('https://') or any(c.isspace() for c in url_val):
+            raise ValueError(f'{url_name} must be a single-token https:// URL: {url_val}')
+        setattr(args, attr_name, url_val)
 
     if args.source_kind == 'github':
         if not re.fullmatch(r'[0-9a-f]{40}', args.source_commit or ''):
@@ -81,10 +102,10 @@ def scaffold(args):
     elif args.source_kind != 'official-distribution':
         raise ValueError(f'Unsupported sourceKind: {args.source_kind}')
 
-    today = args.date or dt.datetime.now(dt.timezone.utc).date().isoformat()
-    display_name = args.display_name or f'Halo {pid} 插件适配'
+    today = _require_single_line('date', args.date) if args.date else dt.datetime.now(dt.timezone.utc).date().isoformat()
+    display_name = _require_single_line('displayName', args.display_name) if args.display_name else f'Halo {pid} 插件适配'
     surfaces_str = ', '.join(surfaces)
-    aliases_str = ', '.join(alias_list)
+    aliases_str = ', '.join(_require_single_line('aliases', a) for a in alias_list)
     rel_history = args.release_history or (
         f'{args.upstream.rstrip("/")}/releases'
     )
@@ -92,7 +113,7 @@ def scaffold(args):
     # 1. Write SKILL.md
     skill_md = f"""---
 name: {skill_name}
-description: "{args.description.strip()}"
+description: {_yaml_quote(args.description)}
 ---
 
 # Halo `{pid}` 插件适配契约
@@ -205,9 +226,9 @@ description: "{args.description.strip()}"
 
     # 4. Write agents/openai.yaml
     openai_yaml = f"""interface:
-  display_name: "{display_name}"
-  short_description: "Halo {pid} 插件适配契约基线"
-  default_prompt: "使用 ${skill_name} 核查或适配 Halo {pid} 插件契约。"
+  display_name: {_yaml_quote(display_name)}
+  short_description: {_yaml_quote(f'Halo {pid} 插件适配契约基线')}
+  default_prompt: {_yaml_quote(f'使用 ${skill_name} 核查或适配 Halo {pid} 插件契约。')}
 policy:
   allow_implicit_invocation: false
 """
@@ -267,6 +288,7 @@ policy:
             r_lines[r_idxs[0]:r_idxs[-1] + 1] = sorted_r
             r_out = '\n'.join(r_lines) + '\n'
             r_out = re.sub(r'### 插件契约基线（\d+ 个）', f'### 插件契约基线（{len(sorted_r)} 个）', r_out)
+            r_out = re.sub(r'# \d+ 个已验证插件契约技能', f'# {len(sorted_r)} 个已验证插件契约技能', r_out)
             total_skills = len([p for p in skills_root.iterdir() if p.is_dir() and (p / 'SKILL.md').is_file()])
             r_out = re.sub(r'## 技能目录（\d+ 个）', f'## 技能目录（{total_skills} 个）', r_out)
             repo_readme.write_text(r_out, encoding='utf-8')

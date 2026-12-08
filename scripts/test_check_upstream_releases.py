@@ -122,6 +122,27 @@ class CurlConfigAndHttpTests(unittest.TestCase):
             self.assertNotIn('tok-secret-123', str(ctx.exception))
             self.assertIn('[REDACTED]', str(ctx.exception))
 
+        # Transient curl exit 28 timeout retries once on idempotent GET
+        timeout_proc = _FakeProc(stderr_bytes=b'Connection timed out', returncode=28, http_code=None)
+        ok_proc = _FakeProc(stdout_bytes=b'recovered', http_code=200)
+        with mock.patch.object(inspector.subprocess, 'Popen', side_effect=[timeout_proc, ok_proc]) as p_mock:
+            code, body = inspector.http_get(
+                'https://www.halo.run/store/apps/app-demo',
+                allowed_hosts={'www.halo.run'},
+            )
+            self.assertEqual((200, 'recovered'), (code, body))
+            self.assertEqual(2, p_mock.call_count)
+
+        # Halo Store repo-url with trailing slash upgrades cleanly to github sourceKind
+        store_html = '<repo-stats repo-url="https://github.com/halo-sigs/plugin-umami/"></repo-stats>'
+        fake_gh = {'sourceKind': 'github', 'haloPluginId': 'plugin-umami', 'version': '1.5.0'}
+        with mock.patch.object(inspector, 'http_get', return_value=(200, store_html)), \
+             mock.patch.object(inspector, 'inspect_github', return_value=dict(fake_gh)) as gh_mock:
+            got = inspector.inspect_halo_store('app-KfOps', None)
+            gh_mock.assert_called_once_with('halo-sigs', 'plugin-umami', None)
+            self.assertEqual('github', got['sourceKind'])
+            self.assertEqual('https://www.halo.run/store/apps/app-KfOps', got['discoveredViaHaloStore'])
+
     def test_validation_errors_omit_secret_path_query_and_untrusted_dns_is_pinned(self):
         for bad in (
             'http://hooks.example.test/secret-path-xyz?token=abc999',

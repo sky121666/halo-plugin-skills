@@ -24,13 +24,34 @@ def load_module(name, path: Path):
     return mod
 
 
+IGNORED_GH_OWNERS = frozenset({
+    'user-attachments', 'orgs', 'topics', 'sponsors', 'apps', 'marketplace',
+    'settings', 'features', 'security', 'collections', 'events', 'explore',
+    'about', 'pricing', 'login', 'signup', 'issues', 'pulls', 'notifications', 'search',
+})
+IGNORED_GH_REPOS = frozenset({
+    ('halo-dev', 'halo'),
+    ('halo-dev', 'docs'),
+    ('halo-dev', 'console'),
+    ('halo-dev', 'cli'),
+    ('halo-dev', 'dev-skills'),
+})
+GH_OWNER_REPO_RE = re.compile(r'^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$')
+
+
 def extract_target_url(issue_body: str):
     if not issue_body:
         return None
     for m in URL_EXTRACT_RE.finditer(issue_body):
         url = m.group(0).rstrip('.,;)`]')
-        if not url.endswith('/halo-plugin-skills'):
+        m_gh = GH_OWNER_REPO_RE.match(url)
+        if m_gh:
+            owner_low = m_gh.group(1).lower()
+            repo_low = m_gh.group(2).removesuffix('.git').lower()
+            if owner_low in IGNORED_GH_OWNERS or (owner_low, repo_low) in IGNORED_GH_REPOS or repo_low == 'halo-plugin-skills':
+                continue
             return url
+        return url
     return None
 
 
@@ -152,7 +173,13 @@ def build_triage_markdown(url: str, probe: dict, existing_records: list, alias_m
 
     kf = probe.get('keyFilesToReview') or {}
     highlights = []
-    for key, label in (('docs', '文档'), ('finders', 'Finder'), ('routers', 'Router/Endpoint'), ('templates', '模板')):
+    for key, label in (
+        ('docs', '文档'),
+        ('finders', 'Finder'),
+        ('routers', 'Router/Endpoint'),
+        ('processors', 'Processor/Handler'),
+        ('templates', '模板'),
+    ):
         items = kf.get(key) or []
         if items:
             sample = ', '.join(f'`{x}`' for x in items[:4])

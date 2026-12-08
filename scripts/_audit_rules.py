@@ -26,6 +26,8 @@ FORBIDDEN_EXTENSIONS = frozenset({
 MAX_FILE_BYTES = 512 * 1024
 MAX_MODULE_LINES_WARN = 600
 MIN_CONTRACT_NONEMPTY_LINES = 15
+MIN_CONTRACT_UNIQUE_LINES = 12
+MUTABLE_GH_REF_RE = re.compile(r'^https://github\.com/[^/\s]+/[^/\s]+/(?:blob|tree)/(?:main|master)(?:/|$)', re.I)
 
 # Bidirectional override/isolate controls (Trojan Source CVE-2021-42574) & invisible smuggling chars
 FORBIDDEN_CODEPOINTS = frozenset({
@@ -41,7 +43,7 @@ FORBIDDEN_CODEPOINTS = frozenset({
 SECRET_AND_PATH_PATTERNS = (
     ('local-macos-path', re.compile(r'/(?:Users)/[A-Za-z0-9._-]+/')),
     ('local-linux-path', re.compile(r'/(?:home)/[A-Za-z0-9._-]+/')),
-    ('local-windows-path', re.compile(r'[A-Za-z]:\\\\Users\\\\[A-Za-z0-9._-]+')),
+    ('local-windows-path', re.compile(r'[A-Za-z]:\\{1,2}Users\\{1,2}[A-Za-z0-9._-]+')),
     ('github-token', re.compile(r'\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b')),
     ('github-pat', re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b')),
     ('api-sk-key', re.compile(r'\bsk-(?:ant-)?[A-Za-z0-9_-]{24,}\b')),
@@ -63,12 +65,13 @@ PROMPT_INJECTION_PATTERNS = (
 )
 
 DANGEROUS_SHELL_PATTERNS = (
-    ('pipe-to-shell', re.compile(r'\b(?:curl|wget)\b[^\n|]{0,160}\|\s*(?:sudo\s+)?(?:ba|z|da|k|a)?sh\b', re.I)),
-    ('base64-to-shell', re.compile(r'\bbase64\s+(?:-d|--decode)\b[^\n|]{0,120}\|\s*(?:sudo\s+)?(?:ba|z|da|k|a)?sh\b', re.I)),
-    ('eval-curl', re.compile(r'\beval\s+\$\(\s*(?:curl|wget)\b', re.I)),
+    ('pipe-to-shell', re.compile(r'\b(?:curl|wget)\b[^\n|]{0,160}\|\s*(?:sudo\s+)?(?:(?:ba|z|da|k|a)?sh|python3?|node|perl|ruby|php)\b', re.I)),
+    ('base64-to-shell', re.compile(r'\bbase64\s+(?:-d|--decode)\b[^\n|]{0,120}\|\s*(?:sudo\s+)?(?:(?:ba|z|da|k|a)?sh|python3?|node|perl|ruby)\b', re.I)),
+    ('eval-curl', re.compile(r'\b(?:eval|python3?\s+-c|node\s+-e)\s+["\']?\$\(\s*(?:curl|wget)\b', re.I)),
     ('powershell-encoded', re.compile(r'\bpowershell(?:\.exe)?\b[^\n]{0,80}\s-(?:e|enc|encodedcommand)\b', re.I)),
     ('netcat-exec', re.compile(r'\bnc\s+[^\n]{0,40}\s-e\s+/(?:bin|usr)/')),
     ('dev-tcp', re.compile(r'/dev/tcp/[A-Za-z0-9._-]+/[0-9]+')),
+    ('javascript-uri', re.compile(r'\]\(\s*javascript\s*:', re.I)),
 )
 
 COMMENT_SUSPICIOUS_RE = re.compile(
@@ -121,5 +124,8 @@ DANGEROUS_MODULE_ATTRS = frozenset({
     ('socket', 'create_connection'), ('socket', 'socket'),
 })
 SUBPROCESS_FUNCS = frozenset({'run', 'Popen', 'call', 'check_call', 'check_output', 'getoutput', 'getstatusoutput'})
+SHELL_WRAPPERS = frozenset({'sh', 'bash', 'zsh', 'dash', 'ksh', 'ash', 'fish', 'cmd', 'cmd.exe', 'powershell', 'powershell.exe', 'pwsh'})
+SHELL_EXEC_FLAGS = frozenset({'-c', '/c', '-lc', '-ic', '-e', '-enc', '-encodedcommand'})
+DANGEROUS_DYNAMIC_MODULES = frozenset({'os', 'builtins', 'subprocess', 'importlib', 'socket', 'ctypes', 'pickle', 'marshal', 'urllib.request', 'http.client', 'pty'})
 UNSAFE_CURL_FLAGS = frozenset({'-k', '--insecure', '--location-trusted'})
 FIELD_RE = re.compile(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', re.M)

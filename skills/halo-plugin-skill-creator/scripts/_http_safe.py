@@ -289,6 +289,20 @@ def run_curl_request(
                     pass
 
 
+_TRANSIENT_CURL_CODES = frozenset({7, 28, 35, 52, 56})
+
+
+def _is_transient_curl_error(exc: RuntimeError) -> bool:
+    msg = str(exc)
+    if msg.startswith('Timed out during '):
+        return True
+    if msg.startswith('curl exited '):
+        parts = msg.split(' ', 3)
+        if len(parts) >= 4 and parts[2].isdigit() and parts[3].startswith('during '):
+            return int(parts[2]) in _TRANSIENT_CURL_CODES
+    return False
+
+
 def http_get(
     url,
     gh_token=None,
@@ -298,14 +312,17 @@ def http_get(
     max_redirs=4,
     user_agent='halo-plugin-skill-creator/1.0',
     allowed_hosts=None,
+    retries=1,
 ):
-    """Fetch an HTTPS resource with per-hop origin validation and bounded response size."""
+    """Fetch an HTTPS resource with per-hop origin validation, bounded size, and transient GET retry."""
     if max_bytes <= 0:
         raise ValueError('max_bytes must be positive')
     if timeout <= 0:
         raise ValueError('timeout must be positive')
     if max_redirs < 0:
         raise ValueError('max_redirs must be non-negative')
+    if retries < 0:
+        raise ValueError('retries must be non-negative')
 
     current_url, initial_host, _ = validate_https_url(url, allowed_hosts=allowed_hosts)
     pin_untrusted_dns = allowed_hosts is None
@@ -324,14 +341,31 @@ def http_get(
             allowed_hosts=pinned_hosts,
             pinned_ip=pinned_ip,
         )
-        http_code, redirect_url, body = run_curl_request(
-            config_text,
-            timeout=timeout,
-            max_bytes=max_bytes,
-            capture_stdout=True,
-            redact_pairs=redact,
-            label=f'fetching {current_url}',
-        )
+        attempts = int(retries) + 1
+        for attempt in range(attempts):
+            try:
+                http_code, redirect_url, body = run_curl_request(
+                    config_text,
+                    timeout=timeout,
+                    max_bytes=max_bytes,
+                    capture_stdout=True,
+                    redact_pairs=redact,
+                    label=f'fetching {current_url}',
+                )
+                break
+            except RuntimeError as exc:
+                if attempt + 1 >= attempts or not _is_transient_curl_error(exc):
+                    raise
+                if pin_untrusted_dns:
+                    pinned_ip = resolve_and_pin_host(hop_host, hop_port or 443)
+                    config_text = build_curl_config(
+                        current_url,
+                        gh_token=gh_token,
+                        accept=accept,
+                        user_agent=user_agent,
+                        allowed_hosts=pinned_hosts,
+                        pinned_ip=pinned_ip,
+                    )
         if http_code in REDIRECT_CODES:
             if hop >= int(max_redirs):
                 raise RuntimeError(f'Too many redirects (>{max_redirs}) fetching {url}')
@@ -376,10 +410,13 @@ def http_post_json(
         lines.append(f'resolve = "{sanitize_curl_value(_format_resolve_entry(host, port or 443, pinned_ip), "resolve")}"')
     config_text = '\n'.join(lines) + '\n'
 
-    url_tail = clean_url.split(host, 1)[1] if host in clean_url else ''
+    split_u = urllib.parse.urlsplit(clean_url)
+    url_tail = split_u.path + (f'?{split_u.query}' if split_u.query else '')
     redact = [(clean_url, f'https://{host}/[REDACTED]')]
     if url_tail and len(url_tail) > 1:
         redact.append((url_tail, '/[REDACTED]'))
+    if split_u.query:
+        redact.append((split_u.query, '[REDACTED]'))
 
     http_code, _, body = run_curl_request(
         config_text,

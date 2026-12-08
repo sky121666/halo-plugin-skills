@@ -154,6 +154,45 @@ class RepoPurityAndBotTests(unittest.TestCase):
             self.assertIn('unverified', str(ctx.exception))
             git_mock.assert_not_called()
 
+    def test_extract_target_url_skips_attachments_and_core_repo_and_purity_blocks_win_path_and_symlink_dir(self):
+        self.assertEqual(
+            'https://github.com/halo-sigs/plugin-katex',
+            bot.extract_target_url(
+                '![shot](https://github.com/user-attachments/assets/abc123)\n'
+                'Repo: https://github.com/halo-sigs/plugin-katex。'
+            ),
+        )
+        self.assertEqual(
+            'https://www.halo.run/store/apps/app-ISCsX',
+            bot.extract_target_url(
+                'For https://github.com/halo-dev/halo 2.27 add https://www.halo.run/store/apps/app-ISCsX/releases'
+            ),
+        )
+        md = bot.build_triage_markdown(
+            'https://github.com/halo-sigs/plugin-katex',
+            {
+                'sourceKind': 'github',
+                'haloPluginId': 'plugin-katex',
+                'suggestedSlug': 'katex',
+                'version': '3.0.0',
+                'requiresHalo': '>=2.22.2',
+                'candidateSurfaces': ['script-injection'],
+                'keyFilesToReview': {'processors': ['src/main/java/run/halo/katex/KaTeXHeadProcessor.java']},
+            },
+            [],
+        )
+        self.assertIn('Processor/Handler', md)
+        self.assertIn('KaTeXHeadProcessor.java', md)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'win.md').write_text('C:' + '\\Users\\' + 'alice\\demo.txt\n', encoding='utf-8')
+            (root / 'real_dir').mkdir()
+            (root / 'link_dir').symlink_to(root / 'real_dir')
+            errs = purity.check_repo(root)['errors']
+            self.assertTrue(any('local-windows-path' in e for e in errs))
+            self.assertTrue(any('symlink directory' in e for e in errs))
+
 
 if __name__ == '__main__':
     unittest.main()

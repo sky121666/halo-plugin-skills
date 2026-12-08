@@ -32,7 +32,7 @@ TOOL_SKILLS = R.TOOL_SKILLS
 def _scan_unicode(rel: str, text: str, errors: list):
     for idx, ch in enumerate(text):
         cp = ord(ch)
-        if cp in R.FORBIDDEN_CODEPOINTS or (0xE0000 <= cp <= 0xE007F):
+        if cp in R.FORBIDDEN_CODEPOINTS or (0xE0000 <= cp <= 0xE007F) or (0xE0100 <= cp <= 0xE01EF):
             line_no = text.count('\n', 0, idx) + 1
             errors.append(f'{rel}:{line_no}: forbidden invisible/BiDi Unicode character U+{cp:04X}')
             return
@@ -62,10 +62,17 @@ def _check_subprocess_call(rel: str, lineno: int, call_node: ast.Call, errors: l
             e.value for e in call_node.args[0].elts
             if isinstance(e, ast.Constant) and isinstance(e.value, str)
         ]
-        if elems and elems[0] == 'curl':
-            for bad in R.UNSAFE_CURL_FLAGS:
-                if bad in elems:
-                    errors.append(f'{rel}:{lineno}: unsafe curl flag `{bad}` in subprocess call')
+        if elems:
+            exe = Path(elems[0]).name.lower()
+            rest = elems[1:]
+            if exe == 'env' and rest:
+                exe, rest = Path(rest[0]).name.lower(), rest[1:]
+            if exe in R.SHELL_WRAPPERS and any(f.lower() in R.SHELL_EXEC_FLAGS for f in rest):
+                errors.append(f'{rel}:{lineno}: shell wrapper invocation `{exe}` in subprocess is disallowed')
+            if exe == 'curl':
+                for bad in R.UNSAFE_CURL_FLAGS:
+                    if bad in elems:
+                        errors.append(f'{rel}:{lineno}: unsafe curl flag `{bad}` in subprocess call')
 
 
 def _check_python_ast(rel: str, text: str, errors: list, warnings: list):
@@ -102,15 +109,10 @@ def _check_python_ast(rel: str, text: str, errors: list, warnings: list):
 
     def _resolve_dotted(expr):
         parts = []
-        cur = expr
-        while isinstance(cur, ast.Attribute):
-            parts.append(cur.attr)
-            cur = cur.value
-        if isinstance(cur, ast.Name):
-            parts.append(cur.id)
-            parts.reverse()
-            return parts
-        return None
+        while isinstance(expr, ast.Attribute):
+            parts.append(expr.attr)
+            expr = expr.value
+        return [expr.id, *reversed(parts)] if isinstance(expr, ast.Name) else None
 
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -121,6 +123,11 @@ def _check_python_ast(rel: str, text: str, errors: list, warnings: list):
         if isinstance(func, ast.Name):
             if func.id in R.DANGEROUS_BUILTINS:
                 errors.append(f'{rel}:{lineno}: disallowed builtin call `{func.id}()`')
+            if func.id == 'getattr' and node.args:
+                t_parts = _resolve_dotted(node.args[0])
+                t_mod = mod_aliases.get('.'.join(t_parts), '.'.join(t_parts)) if t_parts else ''
+                if t_mod in R.DANGEROUS_DYNAMIC_MODULES:
+                    errors.append(f'{rel}:{lineno}: dynamic `getattr()` on restricted module `{t_mod}` is disallowed')
             resolved = symbol_aliases.get(func.id)
             if resolved:
                 mod_name, attr_name = resolved
@@ -377,9 +384,11 @@ def _check_child_skill_quality(child_skills: set, all_rel_paths: set, validated_
                 if m:
                     line_no = cm.count('\n', 0, m.start()) + 1
                     errors.append(f'{cm_rel}:{line_no}: unfinished placeholder ({label})')
-            nonempty = [l for l in cm.splitlines() if l.strip()]
+            nonempty = [re.sub(r'\s+', ' ', l).strip() for l in cm.splitlines() if l.strip()]
             if len(nonempty) < R.MIN_CONTRACT_NONEMPTY_LINES:
                 errors.append(f'{cm_rel}: only {len(nonempty)} non-empty lines (minimum {R.MIN_CONTRACT_NONEMPTY_LINES})')
+            elif len(set(nonempty)) < R.MIN_CONTRACT_UNIQUE_LINES:
+                errors.append(f'{cm_rel}: only {len(set(nonempty))} unique non-empty lines (minimum {R.MIN_CONTRACT_UNIQUE_LINES})')
             if '## Baseline' not in cm:
                 errors.append(f'{cm_rel}: missing `## Baseline` section')
             if not re.search(r'^##\s+(?:验证边界|Validation|校验边界)', cm, re.M):
@@ -394,6 +403,11 @@ def _check_child_skill_quality(child_skills: set, all_rel_paths: set, validated_
                 val = fields.get(key, '')
                 if val and R.PLACEHOLDER_URL_RE.search(val):
                     errors.append(f'{src_rel}: placeholder domain in `{key}`: {val}')
+            if fields.get('sourceKind') == 'github':
+                for key in ('requirementsEvidence', 'pluginIdEvidence'):
+                    val = fields.get(key, '')
+                    if val and R.MUTABLE_GH_REF_RE.match(val):
+                        errors.append(f'{src_rel}: `{key}` points to mutable main/master branch instead of pinned commit: {val}')
 
 
 def _is_allowed_python_path(rel: str) -> bool:

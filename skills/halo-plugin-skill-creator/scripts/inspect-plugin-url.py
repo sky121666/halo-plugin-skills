@@ -60,6 +60,11 @@ HEX_SHA_RE = re.compile(r'^[0-9a-f]{40}$')
 GITHUB_REPO_RE = re.compile(r'https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)')
 GITHUB_UPSTREAM_EXACT_RE = re.compile(r'^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$')
 GITHUB_SLUG_PART_RE = re.compile(r'^[A-Za-z0-9_.-]+$')
+IGNORED_GH_OWNERS = frozenset({
+    'user-attachments', 'orgs', 'topics', 'sponsors', 'apps', 'marketplace',
+    'settings', 'features', 'security', 'collections', 'events', 'explore',
+    'about', 'pricing', 'login', 'signup', 'issues', 'pulls', 'notifications', 'search',
+})
 IGNORED_GH_REPOS = frozenset({
     ('halo-dev', 'halo'),
     ('halo-dev', 'docs'),
@@ -290,7 +295,15 @@ def inspect_github(owner, repo, gh_token):
         except Exception:
             continue
 
-    tree_highlights = {'docs': [], 'finders': [], 'routers': [], 'templates': [], 'stylesAndWidgets': [], 'settings': []}
+    tree_highlights = {
+        'docs': [],
+        'finders': [],
+        'routers': [],
+        'processors': [],
+        'templates': [],
+        'stylesAndWidgets': [],
+        'settings': [],
+    }
     try:
         code, tree_body = http_get(
             f'https://api.github.com/repos/{owner}/{repo}/git/trees/{commit}?recursive=1',
@@ -313,9 +326,11 @@ def inspect_github(owner, repo, gh_token):
                     tree_highlights['finders'].append(p)
                 elif ('router' in low or 'controller' in low or 'endpoint' in low) and low.endswith(('.java', '.kt')):
                     tree_highlights['routers'].append(p)
+                elif any(k in low for k in ('processor', 'contenthandler', 'injector', 'dialect')) and low.endswith(('.java', '.kt')):
+                    tree_highlights['processors'].append(p)
                 elif low.endswith('.html') and ('template' in low or 'resources/' in low):
                     tree_highlights['templates'].append(p)
-                elif low.endswith(('settings.yaml', 'plugin.yaml')):
+                elif low.endswith(('settings.yaml', 'plugin.yaml', 'reverseproxy.yaml', 'extensions.yaml', 'ext-definitions.yaml')):
                     tree_highlights['settings'].append(p)
                 elif low.endswith(('.css', '.scss', '.ts', '.vue', '.js')) and not low.startswith(('console/', 'ui/src/views')):
                     if len(tree_highlights['stylesAndWidgets']) < 25:
@@ -330,6 +345,11 @@ def inspect_github(owner, repo, gh_token):
         candidate_surfaces.append('template')
     if tree_highlights['finders']:
         candidate_surfaces.append('finder')
+    proc_lows = [p.lower() for p in tree_highlights['processors']]
+    if any(k in pl for pl in proc_lows for k in ('tagprocessor', 'dialect')):
+        candidate_surfaces.append('template-tag')
+    if any(k in pl for pl in proc_lows for k in ('headprocessor', 'footerprocessor', 'trackerprocessor', 'injector', 'contenthandler')):
+        candidate_surfaces.append('script-injection')
 
     doc_rel = (
         next((d for d in tree_highlights['docs'] if 'theme' in d.lower()), None)
@@ -378,10 +398,13 @@ def inspect_halo_store(app_id, gh_token, allow_incomplete=False):
     # fall back to Halo Store official-distribution metadata instead of failing triage.
     linked_github_repo = None
     github_fallback_reason = None
-    repo_attr = re.search(r'repo-url="https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)"', store_html)
+    repo_attr = re.search(
+        r'repo-url=["\']https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?["\']',
+        store_html,
+    )
     if repo_attr:
         raw_owner, raw_repo = repo_attr.group(1), repo_attr.group(2).removesuffix('.git')
-        if (raw_owner, raw_repo) not in IGNORED_GH_REPOS:
+        if raw_owner.lower() not in IGNORED_GH_OWNERS and (raw_owner.lower(), raw_repo.lower()) not in IGNORED_GH_REPOS:
             try:
                 owner, repo = _validate_github_owner_repo(raw_owner, raw_repo)
                 linked_github_repo = f'https://github.com/{owner}/{repo}'
@@ -482,12 +505,19 @@ def inspect_url(url, allow_incomplete=False):
 
     # Generic docs URL: pin redirects to the initial HTTPS origin (rejecting non-global IP literals)
     _, page_html = http_get(url)
+    seen_gh = set()
     for owner, repo in GITHUB_REPO_RE.findall(page_html):
-        repo_clean = repo.removesuffix('.git')
-        if (owner, repo_clean) not in IGNORED_GH_REPOS:
+        repo_clean = repo.rstrip('/').removesuffix('.git')
+        key = (owner.lower(), repo_clean.lower())
+        if key in seen_gh or key[0] in IGNORED_GH_OWNERS or key in IGNORED_GH_REPOS or key[1] == 'halo-plugin-skills':
+            continue
+        seen_gh.add(key)
+        try:
             res = inspect_github(owner, repo_clean, gh_token)
             res['discoveredFromDocsUrl'] = url
             return res
+        except (RuntimeError, ValueError, subprocess.SubprocessError, OSError):
+            continue
     m_store2 = HALO_STORE_RE.search(page_html)
     if m_store2:
         res = inspect_halo_store(m_store2.group(1), gh_token, allow_incomplete=allow_incomplete)

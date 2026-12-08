@@ -10,6 +10,7 @@ jobs:
     if: >-
       github.event.action != 'labeled' &&
       (contains(github.event.issue.body, 'halo.run/store/apps/') ||
+       contains(github.event.issue.body, 'halo.run/docs/') ||
        contains(github.event.issue.body, 'github.com/'))
     runs-on: ubuntu-latest
     permissions:

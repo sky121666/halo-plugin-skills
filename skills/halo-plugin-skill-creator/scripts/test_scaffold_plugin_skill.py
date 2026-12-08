@@ -80,6 +80,23 @@ class ScaffoldPluginSkillTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             scaffolder.scaffold(self.make_args(slug='forum', plugin_id='plugin-forum'))
 
+    def test_yaml_escaping_newline_rejection_and_readme_tree_count_update(self):
+        before = len(checker.inspect(self.skills)['records'])
+        with self.assertRaises(ValueError):
+            scaffolder.scaffold(self.make_args(plugin_id='Bad\npolicy: auto'))
+        res = scaffolder.scaffold(
+            self.make_args(
+                description='包含 "双引号" 与 \\ 反斜杠的 Halo 契约说明',
+                display_name='Halo "Demo" 插件',
+            )
+        )
+        skill_md = (Path(res['skillDir']) / 'SKILL.md').read_text(encoding='utf-8')
+        openai_yaml = (Path(res['skillDir']) / 'agents/openai.yaml').read_text(encoding='utf-8')
+        readme_text = (self.repo / 'README.md').read_text(encoding='utf-8')
+        self.assertIn(r'description: "包含 \"双引号\" 与 \\ 反斜杠的 Halo 契约说明"', skill_md)
+        self.assertIn(r'display_name: "Halo \"Demo\" 插件"', openai_yaml)
+        self.assertIn(f'# {before + 1} 个已验证插件契约技能', readme_text)
+
 
 if __name__ == '__main__':
     unittest.main()
