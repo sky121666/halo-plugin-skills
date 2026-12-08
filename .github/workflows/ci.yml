@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -23,6 +25,17 @@ jobs:
 
       - name: Run open-source purity gate
         run: python3 scripts/repo-purity-check.py
+
+      - name: Run security, anti-poisoning & AI submission quality audit
+        env:
+          PR_BASE_REF: ${{ github.base_ref }}
+        run: |
+          DIFF_ARGS=()
+          if [ -n "${PR_BASE_REF}" ]; then
+            DIFF_ARGS=(--diff-base "origin/${PR_BASE_REF}")
+          fi
+          python3 scripts/security-and-quality-audit.py "${DIFF_ARGS[@]}" > /tmp/security-report.json
+          cat /tmp/security-report.json
 
       - name: Validate Halo plugin contract schemas & history snapshots
         run: |
@@ -34,6 +47,7 @@ jobs:
           python3 scripts/test_repo_and_bot.py -v
           python3 scripts/test_check_upstream_releases.py -v
           python3 scripts/test_notify_upstream_changes.py -v
+          python3 scripts/test_security_and_quality_audit.py -v
           python3 skills/halo-plugin-adaptation-contract/scripts/test_check_halo_contracts.py -v
           python3 skills/halo-theme-plugin-contract/scripts/test_scan_theme_stamps.py -v
           python3 skills/halo-plugin-skill-creator/scripts/test_scaffold_plugin_skill.py -v
@@ -44,6 +58,21 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import json
           from pathlib import Path
+          s = Path("/tmp/security-report.json")
+          if s.is_file():
+              sr = json.loads(s.read_text(encoding="utf-8"))
+              s_icon = "✅" if not sr["errors"] else "❌"
+              print(f"\n### {s_icon} 安全、防投毒与 AI 提交质量审计")
+              print(f"- **状态**：`{sr['status']}`（扫描 `{sr['checkedFiles']}` 文件 / `{sr['checkedPythonFiles']}` Python 模块）")
+              print(f"- **阻断错误数**：`{len(sr['errors'])}` | **维护性/告警提示**：`{len(sr['warnings'])}`")
+              if sr.get("sensitiveChanges"):
+                  print("\n> ⚠️ **高敏感文件变更（需维护者重点安全审计）**：")
+                  for rel in sr["sensitiveChanges"]:
+                      print(f"> - `{rel}`")
+              if sr["errors"]:
+                  print("\n#### 安全/质量阻断项")
+                  for err in sr["errors"]:
+                      print(f"- `{err}`")
           p = Path("/tmp/contract-report.json")
           if not p.is_file():
               print("### ❌ 契约门禁未生成报告（请检查前序纯净度扫描错误）")

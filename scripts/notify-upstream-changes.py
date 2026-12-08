@@ -14,18 +14,16 @@ import platform
 import shutil
 import subprocess
 import sys
-import threading
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
 DEFAULT_SKILLS_ROOT = REPO_ROOT / 'skills'
 BUNDLED_DETECTOR_PATH = SCRIPT_DIR / 'check-upstream-releases.py'
-BUNDLED_INSPECTOR_PATH = DEFAULT_SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/inspect-plugin-url.py'
+BUNDLED_HTTP_SAFE_PATH = DEFAULT_SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/_http_safe.py'
 
 DEFAULT_WEBHOOK_ENV = 'HALO_NOTIFY_WEBHOOK'
 WEBHOOK_FORMATS = ('json', 'bark', 'feishu', 'dingtalk', 'wecom', 'slack', 'discord')
-STDERR_TAIL_LIMIT = 16 * 1024
 CURL_META_PREFIX = '__CURL_META__\t'
 STORE_PARSE_HINTS = (
     'halo store',
@@ -288,106 +286,17 @@ def send_desktop_notification(summary: dict, timeout: int = 8) -> str:
     raise RuntimeError(f'Desktop notification is unsupported on platform: {system}')
 
 
-def send_webhook_notification(url: str, payload: dict, inspector=None, timeout: int = 12) -> int:
-    """POST JSON payload to an HTTPS webhook via `curl -q -K -` without leaking URL in process argv."""
-    if inspector is None:
-        inspector = _load_bundled_module('inspect_plugin_url', BUNDLED_INSPECTOR_PATH)
-
-    clean_url, host, _ = inspector._validate_https_url(url, allowed_hosts=None)
-    sanitized_url = inspector._sanitize_curl_value(clean_url, 'webhook-url')
-    # ensure_ascii=True avoids encoding/escaping edge cases across curl versions in `-K -` configs.
-    json_body = json.dumps(payload, ensure_ascii=True)
-    sanitized_body = inspector._sanitize_curl_value(json_body, 'webhook-body')
-
-    config_text = (
-        f'url = "{sanitized_url}"\n'
-        'request = "POST"\n'
-        'header = "User-Agent: halo-plugin-skills-notifier/1.0"\n'
-        'header = "Content-Type: application/json; charset=utf-8"\n'
-        f'data-raw = "{sanitized_body}"\n'
+def send_webhook_notification(url: str, payload: dict, http_safe=None, timeout: int = 12) -> int:
+    """POST JSON payload to an HTTPS webhook via shared `_http_safe.http_post_json`."""
+    if http_safe is None:
+        http_safe = _load_bundled_module('halo_skills_http_safe', BUNDLED_HTTP_SAFE_PATH)
+    return http_safe.http_post_json(
+        url,
+        payload,
+        timeout=timeout,
+        user_agent='halo-plugin-skills-notifier/1.0',
+        allowed_hosts=None,
     )
-    cmd = [
-        'curl',
-        '-q',
-        '-sS',
-        '--proto', '=https',
-        '--max-time', str(int(timeout)),
-        '--output', os.devnull,
-        '-w', f'%{{stderr}}\n{CURL_META_PREFIX}%{{http_code}}\t%{{redirect_url}}\n',
-        '-K', '-',
-    ]
-    proc = subprocess.Popen(
-        cmd,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-    )
-    timed_out = threading.Event()
-    stderr_tail = bytearray()
-
-    def _kill():
-        timed_out.set()
-        try:
-            proc.kill()
-        except OSError:
-            pass
-
-    def _drain_stderr(stream):
-        try:
-            while True:
-                chunk = stream.read(4096)
-                if not chunk:
-                    break
-                if len(chunk) >= STDERR_TAIL_LIMIT:
-                    stderr_tail[:] = chunk[-STDERR_TAIL_LIMIT:]
-                else:
-                    stderr_tail.extend(chunk)
-                    overflow = len(stderr_tail) - STDERR_TAIL_LIMIT
-                    if overflow > 0:
-                        del stderr_tail[:overflow]
-        except OSError:
-            pass
-
-    timer = threading.Timer(timeout + 3, _kill)
-    stderr_thread = threading.Thread(target=_drain_stderr, args=(proc.stderr,), daemon=True)
-    timer.start()
-    stderr_thread.start()
-    try:
-        assert proc.stdin is not None and proc.stderr is not None
-        try:
-            proc.stdin.write(config_text.encode('utf-8'))
-        except BrokenPipeError:
-            pass
-        finally:
-            try:
-                proc.stdin.close()
-            except OSError:
-                pass
-
-        returncode = proc.wait()
-        stderr_thread.join(timeout=2)
-        raw_stderr = bytes(stderr_tail).decode('utf-8', errors='replace')
-        http_code, _, diag = inspector._parse_curl_stderr(raw_stderr)
-        if diag:
-            diag = diag.replace(clean_url, f'https://{host}/[REDACTED]')
-            url_tail = clean_url.split(host, 1)[1] if host in clean_url else ''
-            if url_tail and len(url_tail) > 1:
-                diag = diag.replace(url_tail, '/[REDACTED]')
-        if timed_out.is_set():
-            raise RuntimeError('Webhook notification timed out')
-        if returncode != 0:
-            detail = f': {diag}' if diag else ''
-            raise RuntimeError(f'curl exited {returncode} sending webhook{detail}')
-        if http_code is None or not (200 <= http_code < 300):
-            raise RuntimeError(f'Webhook returned HTTP {http_code}')
-        return http_code
-    finally:
-        timer.cancel()
-        if proc.stderr is not None:
-            try:
-                proc.stderr.close()
-            except OSError:
-                pass
 
 
 def main(argv=None) -> int:

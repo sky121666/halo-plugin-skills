@@ -1,0 +1,6 @@
+# Require maintainer review on high-sensitivity automation, workflows, and executable scripts.
+/.github/ @sky121666
+/scripts/ @sky121666
+/skills/halo-plugin-adaptation-contract/scripts/ @sky121666
+/skills/halo-theme-plugin-contract/scripts/ @sky121666
+/skills/halo-plugin-skill-creator/scripts/ @sky121666

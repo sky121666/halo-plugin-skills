@@ -24,10 +24,12 @@
 4. 提交前跑通本地全套校验：
    ```bash
    python3 scripts/repo-purity-check.py
+   python3 scripts/security-and-quality-audit.py
    python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py
    python3 scripts/test_repo_and_bot.py
    python3 scripts/test_check_upstream_releases.py
    python3 scripts/test_notify_upstream_changes.py
+   python3 scripts/test_security_and_quality_audit.py
    python3 skills/halo-plugin-adaptation-contract/scripts/test_check_halo_contracts.py
    python3 skills/halo-theme-plugin-contract/scripts/test_scan_theme_stamps.py
    python3 skills/halo-plugin-skill-creator/scripts/test_scaffold_plugin_skill.py
