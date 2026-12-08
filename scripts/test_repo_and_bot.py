@@ -58,6 +58,18 @@ class RepoPurityAndBotTests(unittest.TestCase):
         self.assertIn('发现上游新版', md_upd)
         self.assertIn('`1.0.0` → **`1.1.0`**', md_upd)
 
+    def test_inspector_filters_out_test_paths(self):
+        insp_path = Path(__file__).resolve().parents[1] / 'skills/halo-plugin-skill-creator/scripts/inspect-plugin-url.py'
+        insp_spec = importlib.util.spec_from_file_location('inspect_url', insp_path)
+        insp = importlib.util.module_from_spec(insp_spec)
+        insp_spec.loader.exec_module(insp)
+        self.assertTrue(insp.is_test_path('src/test/java/run/halo/mcpserver/McpAccessKeyEndpointTest.java'))
+        self.assertTrue(insp.is_test_path('app/src/test/java/Foo.java'))
+        self.assertTrue(insp.is_test_path('ui/packages/sdk/src/core.test.ts'))
+        self.assertTrue(insp.is_test_path('packages/widget/tests/e2e.js'))
+        self.assertFalse(insp.is_test_path('src/main/java/run/halo/mcpserver/McpAccessKeyEndpoint.java'))
+        self.assertFalse(insp.is_test_path('dev/theme-integration.md'))
+
 
 if __name__ == '__main__':
     unittest.main()

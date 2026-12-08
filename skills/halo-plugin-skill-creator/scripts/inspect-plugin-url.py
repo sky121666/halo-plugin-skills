@@ -55,6 +55,20 @@ def suggest_slug(repo_or_id):
     return s or 'custom'
 
 
+def is_test_path(path: str) -> bool:
+    low = path.replace('\\', '/').lower()
+    parts = [seg for seg in low.split('/') if seg]
+    if any(seg in {'__test__', '__tests__', 'tests'} for seg in parts):
+        return True
+    if '/src/test/' in f'/{low}':
+        return True
+    fname = parts[-1] if parts else ''
+    return bool(
+        re.search(r'(?:\.(?:test|spec)\.[a-z0-9]+|(?:tests?)\.(?:java|kt)|_test\.py)$', fname)
+        or fname.startswith('test_') and fname.endswith('.py')
+    )
+
+
 def parse_plugin_yaml(yaml_text):
     name_m = re.search(r'^metadata:\s*(?:\n(?:[ \t]+.*|\s*))*?\n[ \t]+name:\s*["\']?([^"\'\s#]+)', yaml_text, re.M)
     req_m = re.search(r'^\s*requires:\s*["\']?([^"\'\r\n#]+?)["\']?\s*$', yaml_text, re.M)
@@ -122,6 +136,8 @@ def inspect_github(owner, repo, gh_token):
                 if node.get('type') != 'blob':
                     continue
                 p = node.get('path', '')
+                if is_test_path(p):
+                    continue
                 low = p.lower()
                 if low in {'readme.md', 'readme_zh.md'} or low.startswith(('dev/', 'docs/')) and low.endswith('.md'):
                     tree_highlights['docs'].append(p)
