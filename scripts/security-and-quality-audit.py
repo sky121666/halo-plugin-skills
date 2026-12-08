@@ -369,7 +369,11 @@ def _collect_sensitive_diff(repo_root: Path, diff_base: str):
     sensitive = []
     for line in raw.splitlines():
         rel = line.strip()
-        if rel and (rel.startswith(('.github/', 'scripts/')) or (rel.startswith('skills/') and '/scripts/' in rel)):
+        if rel and (
+            rel.startswith(('.github/', '.claude-plugin/', '.codex-plugin/', '.antigravity-plugin/', 'scripts/'))
+            or rel in {'.mcp.json', 'hooks/hooks.json'}
+            or (rel.startswith('skills/') and '/scripts/' in rel)
+        ):
             sensitive.append(rel)
     return sorted(set(sensitive))
 
@@ -469,6 +473,7 @@ def audit_repo(repo_root: Path, diff_base: str = '') -> dict:
             _audit_single_file(fpath, rel)
 
     _check_child_skill_quality(child_skills, all_rel_paths, validated_texts, rejected_paths, errors)
+    R.check_plugin_manifests_and_skill_spec(all_rel_paths, validated_texts, errors)
 
     sensitive_changes = []
     if diff_base:

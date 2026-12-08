@@ -1,4 +1,5 @@
 """Static rule tables and regex patterns for `scripts/security-and-quality-audit.py`."""
+import json
 import re
 
 SKIP_DIRS = frozenset({'.git', '__pycache__', '.pytest_cache'})
@@ -428,3 +429,109 @@ def iter_html_comments_linear(text: str):
             break
         yield line_no, text[start:end + 3], False, False
         pos = end + 3
+
+
+_SPEC_NAME_RE = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
+_SEMVER_RE = re.compile(r'^\d+\.\d+\.\d+$')
+_FORBIDDEN_PLUGIN_KEYS = frozenset({'hooks', 'mcpServers', 'lspServers', 'commands'})
+_PLUGIN_MANIFEST_FILES = (
+    '.claude-plugin/plugin.json',
+    '.codex-plugin/plugin.json',
+    '.antigravity-plugin/plugin.json',
+)
+
+
+def check_plugin_manifests_and_skill_spec(all_rel_paths: set, validated_texts: dict, errors: list):
+    """Validate optional bundle manifests (no hooks/MCP injection, synced versions) & agentskills.io names."""
+    for forbidden_root in ('.mcp.json', 'hooks/hooks.json'):
+        if forbidden_root in all_rel_paths:
+            errors.append(f'{forbidden_root}: disallowed execution/MCP manifest in pure-skills repository')
+
+    seen_names, seen_versions = {}, {}
+    for rel in _PLUGIN_MANIFEST_FILES:
+        if rel not in validated_texts:
+            continue
+        try:
+            data = json.loads(validated_texts[rel])
+        except json.JSONDecodeError as exc:
+            errors.append(f'{rel}: invalid JSON: {exc.msg}')
+            continue
+        if not isinstance(data, dict):
+            errors.append(f'{rel}: plugin manifest must be a JSON object')
+            continue
+        bad_keys = sorted(_FORBIDDEN_PLUGIN_KEYS & set(data))
+        if bad_keys:
+            errors.append(f'{rel}: disallowed plugin manifest key(s) in pure-skills repo: {", ".join(bad_keys)}')
+        name, ver, desc = data.get('name'), data.get('version'), data.get('description')
+        if not isinstance(name, str) or not _SPEC_NAME_RE.fullmatch(name) or len(name) > 64:
+            errors.append(f'{rel}: invalid plugin `name`: {name!r}')
+        else:
+            seen_names[rel] = name
+        if not isinstance(ver, str) or not _SEMVER_RE.fullmatch(ver):
+            errors.append(f'{rel}: `version` must be strict X.Y.Z semver: {ver!r}')
+        else:
+            seen_versions[rel] = ver
+        if not isinstance(desc, str) or not desc.strip():
+            errors.append(f'{rel}: missing non-empty `description`')
+        skills_ref = data.get('skills')
+        if skills_ref is not None:
+            refs = [skills_ref] if isinstance(skills_ref, str) else (skills_ref if isinstance(skills_ref, list) else None)
+            if not refs or any(not isinstance(x, str) or x.strip() not in {'skills', './skills', './skills/'} for x in refs):
+                errors.append(f'{rel}: `skills` must point cleanly to `./skills` (got {skills_ref!r})')
+
+    mkt_rel = '.claude-plugin/marketplace.json'
+    if mkt_rel in validated_texts:
+        try:
+            mkt = json.loads(validated_texts[mkt_rel])
+        except json.JSONDecodeError as exc:
+            errors.append(f'{mkt_rel}: invalid JSON: {exc.msg}')
+            mkt = None
+        if isinstance(mkt, dict):
+            meta = mkt.get('metadata')
+            if isinstance(meta, dict) and 'version' in meta:
+                mv = meta.get('version')
+                if not isinstance(mv, str) or not _SEMVER_RE.fullmatch(mv):
+                    errors.append(f'{mkt_rel}: invalid `metadata.version`: {mv!r}')
+                else:
+                    seen_versions[f'{mkt_rel}#metadata'] = mv
+            plugins = mkt.get('plugins')
+            if not isinstance(plugins, list) or not plugins:
+                errors.append(f'{mkt_rel}: `plugins` must be a non-empty array')
+            else:
+                for idx, entry in enumerate(plugins):
+                    if not isinstance(entry, dict):
+                        errors.append(f'{mkt_rel}: plugins[{idx}] must be an object')
+                        continue
+                    bad_keys = sorted(_FORBIDDEN_PLUGIN_KEYS & set(entry))
+                    if bad_keys:
+                        errors.append(f'{mkt_rel}: disallowed key(s) in plugins[{idx}]: {", ".join(bad_keys)}')
+                    if entry.get('source') not in {'./', '.'}:
+                        errors.append(f'{mkt_rel}: plugins[{idx}].source must be `./` (got {entry.get("source")!r})')
+                    if isinstance(entry.get('name'), str):
+                        seen_names[f'{mkt_rel}#plugins[{idx}]'] = entry['name']
+                    if 'version' in entry:
+                        ev = entry.get('version')
+                        if not isinstance(ev, str) or not _SEMVER_RE.fullmatch(ev):
+                            errors.append(f'{mkt_rel}: invalid plugins[{idx}].version: {ev!r}')
+                        else:
+                            seen_versions[f'{mkt_rel}#plugins[{idx}]'] = ev
+        elif mkt is not None:
+            errors.append(f'{mkt_rel}: marketplace manifest must be a JSON object')
+
+    if len(set(seen_names.values())) > 1:
+        errors.append(f'plugin manifests disagree on `name`: {seen_names}')
+    if len(set(seen_versions.values())) > 1:
+        errors.append(f'plugin manifests disagree on `version`: {seen_versions}')
+
+    # Enforce agentskills.io + Magpie skill_specname.go naming limits on every top-level skill.
+    for rel, text in sorted(validated_texts.items()):
+        parts = rel.split('/')
+        if len(parts) == 3 and parts[0] == 'skills' and parts[2] == 'SKILL.md':
+            sname = parts[1]
+            if not _SPEC_NAME_RE.fullmatch(sname) or len(sname) > 64:
+                errors.append(f'{rel}: directory name `{sname}` violates agentskills.io naming rules')
+            fm = re.match(r'^---\r?\n([\s\S]{1,2000}?)\r?\n---', text)
+            if fm:
+                dm = re.search(r'^description:\s*["\']?(.+?)["\']?\s*$', fm.group(1), re.M)
+                if dm and len(dm.group(1).strip()) > 1024:
+                    errors.append(f'{rel}: frontmatter `description` exceeds 1024 chars')

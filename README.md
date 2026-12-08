@@ -19,9 +19,13 @@ npx skills add sky121666/halo-plugin-skills
 # 只安装核心总路由与主题兼容矩阵技能
 npx skills add sky121666/halo-plugin-skills --skill halo-plugin-adaptation-contract
 npx skills add sky121666/halo-plugin-skills --skill halo-theme-plugin-contract
+
+# 方式 2：Magpie 整包插件导入（支持一键启停与整包更新）
+magpie library plugin import sky121666/halo-plugin-skills
 ```
 
-- **Magpie 导入**：在 **Skills → 从 GitHub 导入** 填入 `sky121666/halo-plugin-skills`（所有子插件技能已预设 `allow_implicit_invocation: false`，仅暴露 3 个顶层入口技能，**不挤占隐式上下文预算**）。
+- **Magpie Skills 整目录导入（推荐，支持自动更新 + 自动补充新增技能）**：在 **Skills → 从 GitHub 导入** 填入 `sky121666/halo-plugin-skills`，**一次性全选全部技能导入**并开启自动更新（`autoUpdateSkills`）。Magpie 会记录 `WholeDirs` 与内容 `hash`，每 12 小时自动拉取已有技能更新，并自动补充 `skills/` 下新增的插件技能（若仅部分勾选或删除过其中某项，则新增技能会改为页面提示手动添加）。所有子插件技能已预设 `allow_implicit_invocation: false`，仅暴露 3 个顶层入口技能，**不挤占隐式上下文预算**。
+- **Claude Code / Codex 插件市场**：仓库已提供符合开放标准的 `.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json` 与 `.codex-plugin/plugin.json`（纯技能包，CI 门禁禁止 `hooks` / `mcpServers` 注入），可使用 `/plugin marketplace add sky121666/halo-plugin-skills` 安装。
 
 ---
 
@@ -40,8 +44,10 @@ flowchart LR
 
 ```text
 halo-plugin-skills/
+├── .claude-plugin/              # Claude Code / Magpie 整包插件与市场清单（plugin.json + marketplace.json）
+├── .codex-plugin/               # Codex 整包插件清单（plugin.json）
 ├── .github/
-│   ├── CODEOWNERS               # 高敏感脚本与 workflow 默认审阅人（需配合 GitHub Branch Ruleset 强制生效）
+│   ├── CODEOWNERS               # 高敏感脚本、插件清单与 workflow 默认审阅人（配合 main Branch Ruleset 生效）
 │   ├── ISSUE_TEMPLATE/          # 结构化插件纳管与版本追更表单
 │   ├── PULL_REQUEST_TEMPLATE.md # 源码契约与安全核查清单
 │   └── workflows/               # CI 门禁 + Issue 自动探测 & Draft PR 机器人

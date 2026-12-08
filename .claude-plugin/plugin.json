@@ -1,0 +1,21 @@
+{
+  "name": "halo-plugin-skills",
+  "version": "1.0.0",
+  "description": "面向 AI 编码代理的 Halo 2.x 插件适配契约基线与主题双向版本印章技能包（固定源码审查、安全防投毒门禁与 @halo-contract 扫描）。",
+  "author": {
+    "name": "sky121666",
+    "url": "https://github.com/sky121666"
+  },
+  "homepage": "https://github.com/sky121666/halo-plugin-skills",
+  "repository": "https://github.com/sky121666/halo-plugin-skills",
+  "license": "MIT",
+  "keywords": [
+    "halo",
+    "halo-plugin",
+    "halo-theme",
+    "agent-skills",
+    "thymeleaf",
+    "contracts"
+  ],
+  "skills": "./skills"
+}

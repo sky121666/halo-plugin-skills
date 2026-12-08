@@ -3,6 +3,8 @@
 # on `main` enables "Require review from Code Owners". Required CI status checks are
 # configured as a separate branch rule / ruleset option.
 /.github/ @sky121666
+/.claude-plugin/ @sky121666
+/.codex-plugin/ @sky121666
 /scripts/ @sky121666
 /skills/halo-plugin-adaptation-contract/scripts/ @sky121666
 /skills/halo-theme-plugin-contract/scripts/ @sky121666

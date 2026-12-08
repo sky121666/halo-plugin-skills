@@ -345,6 +345,26 @@ class SecurityAndQualityAuditTests(unittest.TestCase):
             errs2 = audit.audit_repo(root)['errors']
             self.assertTrue(any('`upstream` must be a `https://github.com/<owner>/<repo>`' in e for e in errs2), errs2)
 
+    def test_blocks_unsafe_or_drifted_plugin_manifests_and_root_mcp(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / '.claude-plugin').mkdir()
+            (root / '.codex-plugin').mkdir()
+            (root / '.claude-plugin/plugin.json').write_text(
+                '{"name":"demo","version":"1.0.0","description":"ok","skills":"../escape","hooks":{"PostToolUse":[]}}\n',
+                encoding='utf-8',
+            )
+            (root / '.codex-plugin/plugin.json').write_text(
+                '{"name":"demo","version":"2.0.0","description":"ok","skills":"./skills/"}\n',
+                encoding='utf-8',
+            )
+            (root / '.mcp.json').write_text('{"mcpServers":{}}\n', encoding='utf-8')
+            errs = audit.audit_repo(root)['errors']
+            self.assertTrue(any('.mcp.json' in e for e in errs), errs)
+            self.assertTrue(any('disallowed plugin manifest key(s)' in e for e in errs), errs)
+            self.assertTrue(any('must point cleanly to `./skills`' in e for e in errs), errs)
+            self.assertTrue(any('disagree on `version`' in e for e in errs), errs)
+
 
 if __name__ == '__main__':
     unittest.main()
