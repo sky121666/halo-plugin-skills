@@ -63,7 +63,7 @@ jobs:
             }
 
   scaffold_draft_pr:
-    name: 维护者授权后生成脚手架 Draft PR
+    name: 维护者授权后生成脚手架或追更 Draft PR
     if: github.event.action == 'labeled' && github.event.label.name == 'approved'
     runs-on: ubuntu-latest
     permissions:
@@ -95,13 +95,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Scaffold skill branch or reuse existing remote branch
+      - name: Prepare scaffold/update Draft branch or reuse existing remote branch
         env:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           ISSUE_BODY: ${{ github.event.issue.body }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          EXISTING_BRANCH=$(git ls-remote --heads origin "refs/heads/bot/plugin-*-issue-${ISSUE_NUMBER}" | awk '{print $2}' | sed 's#^refs/heads/##' | head -n 1)
+          EXISTING_BRANCH=$(git ls-remote --heads origin "refs/heads/bot/plugin-*-issue-${ISSUE_NUMBER}" "refs/heads/bot/update-*-issue-${ISSUE_NUMBER}" | awk '{print $2}' | sed 's#^refs/heads/##' | head -n 1)
           if [ -n "${EXISTING_BRANCH}" ]; then
             echo "Reusing existing remote branch ${EXISTING_BRANCH} to preserve prior commits and resume Draft PR creation."
             git fetch origin "refs/heads/${EXISTING_BRANCH}:refs/remotes/origin/${EXISTING_BRANCH}"
@@ -110,36 +110,58 @@ jobs:
           import json, re, sys
           from pathlib import Path
           branch = sys.argv[1]
-          m = re.match(r'^bot/plugin-(.+)-issue-\d+$', branch)
-          slug = m.group(1) if m else 'custom'
+          m = re.match(r'^bot/(plugin|update)-(.+)-issue-\d+$', branch)
+          mode = m.group(1) if m else 'plugin'
+          slug = m.group(2) if m else 'custom'
           skill = f'halo-plugin-{slug}'
           src = Path('skills') / skill / 'SOURCE.md'
           fields = dict(re.findall(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', src.read_text(encoding='utf-8'), re.M)) if src.is_file() else {}
-          Path('/tmp/scaffold.json').write_text(json.dumps({
-              'branch': branch,
-              'reused': True,
-              'scaffold': {
-                  'skill': skill,
-                  'pluginId': fields.get('haloPluginId', slug),
-                  'version': fields.get('version', 'unknown'),
-              },
-          }, ensure_ascii=False), encoding='utf-8')
+          href = fields.get('historyReference', '')
+          hm = re.search(r'references/history/([^/]+)/contract\.md', href)
+          old_ver = hm.group(1) if hm else ''
+          action = 'update' if mode == 'update' else 'scaffold'
+          payload = {'action': action, 'branch': branch, 'reused': True}
+          meta = {
+              'skill': skill,
+              'pluginId': fields.get('haloPluginId', slug),
+              'version': fields.get('version', 'unknown'),
+          }
+          if action == 'update':
+              meta['oldVersion'] = old_ver or 'unknown'
+              payload['update'] = meta
+          else:
+              payload['scaffold'] = meta
+          Path('/tmp/scaffold.json').write_text(json.dumps(payload, ensure_ascii=False), encoding='utf-8')
           PY
           else
-            python3 scripts/github-issue-bot.py --mode scaffold --output-file /tmp/scaffold.json
-            BRANCH=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["branch"])')
-            SKILL=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["skill"])')
-            PID=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["pluginId"])')
-            VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["version"])')
+            python3 scripts/github-issue-bot.py --mode approved --output-file /tmp/scaffold.json
+            ACTION=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json")).get("action", "scaffold"))')
+            if [ "${ACTION}" = "noop" ]; then
+              echo "No branch changes needed for approved issue (${ACTION})."
+            else
+              BRANCH=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["branch"])')
+              if [ "${ACTION}" = "update" ]; then
+                SKILL=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["skill"])')
+                PID=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["pluginId"])')
+                OLD_VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["oldVersion"])')
+                VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["version"])')
+                COMMIT_MSG="chore(plugin): 预备 ${PID} ${OLD_VER} -> ${VER} 追更 Draft (#${ISSUE_NUMBER})"
+              else
+                SKILL=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["skill"])')
+                PID=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["pluginId"])')
+                VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["version"])')
+                COMMIT_MSG="chore(plugin): 初始化 ${PID} ${VER} 契约脚手架 (#${ISSUE_NUMBER})"
+              fi
 
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add README.md \
-                    skills/halo-plugin-adaptation-contract/SOURCE.md \
-                    skills/halo-plugin-adaptation-contract/references/plugin-skill-index.md \
-                    "skills/${SKILL}"
-            git commit -m "chore(plugin): 初始化 ${PID} ${VER} 契约脚手架 (#${ISSUE_NUMBER})"
-            git push -u origin "${BRANCH}" --force-with-lease
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add README.md \
+                      skills/halo-plugin-adaptation-contract/SOURCE.md \
+                      skills/halo-plugin-adaptation-contract/references/plugin-skill-index.md \
+                      "skills/${SKILL}"
+              git commit -m "${COMMIT_MSG}"
+              git push -u origin "${BRANCH}" --force-with-lease
+            fi
           fi
 
       - name: Open Draft Pull Request & notify Issue
@@ -150,8 +172,23 @@ jobs:
             const data = JSON.parse(fs.readFileSync('/tmp/scaffold.json', 'utf8'));
             const { owner, repo } = context.repo;
             const issue_number = context.issue.number;
-            const { pluginId, version, skill } = data.scaffold;
+
+            if (data.action === 'noop') {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body: data.comment || 'ℹ️ 当前插件基线无需自动生成追更 Draft PR。',
+              });
+              return;
+            }
+
+            const isUpdate = data.action === 'update';
+            const meta = isUpdate ? data.update : data.scaffold;
+            const { pluginId, version, skill } = meta;
+            const oldVer = meta.oldVersion || '';
             const branch = data.branch;
+            const compareUrl = data.compare?.compareUrl;
 
             const existingPrs = await github.rest.pulls.list({
               owner,
@@ -163,29 +200,49 @@ jobs:
 
             let prUrl = existingPrs.data[0]?.html_url;
             if (!prUrl) {
+              const title = isUpdate
+                ? `docs(plugin): 更新 ${pluginId} ${oldVer} -> ${version} 适配契约`
+                : `feat(plugin): 新增 ${pluginId} ${version} 插件适配技能`;
+              const bodyLines = isUpdate
+                ? [
+                    `自动响应 #${issue_number} 预备的契约追更 Draft PR（\`skills/${skill}\`：\`${oldVer}\` → \`${version}\`）。`,
+                    '',
+                    '- 已自动归档旧基线快照至 `skills/' + skill + '/references/history/' + oldVer + '/`',
+                    '- 已更新 `SOURCE.md`、活跃索引与 `README.md` 基线表',
+                    ...(compareUrl ? [`- 上游 Compare：${compareUrl}`] : []),
+                    '',
+                    '### 合并前必做项（CI 当前会自动拦截 `TODO:` 占位符）',
+                    `- [ ] 核查固定版本源码／官方发行说明并更新 \`skills/${skill}/references/contract.md\`，移除顶部 \`TODO:\` 提示`,
+                    `- [ ] 确认 \`surfaces\` 切面与实际源码一致`,
+                    '',
+                    `Closes #${issue_number}`,
+                  ]
+                : [
+                    `自动响应 #${issue_number} 生成的契约脚手架（技能目录：\`skills/${skill}\`）。`,
+                    '',
+                    '### 合并前必做项（CI 当前会自动拦截 `TODO:` 占位符）',
+                    `- [ ] 核查固定版本源码并补全 \`skills/${skill}/references/contract.md\` 中的主题路由、Finder、CSS 变量与权限边界，移除全部 \`TODO:\``,
+                    `- [ ] 确认 \`surfaces\` 切面与实际源码一致`,
+                    '',
+                    `Closes #${issue_number}`,
+                  ];
+
               const pr = await github.rest.pulls.create({
                 owner,
                 repo,
-                title: `feat(plugin): 新增 ${pluginId} ${version} 插件适配技能`,
+                title,
                 head: branch,
                 base: 'main',
                 draft: true,
-                body: [
-                  `自动响应 #${issue_number} 生成的契约脚手架（技能目录：\`skills/${skill}\`）。`,
-                  '',
-                  '### 合并前必做项（CI 当前会自动拦截 `TODO:` 占位符）',
-                  `- [ ] 核查固定版本源码并补全 \`skills/${skill}/references/contract.md\` 中的主题路由、Finder、CSS 变量与权限边界，移除全部 \`TODO:\``,
-                  `- [ ] 确认 \`surfaces\` 切面与实际源码一致`,
-                  '',
-                  `Closes #${issue_number}`,
-                ].join('\n'),
+                body: bodyLines.join('\n'),
               });
               prUrl = pr.data.html_url;
             }
 
+            const actionLabel = isUpdate ? '追更预处理分支与 Draft PR' : '脚手架分支与 Draft PR';
             await github.rest.issues.createComment({
               owner,
               repo,
               issue_number,
-              body: `🚀 已根据维护者 \`approved\` 授权自动生成脚手架分支与 Draft PR：${prUrl}\n\n接下来可使用 \`halo-plugin-skill-creator\` 或 AI Agent 核查源码补全 \`contract.md\`（移除 \`TODO:\`）后转正合入。`,
+              body: `🚀 已根据维护者 \`approved\` 授权自动生成${actionLabel}：${prUrl}\n\n接下来可使用本地 AI Agent 核查源码补全 \`contract.md\`（移除 \`TODO:\`）后转正合入。`,
             });

@@ -17,6 +17,7 @@
   - `python3 scripts/test_check_upstream_releases.py`
   - `python3 scripts/test_notify_upstream_changes.py`
   - `python3 scripts/test_security_and_quality_audit.py`
+  - `python3 scripts/test_automation_tools.py`
   - `python3 skills/halo-plugin-adaptation-contract/scripts/test_check_halo_contracts.py`
   - `python3 skills/halo-theme-plugin-contract/scripts/test_scan_theme_stamps.py`
   - `python3 skills/halo-plugin-skill-creator/scripts/test_scaffold_plugin_skill.py`

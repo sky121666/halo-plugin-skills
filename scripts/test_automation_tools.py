@@ -1,0 +1,354 @@
+"""Offline unit tests for automation upgrades: compare diff, update prep, auto-tag, community queue, and package bump."""
+import importlib.util
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load(name: str, rel: str):
+    spec = importlib.util.spec_from_file_location(name, REPO_ROOT / rel)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+updater = _load('contract_updater', 'scripts/_contract_updater.py')
+bot = _load('github_issue_bot', 'scripts/github-issue-bot.py')
+tagger = _load('detect_release_tags', 'scripts/detect-release-tags.py')
+queue_mod = _load('check_community_queue', 'scripts/check-community-queue.py')
+bumper = _load('bump_package_version', 'scripts/bump-package-version.py')
+checker = _load('check_halo_contracts', 'skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py')
+audit = _load('security_audit', 'scripts/security-and-quality-audit.py')
+
+
+class ContractUpdaterTests(unittest.TestCase):
+    def test_high_signal_diff_path_filtering(self):
+        self.assertTrue(updater.is_high_signal_diff_path('src/main/resources/plugin.yaml'))
+        self.assertTrue(updater.is_high_signal_diff_path('src/main/java/cn/sky/music/app/MusicFinder.java'))
+        self.assertTrue(updater.is_high_signal_diff_path('docs/开发与接口.md'))
+        self.assertTrue(updater.is_high_signal_diff_path('src/main/resources/static/card.js'))
+        self.assertFalse(updater.is_high_signal_diff_path('src/test/java/cn/sky/music/app/MusicFinderTest.java'))
+        self.assertFalse(updater.is_high_signal_diff_path('frontstage/mini-player/index.test.ts'))
+        self.assertFalse(updater.is_high_signal_diff_path('docs/screenshots/music-lyrics.webp'))
+
+    def test_fetch_github_compare_parses_diffs_and_handles_http_errors(self):
+        fake_http = mock.Mock()
+        fake_http.http_get.return_value = (
+            200,
+            json.dumps({
+                'total_commits': 12,
+                'files': [
+                    {'status': 'modified', 'filename': 'src/main/resources/plugin.yaml'},
+                    {'status': 'renamed', 'filename': 'src/main/java/cn/sky/music/app/MusicFinder.java', 'previous_filename': 'src/main/java/cn/sky/ncm/finder/NcmFinder.java'},
+                    {'status': 'added', 'filename': 'src/test/java/cn/sky/music/app/MusicFinderTest.java'},
+                    {'status': 'modified', 'filename': 'docs/screenshots/hero.png'},
+                ],
+            }),
+        )
+        res = updater.fetch_github_compare(
+            'https://github.com/sky121666/halo-plugin-ncm',
+            'v0.1.1',
+            'v1.0.0',
+            http_safe=fake_http,
+            gh_token='tok',
+        )
+        self.assertEqual('https://github.com/sky121666/halo-plugin-ncm/compare/v0.1.1...v1.0.0', res['compareUrl'])
+        self.assertEqual(12, res['totalCommits'])
+        self.assertEqual(4, res['totalChangedFiles'])
+        self.assertIsNone(res['compareError'])
+        self.assertEqual(2, len(res['highSignalFiles']))
+        self.assertEqual('renamed', res['highSignalFiles'][1]['status'])
+        self.assertEqual('src/main/java/cn/sky/ncm/finder/NcmFinder.java', res['highSignalFiles'][1]['previousFilename'])
+
+        fake_http.http_get.side_effect = RuntimeError('HTTP 403 rate limit')
+        err_res = updater.fetch_github_compare('https://github.com/o/r', 'v1.0.0', 'v1.1.0', http_safe=fake_http)
+        self.assertEqual([], err_res['highSignalFiles'])
+        self.assertIn('403', err_res['compareError'])
+
+    def test_prepare_contract_update_archives_history_and_passes_offline_schema_except_todo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            shutil.copytree(REPO_ROOT / 'skills', tmp_root / 'skills')
+            shutil.copy2(REPO_ROOT / 'README.md', tmp_root / 'README.md')
+            (tmp_root / 'LICENSE').write_text('MIT\n', encoding='utf-8')
+
+            old_commit = '0f631c3f6ab9526c656b4210cb00014ff41bf9c6'
+            new_commit = 'a' * 40
+            probe = {
+                'sourceKind': 'github',
+                'haloPluginId': 'PluginMoments',
+                'version': '1.20.0',
+                'sourceRef': 'v1.20.0',
+                'sourceCommit': new_commit,
+                'requiresHalo': '>=2.27.0',
+                'manifestUrl': f'https://github.com/halo-sigs/plugin-moments/blob/{new_commit}/src/main/resources/plugin.yaml',
+                'documentationUrl': f'https://github.com/halo-sigs/plugin-moments/blob/{new_commit}/dev/theme-api.md',
+                'releaseNotesUrl': 'https://github.com/halo-sigs/plugin-moments/releases/tag/v1.20.0',
+                'keyFilesToReview': {'docs': ['dev/theme-api.md']},
+            }
+            cmp_info = {
+                'compareUrl': 'https://github.com/halo-sigs/plugin-moments/compare/v1.19.0...v1.20.0',
+                'highSignalFiles': [{'status': 'modified', 'filename': 'dev/theme-api.md', 'previousFilename': ''}],
+            }
+            res = updater.prepare_contract_update(
+                tmp_root / 'skills',
+                'halo-plugin-moments',
+                probe,
+                date_str='2026-12-10',
+                compare_info=cmp_info,
+            )
+            self.assertEqual('updated_draft', res['status'])
+            self.assertEqual('1.19.0', res['oldVersion'])
+            self.assertEqual('1.20.0', res['version'])
+
+            hist_src = tmp_root / 'skills/halo-plugin-moments/references/history/1.19.0/SOURCE.md'
+            hist_cnt = tmp_root / 'skills/halo-plugin-moments/references/history/1.19.0/contract.md'
+            self.assertTrue(hist_src.is_file())
+            self.assertTrue(hist_cnt.is_file())
+            self.assertIn('contractReference: contract.md', hist_src.read_text(encoding='utf-8'))
+            self.assertIn(f'sourceCommit: {old_commit}', hist_src.read_text(encoding='utf-8'))
+            self.assertIn('[SOURCE.md](SOURCE.md)', hist_cnt.read_text(encoding='utf-8'))
+
+            chk = checker.inspect(tmp_root / 'skills')
+            self.assertEqual(['halo-plugin-moments: contract contains unfinished TODO placeholder'], chk['errors'])
+            self.assertEqual([], chk['warnings'])
+
+    def test_prepare_contract_update_supports_official_distribution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            shutil.copytree(REPO_ROOT / 'skills', tmp_root / 'skills')
+            shutil.copy2(REPO_ROOT / 'README.md', tmp_root / 'README.md')
+            (tmp_root / 'LICENSE').write_text('MIT\n', encoding='utf-8')
+
+            probe = {
+                'sourceKind': 'official-distribution',
+                'haloPluginId': 'plugin-docsme',
+                'version': '1.11.0',
+                'requiresHalo': '>=2.27.0',
+                'requirementsEvidenceUrl': 'https://www.halo.run/store/apps/app-yffxw/releases/app-release-new123',
+                'releaseNotesUrl': 'https://www.halo.run/store/apps/app-yffxw/releases/app-release-new123',
+                'documentationUrl': 'https://www.halo.run/docs/docsme/develop/theme',
+            }
+            res = updater.prepare_contract_update(tmp_root / 'skills', 'halo-plugin-docsme', probe, date_str='2026-12-10')
+            self.assertEqual('1.11.0', res['version'])
+            chk = checker.inspect(tmp_root / 'skills')
+            self.assertEqual(['halo-plugin-docsme: contract contains unfinished TODO placeholder'], chk['errors'])
+
+
+class IssueBotUpgradeTests(unittest.TestCase):
+    def test_triage_markdown_renders_compare_diff_and_guidance(self):
+        probe = {
+            'haloPluginId': 'plugin-demo',
+            'sourceKind': 'github',
+            'version': '1.2.0',
+            'requiresHalo': '>=2.27.0',
+            'suggestedSlug': 'demo',
+            'upstream': 'https://github.com/example/plugin-demo',
+            'sourceRef': 'v1.2.0',
+            'sourceCommit': 'c' * 40,
+            'candidateSurfaces': ['route', 'finder'],
+        }
+        cmp_info = {
+            'compareUrl': 'https://github.com/example/plugin-demo/compare/v1.0.0...v1.2.0',
+            'totalCommits': 8,
+            'totalChangedFiles': 15,
+            'highSignalFiles': [
+                {'status': 'modified', 'filename': 'src/main/resources/plugin.yaml', 'previousFilename': ''},
+                {'status': 'renamed', 'filename': 'src/main/java/DemoFinder.java', 'previousFilename': 'src/main/java/OldFinder.java'},
+            ],
+            'truncated': False,
+            'compareError': None,
+        }
+        md = bot.build_triage_markdown(
+            probe['upstream'],
+            probe,
+            [{'pluginId': 'plugin-demo', 'skill': 'halo-plugin-demo', 'documentationBaseline': '1.0.0'}],
+            compare_info=cmp_info,
+        )
+        self.assertIn('上游变更对比', md)
+        self.assertIn('8 commits / 15 files', md)
+        self.assertIn('上游主题切面变更 Diff', md)
+        self.assertIn('`[R]` `src/main/java/OldFinder.java` → `src/main/java/DemoFinder.java`', md)
+        self.assertIn('追更 Draft PR', md)
+
+    def test_run_approved_branch_routes_noop_update_and_scaffold(self):
+        fake_chk = mock.Mock()
+        fake_chk.inspect.return_value = {
+            'records': [{'pluginId': 'plugin-demo', 'skill': 'halo-plugin-demo', 'documentationBaseline': '1.0.0'}]
+        }
+        fake_scf = mock.Mock()
+        fake_scf.load_existing_aliases.return_value = {'plugin-demo': 'halo-plugin-demo'}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_skills = Path(tmp) / 'skills'
+            (tmp_skills / 'halo-plugin-demo').mkdir(parents=True)
+            (tmp_skills / 'halo-plugin-demo/SOURCE.md').write_text(
+                'upstream: https://github.com/o/demo\nsourceRef: v1.0.0\nsourceCommit: ' + ('a' * 40) + '\nversion: 1.0.0\n',
+                encoding='utf-8',
+            )
+
+            fake_insp = mock.Mock()
+            fake_insp.get_github_token.return_value = None
+            fake_insp.inspect_url.return_value = {
+                'sourceKind': 'github',
+                'haloPluginId': 'plugin-demo',
+                'suggestedSlug': 'demo',
+                'version': '1.0.0',
+                'upstream': 'https://github.com/o/demo',
+            }
+            fake_upd = mock.Mock()
+
+            def _load(name, _path):
+                return {
+                    'inspect_url': fake_insp,
+                    'check_contracts': fake_chk,
+                    'scaffold_skill': fake_scf,
+                    'contract_updater': fake_upd,
+                }[name]
+
+            with mock.patch.object(bot, 'SKILLS_ROOT', tmp_skills), \
+                 mock.patch.object(bot, 'load_module', side_effect=_load), \
+                 mock.patch.object(bot.subprocess, 'check_call') as git_mock:
+                res_noop = bot.run_approved_branch(10, 'https://github.com/o/demo')
+                self.assertEqual('noop', res_noop['action'])
+                self.assertEqual('up_to_date', res_noop['reason'])
+                git_mock.assert_not_called()
+
+            fake_insp.inspect_url.return_value = {
+                'sourceKind': 'github',
+                'haloPluginId': 'plugin-demo',
+                'suggestedSlug': 'demo',
+                'version': '1.1.0',
+                'sourceRef': 'v1.1.0',
+                'sourceCommit': 'b' * 40,
+                'requiresHalo': '>=2.27.0',
+                'upstream': 'https://github.com/o/demo',
+            }
+            fake_upd.fetch_github_compare.return_value = {'compareUrl': 'https://github.com/o/demo/compare/v1.0.0...v1.1.0'}
+            fake_upd.prepare_contract_update.return_value = {'status': 'updated_draft', 'version': '1.1.0', 'oldVersion': '1.0.0'}
+
+            with mock.patch.object(bot, 'SKILLS_ROOT', tmp_skills), \
+                 mock.patch.object(bot, 'load_module', side_effect=_load), \
+                 mock.patch.object(bot.subprocess, 'check_call') as git_mock:
+                res_upd = bot.run_approved_branch(11, 'https://github.com/o/demo')
+                self.assertEqual('update', res_upd['action'])
+                self.assertEqual('bot/update-demo-issue-11', res_upd['branch'])
+                git_mock.assert_called_once_with(['git', 'checkout', '-B', 'bot/update-demo-issue-11'], cwd=bot.REPO_ROOT)
+
+
+class DetectReleaseTagsTests(unittest.TestCase):
+    def _git(self, repo: Path, *args: str) -> str:
+        return subprocess.check_output(['git', *args], cwd=repo, text=True).strip()
+
+    def test_detects_only_version_bumps_and_new_skills_and_creates_annotated_tags(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            self._git(repo, 'init')
+            self._git(repo, 'config', 'user.name', 'Tester')
+            self._git(repo, 'config', 'user.email', 'tester@example.org')
+
+            for s, pid, ver in (('halo-plugin-alpha', 'PluginAlpha', '1.0.0'), ('halo-plugin-gamma', 'gamma', '3.0.0')):
+                (repo / 'skills' / s).mkdir(parents=True)
+                (repo / 'skills' / s / 'SOURCE.md').write_text(
+                    f'haloPluginId: {pid}\nversion: {ver}\nlifecycle: active\nlastChecked: 2026-12-08\n',
+                    encoding='utf-8',
+                )
+            self._git(repo, 'add', '.')
+            self._git(repo, 'commit', '-m', 'init')
+            c1 = self._git(repo, 'rev-parse', 'HEAD')
+
+            (repo / 'skills/halo-plugin-alpha/SOURCE.md').write_text(
+                'haloPluginId: PluginAlpha\nversion: 1.1.0\nlifecycle: active\nlastChecked: 2026-12-10\n',
+                encoding='utf-8',
+            )
+            (repo / 'skills/halo-plugin-alpha/references/history/1.0.0').mkdir(parents=True)
+            (repo / 'skills/halo-plugin-alpha/references/history/1.0.0/SOURCE.md').write_text(
+                'haloPluginId: PluginAlpha\nversion: 1.0.0\nlifecycle: active\n',
+                encoding='utf-8',
+            )
+            (repo / 'skills/halo-plugin-gamma/SOURCE.md').write_text(
+                'haloPluginId: gamma\nversion: 3.0.0\nlifecycle: active\nlastChecked: 2026-12-10\n',
+                encoding='utf-8',
+            )
+            (repo / 'skills/halo-plugin-beta').mkdir(parents=True)
+            (repo / 'skills/halo-plugin-beta/SOURCE.md').write_text(
+                'haloPluginId: plugin-beta\nversion: 2.0.0\nlifecycle: active\n',
+                encoding='utf-8',
+            )
+            self._git(repo, 'add', '.')
+            self._git(repo, 'commit', '-m', 'update alpha and add beta')
+            c2 = self._git(repo, 'rev-parse', 'HEAD')
+
+            report = tagger.detect_release_tags(repo, before=c1, after=c2, apply=True)
+            self.assertEqual(['PluginAlpha@1.1.0', 'plugin-beta@2.0.0'], report['created'])
+            self.assertEqual(['PluginAlpha@1.1.0', 'plugin-beta@2.0.0'], report['toCreate'])
+
+            again = tagger.detect_release_tags(repo, before=c1, after=c2, apply=True)
+            self.assertEqual([], again['toCreate'])
+            self.assertEqual([], again['created'])
+            self.assertTrue(all(c['alreadyExists'] for c in again['candidates']))
+
+
+class CommunityQueueAndPackageVersionTests(unittest.TestCase):
+    def test_infer_repo_and_classify_community_queue(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            subprocess.check_call(['git', 'init'], cwd=repo, stdout=subprocess.DEVNULL)
+            subprocess.check_call(['git', 'remote', 'add', 'origin', 'git@github.com:sky121666/halo-plugin-skills.git'], cwd=repo)
+            self.assertEqual('sky121666/halo-plugin-skills', queue_mod.infer_github_repo(repo))
+
+        fake_http = mock.Mock()
+        fake_http.http_get.side_effect = [
+            (200, json.dumps([
+                {'number': 1, 'title': '[Plugin]: demo', 'labels': [{'name': 'plugin-request'}], 'html_url': 'https://github.com/o/r/issues/1', 'updated_at': '2026-12-10T00:00:00Z'},
+                {'number': 2, 'title': '[Update]: foo', 'labels': [{'name': 'contract-update'}], 'html_url': 'https://github.com/o/r/issues/2', 'updated_at': '2026-12-10T00:00:00Z'},
+                {'number': 3, 'title': '[Plugin]: approved item', 'labels': [{'name': 'plugin-request'}, {'name': 'approved'}], 'html_url': 'https://github.com/o/r/issues/3', 'updated_at': '2026-12-10T00:00:00Z'},
+                {'number': 4, 'title': 'PR mirror in issues endpoint', 'pull_request': {}, 'labels': []},
+            ])),
+            (200, json.dumps([
+                {'number': 4, 'title': 'chore(plugin): bot draft', 'draft': True, 'head': {'ref': 'bot/plugin-demo-issue-3'}, 'user': {'login': 'github-actions[bot]'}, 'html_url': 'https://github.com/o/r/pull/4', 'updated_at': '2026-12-10T00:00:00Z'},
+                {'number': 5, 'title': 'feat: manual pr', 'draft': False, 'head': {'ref': 'feat/x'}, 'user': {'login': 'alice'}, 'html_url': 'https://github.com/o/r/pull/5', 'updated_at': '2026-12-10T00:00:00Z'},
+            ])),
+        ]
+        q = queue_mod.fetch_community_queue('sky121666/halo-plugin-skills', http_safe=fake_http, gh_token='tok')
+        self.assertEqual(5, q['actionableCount'])
+        self.assertEqual(1, len(q['contractUpdates']))
+        self.assertEqual(1, len(q['approvedIssues']))
+        self.assertEqual(1, len(q['pendingPluginRequests']))
+        self.assertEqual(1, len(q['botDraftPrs']))
+        self.assertEqual(1, len(q['otherOpenPrs']))
+        md = queue_mod.format_markdown(q)
+        self.assertIn('待关注项：**5**', md)
+        self.assertIn('bot/plugin-demo-issue-3', md)
+
+    def test_package_version_check_and_bump_pass_manifest_audit(self):
+        check_now = bumper.inspect_package_versions(REPO_ROOT)
+        self.assertTrue(check_now['consistent'])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(REPO_ROOT / '.claude-plugin', root / '.claude-plugin')
+            shutil.copytree(REPO_ROOT / '.codex-plugin', root / '.codex-plugin')
+
+            dry = bumper.update_package_versions(root, '1.0.2', dry_run=True)
+            self.assertEqual('dry-run', dry['status'])
+            self.assertEqual(check_now['currentVersion'], bumper.inspect_package_versions(root)['currentVersion'])
+
+            next_minor = bumper.compute_next_version(check_now['currentVersion'], 'minor')
+            res = bumper.update_package_versions(root, next_minor)
+            self.assertEqual('updated', res['status'])
+            self.assertEqual(next_minor, bumper.inspect_package_versions(root)['currentVersion'])
+
+            # Ensure updated manifests satisfy security-and-quality-audit manifest checks
+            report = audit.audit_repo(root)
+            self.assertEqual([], report['errors'])
+
+
+if __name__ == '__main__':
+    unittest.main()
