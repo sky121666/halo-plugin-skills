@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GitHub Issue triage & maintainer-approved Draft PR scaffolder for halo-plugin-skills."""
+"""GitHub Issue triage & maintainer-approved Draft PR preparer for halo-plugin-skills."""
 import argparse
 import importlib.util
 import json
@@ -37,6 +37,12 @@ IGNORED_GH_REPOS = frozenset({
     ('halo-dev', 'dev-skills'),
 })
 GH_OWNER_REPO_RE = re.compile(r'^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$')
+STATUS_BADGE_MAP = {
+    'added': '[A]',
+    'modified': '[M]',
+    'renamed': '[R]',
+    'removed': '[D]',
+}
 
 
 def extract_target_url(issue_body: str):
@@ -95,8 +101,8 @@ def find_existing_record(probe: dict, existing_records: list, alias_map=None, up
     return None
 
 
-def _load_upstream_map(skills_root: Path):
-    mapping = {}
+def _load_baseline_meta(skills_root: Path):
+    meta = {}
     for src in sorted(skills_root.glob('halo-plugin-*/SOURCE.md')):
         sname = src.parent.name
         if sname in {'halo-plugin-adaptation-contract', 'halo-plugin-dev', 'halo-plugin-skill-creator'}:
@@ -105,13 +111,33 @@ def _load_upstream_map(skills_root: Path):
             txt = src.read_text(encoding='utf-8')
         except (OSError, UnicodeError):
             continue
-        m = re.search(r'^upstream:[ \t]*(\S+)', txt, re.M)
-        if m:
-            mapping[_norm_url(m.group(1))] = sname
-    return mapping
+        fields = dict(re.findall(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', txt, re.M))
+        meta[sname] = {
+            'upstream': fields.get('upstream', '').strip(),
+            'sourceRef': fields.get('sourceRef', '').strip(),
+            'sourceCommit': fields.get('sourceCommit', '').strip(),
+            'version': fields.get('version', '').strip(),
+            'requiresHalo': fields.get('requiresHalo', '').strip(),
+        }
+    return meta
 
 
-def build_triage_markdown(url: str, probe: dict, existing_records: list, alias_map=None, upstream_map=None):
+def _load_upstream_map(skills_root: Path):
+    return {
+        _norm_url(info['upstream']): sname
+        for sname, info in _load_baseline_meta(skills_root).items()
+        if info.get('upstream')
+    }
+
+
+def build_triage_markdown(
+    url: str,
+    probe: dict,
+    existing_records: list,
+    alias_map=None,
+    upstream_map=None,
+    compare_info=None,
+):
     pid = probe.get('haloPluginId') or 'unknown'
     ver = probe.get('version') or 'unknown'
     req = probe.get('requiresHalo') or 'unknown'
@@ -120,12 +146,16 @@ def build_triage_markdown(url: str, probe: dict, existing_records: list, alias_m
     upstream = probe.get('upstream') or url
 
     matched = find_existing_record(probe, existing_records, alias_map=alias_map, upstream_map=upstream_map)
+    is_newer = False
+    is_same = False
     if matched:
         cur_ver = matched['documentationBaseline']
         cur_t, new_t = parse_semver(cur_ver), parse_semver(ver)
         if cur_t and new_t and new_t > cur_t:
+            is_newer = True
             status_line = f'🔄 **已纳管插件发现上游新版**：`{cur_ver}` → **`{ver}`**（对应技能 `{matched["skill"]}`）'
         elif cur_t and new_t and new_t == cur_t:
+            is_same = True
             status_line = f'✅ **该插件已在活跃索引中且基线一致**：`{matched["skill"]}`（基线 `{cur_ver}`）'
         elif cur_t and new_t and new_t < cur_t:
             status_line = f'⚠️ **探测版本低于当前基线（疑似撤回发版）**：探测 `{ver}` < 基线 `{cur_ver}`（对应技能 `{matched["skill"]}`）'
@@ -159,6 +189,16 @@ def build_triage_markdown(url: str, probe: dict, existing_records: list, alias_m
         lines.append(f'| 锁定 Ref / Commit | `{probe.get("sourceRef")}` (`{probe["sourceCommit"][:12]}`) |')
     if probe.get('releaseNotesUrl') and kind == 'official-distribution':
         lines.append(f'| 商店发版详情页 | {probe["releaseNotesUrl"]} |')
+    if is_newer and compare_info and compare_info.get('compareUrl'):
+        cmp_url = compare_info['compareUrl']
+        commits = compare_info.get('totalCommits')
+        total_files = compare_info.get('totalChangedFiles')
+        stats = (
+            f'（{commits} commits / {total_files} files）'
+            if isinstance(commits, int) and isinstance(total_files, int)
+            else ''
+        )
+        lines.append(f'| 上游变更对比 | [Compare]({cmp_url}){stats} |')
     if probe.get('candidateSurfaces'):
         lines.append(f'| 初步识别切面 | `{", ".join(probe["candidateSurfaces"])}` |')
 
@@ -174,6 +214,24 @@ def build_triage_markdown(url: str, probe: dict, existing_records: list, alias_m
             '',
             f'> ⚠️ **版本解析受阻**：`{perr}`',
         ]
+
+    if is_newer and compare_info:
+        diffs = compare_info.get('highSignalFiles') or []
+        if diffs:
+            lines += ['', '#### 上游主题切面变更 Diff']
+            for d in diffs:
+                badge = STATUS_BADGE_MAP.get(d.get('status', 'modified'), '[M]')
+                fname = d.get('filename', '')
+                prev = d.get('previousFilename') or ''
+                if d.get('status') == 'renamed' and prev:
+                    lines.append(f'- `{badge}` `{prev}` → `{fname}`')
+                else:
+                    lines.append(f'- `{badge}` `{fname}`')
+            if compare_info.get('truncated'):
+                lines.append('- *（更多变更文件请查看上方 Compare 链接）*')
+        elif compare_info.get('compareError'):
+            cerr = _clean_inline_md(compare_info['compareError'])
+            lines += ['', f'> ℹ️ Compare API 暂不可用（`{cerr}`），请结合 Compare 链接与下方固定源码清单人工核查。']
 
     kf = probe.get('keyFilesToReview') or {}
     highlights = []
@@ -197,7 +255,31 @@ def build_triage_markdown(url: str, probe: dict, existing_records: list, alias_m
             '',
             '> **维护者操作**：确认该插件具备主题／前端适配价值后，为本 Issue 添加 `approved` 标签，机器人将自动创建脚手架分支与 Draft PR（CI 会拦截 `TODO:` 直至完成实质源码契约核查）。',
         ]
+    elif is_newer:
+        lines += [
+            '',
+            '> **维护者操作**：',
+            '> 1. 添加 `approved` 标签可自动归档 `references/history/<oldVer>/`、更新基线元数据并生成含 `TODO:` 拦截的追更 Draft PR；',
+            '> 2. 或直接交给本地 AI Agent 核查上述 Diff 后提交 PR。',
+        ]
+    elif is_same:
+        lines += [
+            '',
+            '> **维护者提示**：若本 Issue 用于反馈既有文档／契约纠偏，无需添加 `approved` 标签；核实固定版本源码后直接通过 PR 修正即可。',
+        ]
     return '\n'.join(lines)
+
+
+def _fetch_compare_for_matched(probe: dict, matched: dict, baseline_meta: dict, gh_token: str | None):
+    if probe.get('sourceKind') != 'github':
+        return None
+    bmeta = baseline_meta.get(matched['skill'], {})
+    base_ref = bmeta.get('sourceRef') or bmeta.get('sourceCommit')
+    head_ref = probe.get('sourceRef') or probe.get('sourceCommit')
+    if not base_ref or not head_ref:
+        return None
+    updater = load_module('contract_updater', Path(__file__).resolve().with_name('_contract_updater.py'))
+    return updater.fetch_github_compare(probe['upstream'], base_ref, head_ref, gh_token=gh_token)
 
 
 def run_triage(issue_body: str):
@@ -213,13 +295,34 @@ def run_triage(issue_body: str):
     probe = inspector.inspect_url(url, allow_incomplete=True)
     records = checker.inspect(SKILLS_ROOT).get('records', [])
     alias_map = scaffolder.load_existing_aliases(SKILLS_ROOT)
-    upstream_map = _load_upstream_map(SKILLS_ROOT)
-    return {
+    baseline_meta = _load_baseline_meta(SKILLS_ROOT)
+    upstream_map = {_norm_url(v['upstream']): k for k, v in baseline_meta.items() if v.get('upstream')}
+
+    matched = find_existing_record(probe, records, alias_map=alias_map, upstream_map=upstream_map)
+    compare_info = None
+    if matched:
+        cur_t = parse_semver(matched['documentationBaseline'])
+        new_t = parse_semver(probe.get('version') or '')
+        if cur_t and new_t and new_t > cur_t:
+            gh_token = inspector.get_github_token() if hasattr(inspector, 'get_github_token') else None
+            compare_info = _fetch_compare_for_matched(probe, matched, baseline_meta, gh_token)
+
+    result = {
         'foundUrl': True,
         'url': url,
         'probe': probe,
-        'markdown': build_triage_markdown(url, probe, records, alias_map=alias_map, upstream_map=upstream_map),
+        'markdown': build_triage_markdown(
+            url,
+            probe,
+            records,
+            alias_map=alias_map,
+            upstream_map=upstream_map,
+            compare_info=compare_info,
+        ),
     }
+    if compare_info is not None:
+        result['compare'] = compare_info
+    return result
 
 
 def run_scaffold_branch(issue_number: int, issue_body: str):
@@ -296,18 +399,106 @@ def run_scaffold_branch(issue_number: int, issue_body: str):
     return {'branch': branch, 'probe': probe, 'scaffold': res}
 
 
+def _prepare_matched_update(issue_number: int, probe: dict, matched: dict, baseline_meta: dict, inspector):
+    cur_ver = matched['documentationBaseline']
+    new_ver = (probe.get('version') or '').strip()
+    cur_t, new_t = parse_semver(cur_ver), parse_semver(new_ver)
+    if not (cur_t and new_t and new_t > cur_t):
+        if cur_t and new_t and new_t == cur_t:
+            reason = 'up_to_date'
+            msg = f'ℹ️ 已纳管技能 `{matched["skill"]}`（`{matched["pluginId"]}`）当前基线 `{cur_ver}` 已与上游一致，无需生成追更 Draft PR。'
+        elif cur_t and new_t and new_t < cur_t:
+            reason = 'downgrade_skipped'
+            msg = f'⚠️ 上游探测版本 `{new_ver}` 低于当前基线 `{cur_ver}`（疑似撤回发版），已跳过自动生成追更 Draft PR。'
+        else:
+            reason = 'unverified_version'
+            msg = f'⚠️ 未能解析出高于 `{cur_ver}` 的上游稳定版本号（探测结果：`{new_ver or "unknown"}`），已跳过自动生成追更 Draft PR。'
+        return {
+            'action': 'noop',
+            'reason': reason,
+            'skill': matched['skill'],
+            'pluginId': matched['pluginId'],
+            'baselineVersion': cur_ver,
+            'upstreamVersion': new_ver or 'unknown',
+            'comment': f'{BOT_MARKER}\n{msg}',
+        }
+
+    updater = load_module('contract_updater', Path(__file__).resolve().with_name('_contract_updater.py'))
+    gh_token = inspector.get_github_token() if hasattr(inspector, 'get_github_token') else None
+    compare_info = _fetch_compare_for_matched(probe, matched, baseline_meta, gh_token)
+    if (SKILLS_ROOT / matched['skill'] / 'references/history' / cur_ver).exists():
+        raise FileExistsError(f'Historical snapshot already exists for {matched["skill"]} {cur_ver}')
+
+    slug = matched['skill'].removeprefix('halo-plugin-')
+    branch = f'bot/update-{slug}-issue-{issue_number}'
+    subprocess.check_call(['git', 'checkout', '-B', branch], cwd=REPO_ROOT)
+    res = updater.prepare_contract_update(SKILLS_ROOT, matched['skill'], probe, compare_info=compare_info)
+    return {
+        'action': 'update',
+        'branch': branch,
+        'probe': probe,
+        'update': res,
+        'compare': compare_info,
+    }
+
+
+def run_approved_branch(issue_number: int, issue_body: str):
+    url = extract_target_url(issue_body)
+    if not url:
+        raise RuntimeError('No valid Halo Store or GitHub plugin URL found in approved issue.')
+    inspector = load_module('inspect_url', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/inspect-plugin-url.py')
+    scaffolder = load_module('scaffold_skill', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/scaffold-plugin-skill.py')
+    checker = load_module('check_contracts', SKILLS_ROOT / 'halo-plugin-adaptation-contract/scripts/check-halo-contracts.py')
+
+    probe = inspector.inspect_url(url, allow_incomplete=True)
+    records = checker.inspect(SKILLS_ROOT).get('records', [])
+    alias_map = scaffolder.load_existing_aliases(SKILLS_ROOT) if hasattr(scaffolder, 'load_existing_aliases') else {}
+    baseline_meta = _load_baseline_meta(SKILLS_ROOT)
+    upstream_map = {_norm_url(v['upstream']): k for k, v in baseline_meta.items() if v.get('upstream')}
+    matched = find_existing_record(probe, records, alias_map=alias_map, upstream_map=upstream_map)
+    if not matched:
+        res = run_scaffold_branch(issue_number, issue_body)
+        return {'action': 'scaffold', **res}
+    return _prepare_matched_update(issue_number, probe, matched, baseline_meta, inspector)
+
+
+def run_update_prep_branch(issue_number: int, issue_body: str):
+    url = extract_target_url(issue_body)
+    if not url:
+        raise RuntimeError('No valid Halo Store or GitHub plugin URL found in issue.')
+    inspector = load_module('inspect_url', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/inspect-plugin-url.py')
+    scaffolder = load_module('scaffold_skill', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/scaffold-plugin-skill.py')
+    checker = load_module('check_contracts', SKILLS_ROOT / 'halo-plugin-adaptation-contract/scripts/check-halo-contracts.py')
+
+    probe = inspector.inspect_url(url, allow_incomplete=True)
+    records = checker.inspect(SKILLS_ROOT).get('records', [])
+    alias_map = scaffolder.load_existing_aliases(SKILLS_ROOT) if hasattr(scaffolder, 'load_existing_aliases') else {}
+    baseline_meta = _load_baseline_meta(SKILLS_ROOT)
+    upstream_map = {_norm_url(v['upstream']): k for k, v in baseline_meta.items() if v.get('upstream')}
+    matched = find_existing_record(probe, records, alias_map=alias_map, upstream_map=upstream_map)
+    if not matched:
+        raise RuntimeError(f'Plugin {probe.get("haloPluginId") or url} is not yet managed; use --mode scaffold.')
+    return _prepare_matched_update(issue_number, probe, matched, baseline_meta, inspector)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--mode', choices=['triage', 'scaffold'], required=True)
+    parser.add_argument('--mode', choices=['triage', 'scaffold', 'update-prep', 'approved'], required=True)
     parser.add_argument('--output-file', type=Path, help='Optional path to write JSON result')
     args = parser.parse_args()
 
     issue_body = os.environ.get('ISSUE_BODY', '')
     if args.mode == 'triage':
         result = run_triage(issue_body)
+    elif args.mode == 'scaffold':
+        issue_num = int(os.environ['ISSUE_NUMBER'])
+        result = {'action': 'scaffold', **run_scaffold_branch(issue_num, issue_body)}
+    elif args.mode == 'update-prep':
+        issue_num = int(os.environ['ISSUE_NUMBER'])
+        result = run_update_prep_branch(issue_num, issue_body)
     else:
         issue_num = int(os.environ['ISSUE_NUMBER'])
-        result = run_scaffold_branch(issue_num, issue_body)
+        result = run_approved_branch(issue_num, issue_body)
 
     payload = json.dumps(result, ensure_ascii=False, indent=2)
     if args.output_file:

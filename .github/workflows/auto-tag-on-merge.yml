@@ -1,0 +1,60 @@
+name: 合入 main 自动打插件版本标签
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  auto_tag:
+    name: 检测并创建 PluginId@X.Y.Z 标签
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Detect and push missing plugin release tags
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 scripts/detect-release-tags.py \
+            --before "${BEFORE_SHA}" \
+            --after "${AFTER_SHA}" \
+            --apply \
+            --output-file /tmp/release-tags.json
+          TAGS=$(python3 -c 'import json; print("\n".join(json.load(open("/tmp/release-tags.json"))["created"]))')
+          for tag in ${TAGS}; do
+            git push origin "refs/tags/${tag}"
+          done
+
+      - name: Publish Tag Summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          p = Path("/tmp/release-tags.json")
+          if not p.is_file():
+              print("### ⚠️ 未生成插件版本标签检测报告")
+          else:
+              r = json.loads(p.read_text(encoding="utf-8"))
+              print("### 🏷️ 合入后自动插件版本打标报告")
+              print(f"- **对比区间**：`{r.get('before') or '(root)'}` → `{r.get('after')}`")
+              print(f"- **新创建标签数**：`{len(r.get('created', []))}`")
+              for c in r.get("candidates", []):
+                  flag = "🆕 已创建" if c["tag"] in r.get("created", []) else "✅ 已存在"
+                  print(f"- {flag} `{c['tag']}`（`{c['skill']}`：{c.get('oldVersion') or 'new'} → `{c['version']}`）")
+          PY
