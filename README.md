@@ -95,7 +95,7 @@ halo-plugin-skills/
 | `ai-page-builder` | `skills/halo-plugin-ai-page-builder` | `1.2.1` | `>=2.26.0` | `route, template, permission` |
 | `auth-passkey` | `skills/halo-plugin-auth-passkey` | `2.0.0` | `>=2.26.0` | `login-template, auth-flow, rest-api` |
 | `plugin-bilibili-bangumi` | `skills/halo-plugin-bilibili-bangumi` | `1.4.1` | `>=2.21.0` | `route, template, finder` |
-| `PluginCommentWidget` | `skills/halo-plugin-comment-widget` | `3.5.1` | `>=2.27.0` | `template-tag, css-vars, permalink, color-scheme` |
+| `PluginCommentWidget` | `skills/halo-plugin-comment-widget` | `3.5.2` | `>=2.27.0` | `template-tag, css-vars, permalink, color-scheme` |
 | `plugin-docsme` | `skills/halo-plugin-docsme` | `1.10.3` | `>=2.26.0` | `route, template, fragment, finder, permission` |
 | `plugin-douban` | `skills/halo-plugin-douban` | `1.2.7` | `>=2.26.0` | `route, template, finder, rest-api` |
 | `editor-hyperlink-card` | `skills/halo-plugin-editor-hyperlink-card` | `1.9.2` | `>=2.22.0` | `script-injection, css-vars, color-scheme, rest-api` |
@@ -122,11 +122,11 @@ halo-plugin-skills/
 
 ## 双向版本标签与主题源码印章（`@halo-contract`）
 
-1. **技能侧标签**：每个插件基线对应 `SOURCE.md`（含 `version`、`requiresHalo`、`surfaces` 及 `references/history/<oldVer>/` 历史快照），Git 标签遵循 `<haloPluginId>@<version>`（如 `PluginCommentWidget@3.5.1`、`plugin-ncm@1.0.0`）。
+1. **技能侧标签**：每个插件基线对应 `SOURCE.md`（含 `version`、`requiresHalo`、`surfaces` 及 `references/history/<oldVer>/` 历史快照），Git 标签遵循 `<haloPluginId>@<version>`（如 `PluginCommentWidget@3.5.2`、`plugin-ncm@1.0.0`）。
 2. **主题侧自动印章**：使用本仓技能开发或更新 Halo 主题时，代理在受影响源码顶部自动写入**零泄漏**版本印章：
    - **Thymeleaf 模板**（服务端渲染时 100% 剥离，前端 HTML 零字节残留）：
      ```html
-     <!--/* @halo-contract plugin=PluginCommentWidget surface=template-tag,css-vars contract=3.5.1 */-->
+     <!--/* @halo-contract plugin=PluginCommentWidget surface=template-tag,css-vars contract=3.5.2 */-->
      ```
    - **CSS / JS / TS 源码**（构建压缩自动剥离）：
      ```css
