@@ -1,6 +1,6 @@
 ---
 name: halo-plugin-ncm
-description: "Halo 网抑云（plugin-ncm）插件契约：/music 路由、ncmFinder、小播放器槽位、NcmThemePlayer JS SDK、Swup 4 续播桥接、CSS 变量与文章音乐卡片。"
+description: "Halo 网抑云（plugin-ncm）插件契约：/music 多音源路由、musicFinder、小播放器槽位、MusicPlayer/NcmThemePlayer JS SDK、Swup 4 续播桥接、CSS 变量与文章音乐卡片。"
 ---
 
 # Halo `plugin-ncm` 插件适配契约
@@ -14,4 +14,4 @@ description: "Halo 网抑云（plugin-ncm）插件契约：/music 路由、ncmFi
 ## 插件专属边界
 
 - 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。
-- ncmFinder 必须传字符串 ID；v0.1.1 所有 site* 方法已废弃返回空，精选歌单改读 /music?format=json。
+- v1.0.0 起 Thymeleaf Finder 由 ncmFinder 更名为 musicFinder（旧 ncmFinder 已移除），强制匿名或已发布 Showcase 只读查询；v0.1.x 升级至 v1.0.0 不自动迁移设置与绑号，且小播放器 player.enabled 默认关闭。

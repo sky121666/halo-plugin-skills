@@ -1,66 +1,94 @@
 # plugin-ncm Contract
 
-版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录基于 `v0.1.1` 固定源码审查，不代表目标站点账号绑定或主题运行时实测。
+版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录基于 `v1.0.0` 固定源码审查，不代表目标站点账号绑定或主题运行时实测。`v0.1.1` 旧基线归档见 [history/0.1.1/contract.md](history/0.1.1/contract.md)。
 
 ## Baseline
 
 | Field | Value |
 | --- | --- |
 | Plugin ID | `plugin-ncm` |
-| Documentation baseline | `0.1.1` |
+| Documentation baseline | `1.0.0` |
 | Baseline Halo requirement | `>=2.27.0` |
-| Evidence | `v0.1.1` / `14dfa178eae647e444eb93bf7f59761d12e72678`；2026-12-08 核对 `plugin.yaml`、`NcmFinder`、3 个页面 Router、2 个 `TemplateHeadProcessor` 与主题接入文档 |
+| Evidence | `v1.0.0` / `3132925694f23ef0803c68602ccc18abe0e48fea`；2026-12-10 核对 `plugin.yaml`、`settings.yaml`、`MusicFinder`、`MusicFrontstageRouter`、`MusicHeadProcessors`、`LegacyNcmCardAdapter`、3 组 CustomEndpoint、小播放器 TS/CSS 与文章卡片 JS/CSS |
 | Skill policy | `report-only` |
 
-Canonical runtime plugin ID 为 `plugin-ncm`；仓库名 `halo-plugin-ncm` 与应用市场 `app-lsaaxitg` 仅用于检索定位。
+Canonical runtime plugin ID 为 `plugin-ncm`；仓库名 `halo-plugin-ncm` 与应用市场 `app-lsaaxitg` 仅用于检索定位。支持 5 音源（`netease`、`qq`、`kugou`、`subsonic`、`fnmusic`），可选依赖 `ai-foundation: ">=1.4.0 & <2.0.0"`（未安装时 AI 接口静默降级 `503`）。
 
-## 路由与模板查询 (`ncmFinder`)
+## 升级破坏性变化（从 `v0.1.x` 升级）
 
-- **内置音乐页路由**：插件自带打包的 Folia Web 页面（非主题 Thymeleaf 覆盖模板），挂载 `/music`、`/music/library`、`/music/search`、`/music/song/{id}`、`/music/playlist/{id}`、`/music/album/{id}`、`/music/artist/{id}`（及 `/{section:profile|songs|albums}`）。公开详情与 `/music` 支持 `?format=json` 读取数据（如 `/music?format=json` 返回 `featuredPlaylists` 与 `leadPlaylist`）。
-- **可用性守卫与参数约定**：模板调用前必须判断 `pluginFinder.available('plugin-ncm')`；网易云 ID 可能超出 32 位 `int`，**一律按字符串传入**（如 `ncmFinder.song('186016')`）。
-- **有效公开方法**：
-  - 曲目与歌词：`song(id)`、`songs(ids)`（英文逗号分隔，上限 200）、`lyric(id)`、`playUrl(id)`、`playUrl(id, level)`（302 音频地址，`id` 无效返回空串）。
-  - 歌单／专辑／歌手：`playlist(id)`（含前 50 首）、`playlist(id, limit)`（`limit=0` 仅元信息，上限 200）、`playlistTracks(id, offset, limit)`、`album(id)`、`artist(id)`、`artist(id, limit)`。
-  - 搜索与图片：`search(keyword, type, page, size)`（`type` 为 `song|playlist|album|artist`，`page` 从 `1` 开始，`size` 默认 30／上限 100，最多翻至 1000 条）、`suggest(keyword)`、`hotKeywords(limit)`、`thumbnail(url, size)`（`16..1024`，非网易云图片原样返回）。
-- **空值与性能边界**：参数无效、上游报错或 6 秒超时时，`Mono` 方法返回 `null`、`Flux` 方法返回空列表（默认缓存 600 秒）；模板必须做判空兜底，且禁止在 `th:each` 循环内逐条触发远程查询。
-- **固定源码纠偏（文档与代码差异）**：`docs/开发与接口.md` 表格仍列出 `siteProfile()`、`sitePlaylists(limit)`、`siteWeekRank(limit)`、`siteAllRank(limit)`，但 `v0.1.1` 的 `NcmFinder.java` 已将全部 `site*` 方法标为 `@Deprecated` 默认空实现，且 `NcmFinderImpl` 未重写它们（调用恒返回空值／空列表）。主题读取站长发布的精选歌单应改读 `GET /music?format=json` 的 `featuredPlaylists`。
+- **配置与权限代际隔离**：`settingName` / `configMapName` 切换为 `plugin-ncm-v1-settings` / `plugin-ncm-v1-configmap`（`music.5ee.net/generation: v1`），不自动迁移 `v0.1.x` 设置与绑号；凭据密钥环境变量由 `NCM_SECRET_KEY` 改为 `MUSIC_SECRET_KEYRING` / `MUSIC_SECRET_KEY` / `MUSIC_SECRET_FILE`；RBAC 角色模板变更为 `plugin-music-v1-role-*`。
+- **默认收紧策略**：小播放器 `player.enabled` 默认为 `false`（按需开启）；个人绑号、AI 辅助、资料库云同步默认受众均为 `ADMIN_ONLY`。
+- **命名与网关变更**：Thymeleaf Finder 由 `ncmFinder` 变更为 `musicFinder`（旧 `ncmFinder` 已移除）；移除旧版 `api.ncm.halo.run` 970 项原始透传接口，同源写校验头由 `X-NCM-Request` 变更为 `X-Music-Request: 1`。
+
+## 路由与模板查询 (`musicFinder`)
+
+- **内置独立音乐页与资源路由（`MusicFrontstageRouter`）**：
+  - SPA 页面：`/music`、`/music/`、`/music/{library|search|explore|settings}`、`/music/r/{ref}`、`/music/{provider}/{track|album|artist|playlist}/{itemId}`（SSR 按后台设置注入标题、副标题、Favicon 及 `#halo-music-config` 运行时配置，响应 `Cache-Control: private, no-store`）；兼容时轴歌词 JSON：`/music/lyric/{ref}`（非纯数字 Base64URL `ResourceRef`）。
+  - 旧版只读兼容（`LegacyNcmCardAdapter`，固定映射 `netease`）：`GET /music/card/{song|playlist|album}/{numericId}`、`GET /music/lyric/{numericId}`；旧分享链接 `GET /music/{song|playlist|album}/{numericId}` 自动 `301` 跳转至 `/music/netease/{track|playlist|album}/{numericId}`。
+  - 统一资源编码 `ResourceRef`：无 `=` 填充的严格 Base64URL 二进制编码（解码上限 512 字节，编码最长 683 字符），包含 `kind`、`provider`、`serverId`、`itemId`。
+- **可用性守卫与 `musicFinder` 方法（`@Finder("musicFinder")`）**：
+  - 模板调用前必须判断 `pluginFinder.available('plugin-ncm')`；所有 `trackId` / `playlistId` 一律按字符串传入。
+  - 有效只读方法（强制走匿名游客或已发布 Showcase 展柜态，单次超时 6 秒并降级返回空值／空列表）：
+    - `musicFinder.providers()`：当前已注册音源描述符列表。
+    - `musicFinder.featuredPlaylists()`：已发布跨音源精选歌单（按 `sortOrder` 排序）。
+    - `musicFinder.track(providerId, trackId)`：查询单曲详情（`Mono<Track>`）。
+    - `musicFinder.playlist(providerId, playlistId, limit)`：查询歌单与曲目列表（`limit` 夹紧至 `1..200`）。
+    - `musicFinder.searchTracks(providerId, query, limit)`：公开曲目搜索（`limit` 夹紧至 `1..50`，仅对无需账号搜索的音源生效）。
+  - 性能边界：模板必须做判空兜底，禁止在 `th:each` 循环内逐条触发远程 Finder 查询。
 
 ## 主题小播放器、JS SDK 与 Swup 4 桥接
 
-- **挂载槽位与让位协议**（`MiniPlayerHeadProcessor` 仅在「音乐页」与「启用主题播放器」同时开启时注入脚本）：
-  - **显式挂载位**：模板放置 `<ncm-mini-player th:if="${pluginFinder.available('plugin-ncm')}"></ncm-mini-player>` 时，插件移除自动悬浮黑胶并挂载到首个显式节点（即使后台关闭「显示悬浮黑胶」仍显示）。
-  - **主题自绘悬浮控件**：页面输出 `<div data-ncm-floating-owner="theme" data-ncm-player-controls hidden></div>` 让出默认黑胶；收到首个快照且 `state.showFloating === true` 时再显示自绘悬浮控件。普通控件容器加 `data-ncm-player-controls` 可防止点击时收起黑胶面板。
-- **`window.NcmThemePlayer`（`v0.1.1` 共享会话接口）**：
-  - 就绪事件：`window` 触发 `ncm:theme-player-ready`；挂载时先检查 `window.NcmThemePlayer`，兼容旧版时按 `typeof player?.play === 'function'`、`typeof player?.getQueue === 'function'` 渐进探测。
-  - 状态与控制：`getSnapshot()`、`subscribe(listener)`（返回退订函数，组件卸载必调；队列仅在 `state.queueRevision` 变化时调 `getQueue()`）、`prepare()`、`play()`、`toggle()`、`step(-1|1)`、`seek(seconds)`、`playAt(index)`、`setVolume(0..1)`、`setLoopMode('off'|'all'|'one')`、`setLiked(boolean)`。
-  - 关键状态位：`playingElsewhere === true`（同源其他标签页占用音源，按 `!state.canToggle` 禁用并提示）、`needsUserGesture === true`（浏览器拦截自动有声播放，保留播放态等待用户点击回调内直接调用 `play()`）、`bindingRequired === true`（引导至 `/music/library` 绑定）。
-- **Swup 4 共用音频引擎**：
-  - 主题初始化 Swup 后派发 `document.dispatchEvent(new CustomEvent('ncm:swup-ready', { detail: swup }))`，并监听 `ncm:request-swup` 重发（`swup.hooks.once('disable', ...)` 解绑）。
-  - 插件接管 `/music` Swup 访问时会标记 `visit.meta.ncmMusic === true` 并保留主题容器；主题若有自定义容器校验或清理钩子，**必须在该标记为真时跳过销毁**，以确保博客与 `/music` 往返复用同一 `Audio` 实例不断流。
+- **`MiniPlayerHeadProcessor` 分段注入（全资源带 `?v=<version>-<8hex>` SHA-256 指纹）**：
+  - 只要 `frontstage.pageEnabled` 为真，注入 `mini-player/appearance.js`（`type="module"`、`data-ncm-appearance-source="true"`），用于 6 级主题亮暗色探测与跨页广播。
+  - 只要 `player.enabled` 为真（默认关闭），注入 `mini-player/theme.css` 与 `mini-player/index.js`（`type="module"`），同时写入标准属性（`data-position`、`data-position-compact`、`data-show-vinyl`、`data-auto-play`、`data-resume`、`data-brand-title`）与 `v0.1.x` 兼容属性（`data-ncm-mini-player="true"`、`data-ncm-floating`、`data-ncm-autoplay-on-entry`、`data-ncm-resume`、`data-ncm-position-wide`、`data-ncm-position-compact`）。
+- **挂载槽位与主题让位协议**：
+  - 默认自动向 `document.body` 挂载带 `data-floating` 的 Shadow DOM `<ncm-mini-player>`（支持拖拽、方向键微调与避让浮层），按需以 `<dialog data-ncm-folia-view><iframe>` 承载音频管线。
+  - **显式内联槽**：放置 `<ncm-mini-player th:if="${pluginFinder.available('plugin-ncm')}"></ncm-mini-player>`（无 `data-floating`）时以 `44×44px` 行内嵌入并取消默认悬浮实例，多余实例自动带 `data-duplicate` 隐藏。
+  - **主题自绘接管**：页面输出 `[data-ncm-floating-owner="theme"]` 让出默认悬浮黑胶；自定义控件容器标记 `[data-ncm-player-controls]` 可防止点击时误收起面板。
+- **双全局 JS API（就绪事件 `window` 派发 `ncm:theme-player-ready`）**：
+  - **`window.MusicPlayer`（`v1.0.0` 推荐）**：`playTrack(ref, meta?)`、`playQueue(items, startIndex?)`、`playPlaylist(playlistRef, startIndex?)`、`toggle()`、`pause()`、`next()`、`prev()`、`seek(seconds)`、`setVolume(0..1)`、`setLoopMode('off'|'all'|'one')`、`setExpanded(boolean)`、`clear()`、`getState()`、`subscribe(listener)`（返回退订函数）。
+  - **`window.NcmThemePlayer`（`v0.1.x` 兼容桥，`version: 1`）**：保留 12 项控制接口 `getSnapshot()`、`subscribe(listener)`、`play()`、`toggle()`、`step(-1|1)`、`seek(seconds)`、`prepare()`、`getQueue()`、`playAt(index)`、`setVolume(0..1)`、`setLoopMode('off'|'all'|'one')`、`setLiked(boolean)`，以及 `showFloating`、`playingElsewhere`、`needsUserGesture`、`bindingRequired`、`queueRevision` 等状态位。
+- **Swup 4 共用音频引擎与多标签页协同**：
+  - 主题初始化 Swup 后派发 `document.dispatchEvent(new CustomEvent('ncm:swup-ready', { detail: swup }))`，并监听 `ncm:request-swup` 重发；同时 `index.ts` 监听 `swup:page:view` 重新同步主题接管槽位。
+  - `FoliaPlayer.attachSwup` 接管 `/music` 路由时令 `visit.containers = []` 并置 `visit.meta.ncmMusic = true`，仅打开 `<dialog data-ncm-folia-view>`；返回博客仅关闭弹窗而不销毁 `<iframe>`。主题若有自定义容器清理钩子，**必须在 `visit.meta.ncmMusic === true` 时跳过销毁**。
+  - 跨页存储与广播键：`halo_music_shared_playback_v1`（共享队列，上限 300 首并按已启用音源 `scopeTag` 校验）、`halo-music-audio-owner-v1`（独占音频锁）、`halo-music-auth-change-v1` 与 `halo_music_last_owner_v1`（切号／登出即时清理）。
 
 ## 文章卡片、CSS 变量与明暗配色
 
-- **文章音乐卡片（`CardHeadProcessor`）**：
-  - 编辑器插入的 `.ncm-card[data-ncm-card]`（`data-type="song|playlist|album"`、`data-id`）由 `card.js` 请求 `GET /music/card/{type}/{id}` 渲染（`200` 缓存 600s；`/music` 关闭时省略站内 `path` 回退外链；`404`/`429`/`503` 不缓存）。
-  - **局部换页注意**：`CardHeadProcessor` 仅在 `_templateId` 为 `post`、`page`、`single-page`、`single_page`、`singlePage`、`singlepage` 时向 `<head>` 注入 `card.css` 与 `card.js`。启用 Swup／PJAX 的主题从首页（`index`）无刷新切入含卡片的文章页时，需通过 head 同步插件或脚本确保卡片资源加载。
+- **文章音乐卡片（`CardHeadProcessor` + `card.js` + `card.css`）**：
+  - `CardHeadProcessor` 仅在 `_templateId` 为 `post`、`page`、`single-page`、`single_page`、`singlePage`、`singlepage` 时注入 `card.css` 与 `card.js`（带 `defer`、`data-music-card-api="/music/v1/cards/"`、`data-legacy-card-api="/music/card/"`）。
+  - **新旧 DOM 协议**：新版编辑器输出 `<div class="music-card" data-music-card="" data-ref="<ResourceRef>" data-provider="<providerId>">`，由 `card.js` 请求 `GET /music/v1/cards/{ref}`；旧版 `<div class="ncm-card" data-ncm-card data-type="song|playlist|album" data-id="数字ID">` 请求 `GET /music/card/{type}/{id}`。点击播放优先调用 `window.MusicPlayer.playTrack` / `playQueue`，未启用小播放器时跳站内 `/music/...`。
+  - **固定源码实况与主题踩坑（`v1.0.0`）**：
+    1. `card.js` 渲染时会为新旧卡片添加 `.is-ready`、`.ncm-card` 及 `data-music-card-state="ready"`，并创建内部类名 `.ncm-card__head` / `.ncm-card__cover` / `.ncm-card__meta` / `.ncm-card__badges` / `.ncm-card__badge` / `.ncm-card__title` / `.ncm-card__sub` / `.ncm-card__play` / `.ncm-card__tracks` / `.ncm-card__track`；但 `v1.0.0` 的 `card.css` 全部选择器仍仅限定在 `.ncm-card[data-ncm-card]` 与旧内部类 `.ncm-pc__*` 下。主题适配新版 `data-music-card` 时，切勿假设默认 `card.css` 已涵盖 `.music-card[data-music-card]` 与 `.ncm-card__*` 样式，需按需提供主题侧卡片样式覆盖。
+    2. `card.js` 使用 `window.__haloMusicCard = true` 防重入且仅在脚本加载后执行一次 `scan(document)`，未暴露二次扫描接口；Swup／PJAX 主题从首页无刷新进入含卡片文章页或连续切换多篇含卡片文章时，需注意脚本重入限制或回退全页刷新。
 - **公开 CSS 变量**：
-  - 小播放器（`ncm-mini-player` 或 `:root`）：`--ncm-player-accent`、`--ncm-player-color-scheme`、`--ncm-player-right`、`--ncm-player-bottom`、`--ncm-player-z-index`（默认 `20`）、`--ncm-player-glass-tint`。
-  - 文章卡片（`.ncm-card[data-ncm-card]`）：`--ncm-card-accent`、`--ncm-card-bg`、`--ncm-card-text`、`--ncm-card-muted`、`--ncm-card-line`、`--ncm-card-hover`、`--ncm-card-radius`、`--ncm-card-shadow`、`--ncm-card-cover`。
-- **明暗模式优先级**：依次读取挂载处 `--ncm-player-color-scheme` → `html/body[data-color-scheme]` → `color-scheme-*`／`.light`／`.dark` 类 → `data-theme="light|dark"` → 继承 `color-scheme` → 系统偏好。主题切色推荐同步更新 `<html data-color-scheme="light|dark|auto">`。
+  - 小播放器（`ncm-mini-player` 或 `:root`，Shadow DOM 仅认暴露变量）：`--ncm-player-accent`（默认 `#395f91` / dark `#acc9fc`）、`--ncm-player-glass-tint`、`--ncm-player-z-index`（默认 `20`）、`--ncm-player-right`（默认 `23px`）、`--ncm-player-bottom`（默认 `22px`）、`--ncm-player-color-scheme`。
+  - 旧文章卡片（`.ncm-card[data-ncm-card]`）：`--ncm-card-accent`、`--ncm-card-bg`、`--ncm-card-text`、`--ncm-card-muted`、`--ncm-card-line`、`--ncm-card-hover`、`--ncm-card-radius`、`--ncm-card-shadow`、`--ncm-card-cover`。
+- **6 级明暗模式探测（`appearance.ts` + `theme.css`）**：
+  - 优先级：① `--ncm-player-color-scheme` → ② `html/body[data-color-scheme]` → ③ `html/body` 的 `.dark`/`.light`/`color-scheme-*` 类 → ④ `html/body[data-theme="light|dark"]` → ⑤ 继承 CSS `color-scheme` → ⑥ 曾移除 `.dark` 则判 `light`，否则读 `prefers-color-scheme`。
+  - 实时写入 `html[data-ncm-site-color-scheme]` 并通过 `halo_music_site_scheme_v1` / `halo-music-site-scheme-v1` 同步至 `<dialog data-ncm-folia-view>` 与 `/music` 独立页。
 
 ## HTTP 接口与权限边界
 
-- 公开只读：`GET /music/play/{id}`（`?format=json&level=standard&fresh=1`）、`GET /music/lyric/{id}`（`?view=timed`）、`GET /music/chorus/{id}`、`GET /music/card/{type}/{id}`、`GET /apis/api.ncm.halo.run/v1alpha1/public/{name}`、`GET /apis/api.ncm.halo.run/v1alpha1/config-defaults/{clientId}`（`folia`、`mini-player`）。
-- 登录与个人绑定：`/apis/api.ncm.halo.run/v1alpha1/personal/{name}`（写入需 Halo 权限、本人绑定及 `X-NCM-Request: 1` 头）、`/my-configs/{clientId}`、`/apis/uc.api.ncm.halo.run/v1alpha1/binding` 与 `/me/-/`。切勿在匿名主题脚本中无守卫调用个人或 Console 接口。
+- **前台产品 API（`/music/v1/**`，OpenAPI `musicApis` 分组，未命中一律返回 JSON `404`）**：
+  - `GET /music/v1/providers`、`GET /music/v1/featured`、`GET /music/v1/explore/{provider}`、`GET /music/v1/search/{provider}`、`GET /music/v1/suggest/{provider}`、`GET /music/v1/catalog/{ref}`（含 `X-Music-Access-Scope: public | private` 头）、`GET /music/v1/play/{ref}`、`GET /music/v1/lyrics/{ref}`（支持 `?view=timed`）、`GET /music/v1/media/{ref}?ticket=...`（受签票据流媒体／图片代理）、`GET /music/v1/cards/{ref}`。
+- **公开与配置同步／可选 AI API（`/apis/api.music.5ee.net/v1alpha1/**`）**：
+  - 写请求（`PUT`、`POST`、`DELETE`）必须携带 `X-Music-Request: 1`；支持 `expectedRevision` 并发冲突返回 `409` 及可选 `X-Music-Expected-Owner` 会话一致头（切号返 `401`）。
+  - 端点：`GET /branding`、`GET /providers`、`GET /config-defaults?client=<id>`、`PUT /config-defaults/{client}`（超管）、`POST /config-defaults/{client}/rollback`、`GET|PUT|DELETE /my-configs/{client}`（上限 64 KiB）、`POST /link-resolve`、`GET /ai-status`、`POST /ai-themes`、`POST /ai-segmentations`。
+- **个人中心与资料库云存储 API（`/apis/uc.api.music.5ee.net/v1alpha1/**`）与管理 API（`/apis/console.api.music.5ee.net/v1alpha1/**`）**：
+  - 个人绑定与曲库：`/providers/{p}/servers/list`、`/providers/{p}/binding/{status|start|poll|confirm|cancel|unbind|risk-ack|reset-device}`、`/providers/{p}/me/{view|action}`、`/library/status/me`、`/library/{manifest|playlists/{id}|scratchpad|notes/{shard}}/doc`（`Cache-Control: private, no-store`，写上限 200 KiB，支持自清豁免）。
+  - **固定源码纠偏（文档与代码差异）**：`docs/开发与接口.md` 表格将 `/providers/{p}/binding/poll` 写为 `POST`，但 `v1.0.0` 的 `MusicUcEndpoint.java` 实际注册为 `GET /providers/{p}/binding/poll`；且 `/providers/{p}/me/{action}` 在源码中同时注册了 `POST`、`PUT`、`DELETE`。
+  - 匿名主题脚本切勿无守卫调用 UC 或 Console 接口。
 
 ## 验证边界
 
-检查插件禁用／音乐页关闭／主题播放器关闭三档降级；核对 `ncmFinder` 空返回与超长 ID；验证默认悬浮黑胶、显式 `<ncm-mini-player>` 与 `data-ncm-floating-owner="theme"` 互斥、多标签页 `playingElsewhere`、手动暂停后刷新不误播、Swup 4 进出 `/music` 同一音频连续播放、首页无刷新进文章页的音乐卡片渲染，以及浅色／深色切换。本记录未执行目标站点实测。
+核查插件禁用／独立音乐页关闭／小播放器关闭三档降级（注意 `v1.0.0` `player.enabled` 默认关闭）；验证 `musicFinder` 匿名／Showcase 空返回与 6 秒超时兜底；核对默认悬浮黑胶、显式 `<ncm-mini-player>` 与 `[data-ncm-floating-owner="theme"]` 互斥、`window.MusicPlayer` 与 `window.NcmThemePlayer` 兼容、Swup 4 进出 `/music` 保持 `<dialog data-ncm-folia-view><iframe>` 不断流、新旧文章卡片（`data-music-card` 与 `data-ncm-card`）样式及 Swup 导航表现，以及 6 级明暗切换。本记录未执行目标站点实测。
 
 ## 固定来源
 
-- [开发与接口（`v0.1.1`）](https://github.com/sky121666/halo-plugin-ncm/blob/14dfa178eae647e444eb93bf7f59761d12e72678/docs/%E5%BC%80%E5%8F%91%E4%B8%8E%E6%8E%A5%E5%8F%A3.md)、[站点小播放器接入（`v0.1.1`）](https://github.com/sky121666/halo-plugin-ncm/blob/14dfa178eae647e444eb93bf7f59761d12e72678/docs/%E7%AB%99%E7%82%B9%E5%B0%8F%E6%92%AD%E6%94%BE%E5%99%A8%E6%8E%A5%E5%85%A5.md)
-- [插件清单 `plugin.yaml`](https://github.com/sky121666/halo-plugin-ncm/blob/14dfa178eae647e444eb93bf7f59761d12e72678/src/main/resources/plugin.yaml)、[`NcmFinder.java`](https://github.com/sky121666/halo-plugin-ncm/blob/14dfa178eae647e444eb93bf7f59761d12e72678/src/main/java/cn/sky/ncm/finder/NcmFinder.java)
-- [`MusicPageRouter.java`](https://github.com/sky121666/halo-plugin-ncm/blob/14dfa178eae647e444eb93bf7f59761d12e72678/src/main/java/cn/sky/ncm/page/MusicPageRouter.java)、[`PlayerRouter.java`](https://github.com/sky121666/halo-plugin-ncm/blob/14dfa178eae647e444eb93bf7f59761d12e72678/src/main/java/cn/sky/ncm/page/PlayerRouter.java)、[`CardRouter.java`](https://github.com/sky121666/halo-plugin-ncm/blob/14dfa178eae647e444eb93bf7f59761d12e72678/src/main/java/cn/sky/ncm/page/CardRouter.java)
-- [`CardHeadProcessor.java`](https://github.com/sky121666/halo-plugin-ncm/blob/14dfa178eae647e444eb93bf7f59761d12e72678/src/main/java/cn/sky/ncm/page/CardHeadProcessor.java)、[`card.css`](https://github.com/sky121666/halo-plugin-ncm/blob/14dfa178eae647e444eb93bf7f59761d12e72678/src/main/resources/static/card.css)
-- [`v0.1.1` 发布说明](https://github.com/sky121666/halo-plugin-ncm/releases/tag/v0.1.1)、[Halo 应用市场 `app-lsaaxitg`](https://www.halo.run/store/apps/app-lsaaxitg)
+- [开发与接口（`v1.0.0`）](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/docs/%E5%BC%80%E5%8F%91%E4%B8%8E%E6%8E%A5%E5%8F%A3.md)、[站点小播放器接入（`v1.0.0`）](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/docs/%E7%AB%99%E7%82%B9%E5%B0%8F%E6%92%AD%E6%94%BE%E5%99%A8%E6%8E%A5%E5%85%A5.md)
+- [插件清单 `plugin.yaml`](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/src/main/resources/plugin.yaml)、[设置清单 `settings.yaml`](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/src/main/resources/extensions/settings.yaml)
+- [`MusicFinder.java`](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/src/main/java/cn/sky/music/app/MusicFinder.java)、[`MusicFrontstageRouter.java`](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/src/main/java/cn/sky/music/app/MusicFrontstageRouter.java)、[`MusicHeadProcessors.java`](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/src/main/java/cn/sky/music/app/MusicHeadProcessors.java)、[`LegacyNcmCardAdapter.java`](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/src/main/java/cn/sky/music/legacy/LegacyNcmCardAdapter.java)
+- [`MusicPublicEndpoint.java`](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/src/main/java/cn/sky/music/app/MusicPublicEndpoint.java)、[`MusicUcEndpoint.java`](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/src/main/java/cn/sky/music/app/MusicUcEndpoint.java)、[`MusicConsoleEndpoint.java`](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/src/main/java/cn/sky/music/app/MusicConsoleEndpoint.java)
+- [`foliaPlayer.ts`](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/frontstage/mini-player/foliaPlayer.ts)、[`index.ts`](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/frontstage/mini-player/index.ts)、[`appearance.ts`](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/frontstage/mini-player/appearance.ts)、[`player.css`](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/frontstage/mini-player/player.css)、[`card.js`](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/src/main/resources/static/card.js)、[`card.css`](https://github.com/sky121666/halo-plugin-ncm/blob/3132925694f23ef0803c68602ccc18abe0e48fea/src/main/resources/static/card.css)
+- [`v1.0.0` 发布说明](https://github.com/sky121666/halo-plugin-ncm/releases/tag/v1.0.0)、[Halo 应用市场 `app-lsaaxitg`](https://www.halo.run/store/apps/app-lsaaxitg)
