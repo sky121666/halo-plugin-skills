@@ -108,7 +108,7 @@ halo-plugin-skills/
 | `link-submit` | `skills/halo-plugin-link-submit` | `1.0.7` | `>=2.22.1` | `availability-guard, js-api, css-vars, rest-api` |
 | `PluginLinks` | `skills/halo-plugin-links` | `2.5.0` | `>=2.26.0` | `route, template, finder, rss-finder, rest-api, application-form` |
 | `PluginMoments` | `skills/halo-plugin-moments` | `1.19.0` | `>=2.26.0` | `route, template, finder, rest-api, rss-feed` |
-| `plugin-ncm` | `skills/halo-plugin-ncm` | `1.0.0` | `>=2.27.0` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
+| `plugin-ncm` | `skills/halo-plugin-ncm` | `1.0.1` | `>=2.27.0` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
 | `online` | `skills/halo-plugin-online` | `1.0.5` | `>=2.23.0` | `script-injection, websocket, rest-api, reading-progress` |
 | `PluginPhotos` | `skills/halo-plugin-photos` | `2.1.2` | `>=2.22.0` | `route, template, finder, rest-api` |
 | `PluginSearchWidget` | `skills/halo-plugin-search-widget` | `1.8.0` | `>=2.26.0` | `availability-guard, js-api, css-vars, color-scheme` |
@@ -122,7 +122,7 @@ halo-plugin-skills/
 
 ## 双向版本标签与主题源码印章（`@halo-contract`）
 
-1. **技能侧标签**：每个插件基线对应 `SOURCE.md`（含 `version`、`requiresHalo`、`surfaces` 及 `references/history/<oldVer>/` 历史快照），Git 标签遵循 `<haloPluginId>@<version>`（如 `PluginCommentWidget@3.5.2`、`plugin-ncm@1.0.0`）。
+1. **技能侧标签**：每个插件基线对应 `SOURCE.md`（含 `version`、`requiresHalo`、`surfaces` 及 `references/history/<oldVer>/` 历史快照），Git 标签遵循 `<haloPluginId>@<version>`（如 `PluginCommentWidget@3.5.2`、`plugin-ncm@1.0.1`）。
 2. **主题侧自动印章**：使用本仓技能开发或更新 Halo 主题时，代理在受影响源码顶部自动写入**零泄漏**版本印章：
    - **Thymeleaf 模板**（服务端渲染时 100% 剥离，前端 HTML 零字节残留）：
      ```html
@@ -130,7 +130,7 @@ halo-plugin-skills/
      ```
    - **CSS / JS / TS 源码**（构建压缩自动剥离）：
      ```css
-     /* @halo-contract plugin=plugin-ncm surface=css-vars,color-scheme contract=1.0.0 */
+     /* @halo-contract plugin=plugin-ncm surface=css-vars,color-scheme contract=1.0.1 */
      ```
 
 ---
