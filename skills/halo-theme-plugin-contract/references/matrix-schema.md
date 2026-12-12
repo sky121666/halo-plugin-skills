@@ -66,5 +66,8 @@ python3 scripts/scan-theme-stamps.py --theme-dir <主题根目录>
 
 - 单主题保留 `stamps`、`upgrades`，附带 `coverage` 和 `matrix`。多个 `--theme-dir` 按目录名区分，输出 `themes` 与 `impactByPlugin`。后者列出声明、源码线索及版本差异涉及的插件和主题，供进一步核查实际影响。
 - 以只读方式识别 `docs/插件适配契约.md`、`docs/plugin-adaptation.md`、`scripts/plugin-contracts.mjs` 的静态声明、清单别名和模板内的 `plugin-contract`。历史快照保留在 `scope=historical`，独立的静态守卫按当前接入点处理，未声明的版本保持未知。仅分析字面量，动态拼接和未列入清单的接入仍需复查。
+- `coverage.missingStamps` 列出完全没有共享印章的插件，`coverage.missingSurfaces` 按规范插件 ID 和切面逐项列出缺口。印章中的 `custom:` 前缀不参与匹配。模板标记只用于核对宿主和版本，不能代替共享印章。
+- 同一插件切面的当前声明可来自多个文件。各文件声明的宿主都需核对，已知契约版本冲突时即使没有印章也会阻断。历史快照不参与判断。
+- 关联实测记录时，矩阵和测试表都要填 `Exclusions`。没有排除项时两处都写 `—`。缺列、留空或范围不一致的记录不能关联。
 - `no-coverage` 表示没有能与共享基线比对的源码印章。`partial` 列出缺少共享印章、未纳管、矩阵不完整等情况。检查 `summary.upgradeAvailableCount` 和 `matrixUpgradeCount`，覆盖缺口不会抹掉升级提示。完整覆盖后才汇总 `upgrade-available`、`warning` 或 `passed`。冲突、非法版本或失效测试引用返回 `blocked` 并退出 2。加 `--require-coverage` 时，覆盖不足退出 1。
 - `same-version` 仅表示关联记录的插件版本与契约相同。还需核对 `kind`、`buildStatus`、Halo、站点和范围。静态守卫可通过插件 ID 与切面 ID 精确匹配已有验证台账中的唯一通过夹具，标为 `fixture-only`，不推进真页实测版本。单独声明的实测版本标为 `declared-only`。未显式关联时，仅对相同插件、切面、版本、宿主、范围和排除项的唯一通过真页记录给出 `candidateRecord`。使用 `--theme-revision` 指定与测试记录完全相同的构建标识后，可在报告中自动关联（`autoLinked`）。不写回主题、不提升验收状态。

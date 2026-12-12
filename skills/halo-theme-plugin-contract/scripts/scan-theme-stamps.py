@@ -121,41 +121,58 @@ def inspect_source(text, path, aliases, observed, native, errors):
         native.append(dict(file=path, plugin=aliases.get(pid, pid), surface=fields.get('surface'), contract=version))
 
 
+def surface_key(plugin, surface):
+    return plugin, (surface or '').removeprefix('custom:')
+
+
 def coverage_report(matrix, stamps, observed, native, by_id, errors):
     rows = [r for r in matrix if r['scope'] == 'current']
-    declared = {(r['plugin'], r['surface']): r for r in rows}
+    declared = {}
+    for row in rows:
+        key = surface_key(row['plugin'], row['surface'])
+        entry = declared.setdefault(key, {'versions': {}, 'hosts': set()})
+        entry['hosts'].update(row['hosts'])
+        if row['contract']:
+            entry['versions'].setdefault(row['contract'], row['source'])
+    for (pid, surface), entry in declared.items():
+        if len(entry['versions']) > 1:
+            details = ', '.join(f'{source}={version}' for version, source in entry['versions'].items())
+            errors.append(f'conflicting matrix versions for {pid}/{surface}: {details}')
+
     marked = {}
     for marker in native:
-        key = marker['plugin'], marker['surface']
-        row = declared.get(key)
-        if row and (row['contract'] != marker['contract'] or
-                    (row['hosts'] and marker['file'] not in row['hosts'])):
+        key = surface_key(marker['plugin'], marker['surface'])
+        entry = declared.get(key)
+        if entry and ((entry['versions'] and marker['contract'] not in entry['versions']) or
+                      (entry['hosts'] and marker['file'] not in entry['hosts'])):
             errors.append(f'{marker["file"]}: plugin-contract disagrees with matrix for {key}')
-        elif not row and rows and marker['surface']:
+        elif not entry and rows and marker['surface']:
             errors.append(f'{marker["file"]}: missing matrix row for {key}')
         marked.setdefault(key, set()).add(marker['file'])
-    shared = set()
+    stamped = set()
     for item in stamps:
         if 'plugin' not in item:
             continue
-        pid = item['plugin']
-        shared.add(pid)
         for surface in item['surfaces']:
-            key = pid, surface.removeprefix('custom:')
-            row = declared.get(key)
-            if row and row['contract'] and item['contract'] != row['contract']:
+            key = surface_key(item['plugin'], surface)
+            stamped.add(key)
+            entry = declared.get(key)
+            if entry and entry['versions'] and item['contract'] not in entry['versions']:
                 errors.append(f'{item["file"]}: shared stamp disagrees with matrix for {key}')
     for row in rows:
-        key = row['plugin'], row['surface']
+        key = surface_key(row['plugin'], row['surface'])
         row['missingHosts'] = sorted(set(row['hosts']) - marked.get(key, set()))
-    matrix_ids = {r['plugin'] for r in rows}
+    shared = {pid for pid, _ in stamped}
+    matrix_ids = {pid for pid, _ in declared}
+    missing_surfaces = sorted(declared.keys() - stamped)
     expected = matrix_ids | set(observed) | {m['plugin'] for m in native} | shared
     indexed = shared & by_id.keys()
     missing = expected - shared
-    incomplete = (missing or shared - indexed or any(r['missingHosts'] for r in rows)
+    incomplete = (missing or missing_surfaces or shared - indexed or any(r['missingHosts'] for r in rows)
                   or (matrix_ids and expected - matrix_ids))
     status = 'no-coverage' if not indexed else 'partial' if incomplete else 'complete'
     return dict(status=status, observedPlugins=sorted(expected), indexedStamps=sorted(indexed),
+                missingSurfaces=[dict(plugin=pid, surface=surface) for pid, surface in missing_surfaces],
                 missingStamps=sorted(missing), unindexedPlugins=sorted(expected - by_id.keys()),
                 missingMatrix=sorted(expected - matrix_ids), nativeMarkerCount=len(native),
                 sourceHints={pid: sorted(paths) for pid, paths in sorted(observed.items())})
@@ -203,7 +220,7 @@ def scan_theme(theme_dir, skills_root, theme_revision=None):
                 raw_contract = kv.get('contract', '').strip()
 
                 surfaces = [s.strip() for s in raw_surface.split(',') if s.strip()]
-                if not raw_plugin or not surfaces or not raw_contract:
+                if not raw_plugin or not surfaces or 'custom:' in surfaces or not raw_contract:
                     errors.append(f'{loc}: stamp requires plugin=<id> surface=<s1,s2> contract=<X.Y.Z>')
                     stamps.append({**item, 'status': 'invalid'})
                     continue
@@ -328,6 +345,7 @@ def scan_themes(themes, skills_root):
                 'upgradeAvailable': any(r['baselineStatus'] == 'upgrade-available' for r in rows)
                                     or any(s['status'] == 'upgrade-available' for s in stamps),
                 'hasSharedStamp': bool(stamps),
+                'missingSurfaces': [s['surface'] for s in report['coverage']['missingSurfaces'] if s['plugin'] == pid],
                 'registered': pid not in report['coverage']['unindexedPlugins'],
             })
     return {'themes': reports, 'impactByPlugin': impact}

@@ -61,7 +61,8 @@ def _markdown(text, source, errors):
             if len(cells) != len(columns):
                 errors.append(f'{source}: malformed matrix row')
                 continue
-            row = {k: '' if v == '—' else v for k, v in zip(columns, cells)}
+            # An explicit dash in Exclusions means full scope, unlike a missing field.
+            row = {k: '' if v == '—' and k != 'Exclusions' else v for k, v in zip(columns, cells)}
             if ledger:
                 if (row['Result'] == 'pass' and row['Evidence type'] == 'fixture'
                         and VERSION.fullmatch(row['Version']) and row['Evidence ID']):
@@ -182,7 +183,8 @@ def load(theme, by_id, aliases, errors, revision):
         for row in rows:
             pid = aliases.get(row['Plugin'], row['Plugin'])
             surface, version = row['Surface'], row['Contract version']
-            if not PLUGIN_ID.fullmatch(pid) or not surface or (not row.get('Static') and not VERSION.fullmatch(version)):
+            if (not PLUGIN_ID.fullmatch(pid) or not surface.removeprefix('custom:')
+                    or (not row.get('Static') and not VERSION.fullmatch(version))):
                 errors.append(f'{source}: invalid plugin, surface or contract version for {pid}')
                 continue
             if (pid, surface) in seen:

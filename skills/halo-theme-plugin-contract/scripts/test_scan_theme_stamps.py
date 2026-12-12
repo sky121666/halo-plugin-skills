@@ -1,5 +1,7 @@
 """Offline unit tests for scan-theme-stamps.py."""
 import importlib.util
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -73,9 +75,11 @@ class ThemeStampScannerTests(unittest.TestCase):
         self.assertEqual('local-only', report['stamps'][0]['plugin'])
 
     def test_empty_surface_list_is_blocked(self):
-        (self.theme / 'assets/empty.css').write_text(
-            '/* @halo-contract plugin=PluginSearchWidget surface=,, contract=1.8.0 */')
-        self.assertEqual('blocked', scanner.scan_theme(self.theme, self.skills_root)['status'])
+        for surface in (',,', 'custom:', 'css-vars,custom:'):
+            with self.subTest(surface=surface):
+                (self.theme / 'assets/empty.css').write_text(
+                    f'/* @halo-contract plugin=PluginSearchWidget surface={surface} contract=1.8.0 */')
+                self.assertEqual('blocked', scanner.scan_theme(self.theme, self.skills_root)['status'])
 
     def test_static_manifest_not_executed_and_declaration_is_not_a_test(self):
         (self.theme / 'scripts').mkdir()
@@ -90,7 +94,70 @@ class ThemeStampScannerTests(unittest.TestCase):
         self.assertEqual('declared-only', report['matrix'][0]['evidenceStatus'])
         self.assertEqual('upgrade-available', report['matrix'][0]['baselineStatus'])
 
-    def test_matrix_record_join_and_marker_conflict(self):
+    def test_strict_coverage_requires_every_declared_surface(self):
+        (self.theme / 'docs').mkdir()
+        (self.theme / 'docs/插件适配契约.md').write_text(
+            '| Plugin | Surface | Contract version |\n|---|---|---|\n'
+            '| PluginSearchWidget | css-vars | 1.8.0 |\n'
+            '| PluginSearchWidget | template-tag | 1.8.0 |\n')
+        path = self.theme / 'assets/search.css'
+        stamp = '/* @halo-contract plugin=PluginSearchWidget surface=css-vars contract=1.8.0 */'
+        path.write_text(stamp)
+        report = scanner.scan_theme(self.theme, self.skills_root)
+        self.assertEqual('partial', report['status'])
+        self.assertEqual([], report['coverage']['missingStamps'])
+        self.assertEqual([{'plugin': 'PluginSearchWidget', 'surface': 'template-tag'}],
+                         report['coverage']['missingSurfaces'])
+        impact = scanner.scan_themes([self.theme], self.skills_root)['impactByPlugin']
+        self.assertEqual(['template-tag'], impact['PluginSearchWidget'][0]['missingSurfaces'])
+        cmd = [sys.executable, '-B', scanner.__file__, '--theme-dir', str(self.theme), '--require-coverage']
+        self.assertEqual(1, subprocess.run(cmd, capture_output=True).returncode)
+        path.write_text(stamp.replace('css-vars', 'css-vars,custom:template-tag'))
+        self.assertEqual('complete', scanner.scan_theme(self.theme, self.skills_root)['coverage']['status'])
+        self.assertEqual(0, subprocess.run(cmd, capture_output=True).returncode)
+
+    def test_matrix_sources_must_agree_even_without_stamps(self):
+        (self.theme / 'docs').mkdir()
+        (self.theme / 'scripts').mkdir()
+        table = ('| Plugin | Surface | Contract version |\n|---|---|---|\n'
+                 '| PluginSearchWidget | css-vars | 1.8.0 |\n')
+        path = self.theme / 'docs/插件适配契约.md'
+        path.write_text(table)
+        (self.theme / 'scripts/plugin-contracts.mjs').write_text(
+            'export const pluginContracts = [{plugin: "PluginSearchWidget", surface: "css-vars", '
+            'contractVersion: "1.7.0"}];')
+        for stamp in ('', '/* @halo-contract plugin=PluginSearchWidget surface=css-vars contract=1.7.0 */'):
+            with self.subTest(stamp=stamp):
+                (self.theme / 'assets/search.css').write_text(stamp)
+                report = scanner.scan_theme(self.theme, self.skills_root)
+                self.assertEqual('blocked', report['status'])
+                for detail in ('PluginSearchWidget/css-vars', '1.8.0', '1.7.0', '插件适配契约.md', 'plugin-contracts.mjs'):
+                    self.assertIn(detail, report['errors'][0])
+        path.write_text('# 历史快照\n' + table)
+        self.assertEqual([], scanner.scan_theme(self.theme, self.skills_root)['errors'])
+        path.write_text(table.replace('1.8.0', '1.7.0'))
+        self.assertEqual([], scanner.scan_theme(self.theme, self.skills_root)['errors'])
+
+    def test_matching_sources_preserve_all_required_hosts(self):
+        (self.theme / 'docs').mkdir()
+        table = ('| Plugin | Surface | Contract version | Hosts |\n|---|---|---|---|\n'
+                 '| PluginSearchWidget | css-vars | 1.8.0 | templates/post.html |\n')
+        (self.theme / 'docs/插件适配契约.md').write_text(table)
+        (self.theme / 'docs/plugin-adaptation.md').write_text(table.replace('post.html', 'page.html'))
+        marker = '<!-- plugin-contract: PluginSearchWidget; surface: css-vars; contract-version: 1.8.0 -->'
+        (self.theme / 'assets/search.css').write_text(
+            '/* @halo-contract plugin=PluginSearchWidget surface=css-vars contract=1.8.0 */')
+        (self.theme / 'templates/post.html').write_text(marker)
+        report = scanner.scan_theme(self.theme, self.skills_root)
+        self.assertEqual([], report['errors'])
+        self.assertEqual('partial', report['status'])
+        self.assertEqual(['templates/page.html'], report['matrix'][1]['missingHosts'])
+        (self.theme / 'templates/page.html').write_text(marker)
+        report = scanner.scan_theme(self.theme, self.skills_root)
+        self.assertEqual([], report['errors'])
+        self.assertEqual('complete', report['coverage']['status'])
+
+    def matrix_and_record(self):
         (self.theme / 'docs').mkdir()
         path = self.theme / 'docs/插件适配契约.md'
         table = ('| Plugin | Surface | Contract version | Tested version | Test record | Hosts | Scope | Exclusions |\n'
@@ -99,6 +166,30 @@ class ThemeStampScannerTests(unittest.TestCase):
                  '\n| ID | Plugin | Surface | Tested version | Kind | Result | Theme revision | Hosts | Scope | Exclusions | Date | Halo | Site | Inventory | Scenarios | Evidence |\n'
                  '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n')
         record = '| t1 | plugin-ncm | card | 1.0.1 | live | passed | abc | templates/post.html | cards | vip | 2026-12-01 | 2.27.4 | test | inv | enter | notes |\n'
+        return path, table, record
+
+    def test_explicit_no_exclusions_and_required_evidence_fields(self):
+        path, table, record = self.matrix_and_record()
+        linked = table.replace('— | —', '1.0.1 | t1').replace('vip', '—')
+        full = record.replace('vip', '—')
+        path.write_text(linked + full)
+        report = scanner.scan_theme(self.theme, self.skills_root)
+        self.assertEqual([], report['errors'])
+        self.assertEqual('same-version', report['matrix'][0]['evidenceStatus'])
+        path.write_text(table.replace('vip', '—') + full)
+        auto = scanner.scan_theme(self.theme, self.skills_root, theme_revision='abc')['matrix'][0]
+        self.assertTrue(auto['autoLinked'])
+        for invalid in (linked + record, linked.replace('Exclusions', 'Other') + full,
+                        (linked + full).replace('—', ''),
+                        linked.replace('Exclusions', 'Other', 1) + full,
+                        linked.replace('Exclusions | Date', 'Other | Date') + full,
+                        linked + full.replace('notes', '—')):
+            with self.subTest(invalid=invalid):
+                path.write_text(invalid)
+                self.assertEqual('blocked', scanner.scan_theme(self.theme, self.skills_root)['status'])
+
+    def test_matrix_record_join_and_marker_conflict(self):
+        path, table, record = self.matrix_and_record()
         path.write_text(table + record)
         page = self.theme / 'templates/post.html'
         marker = '<!-- plugin-contract: plugin-ncm; surface: card; contract-version: 1.0.1; status: confirmed -->'
