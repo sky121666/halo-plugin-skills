@@ -343,6 +343,58 @@ class ThemeStampScannerTests(unittest.TestCase):
         self.assertEqual('review', group['mode'])
         self.assertTrue(any('换页' in case['verify'] for case in group['checks']))
 
+    def comment_matrix(self, rows):
+        self.skills_root = self.theme / 'baselines'
+        plugin = self.skills_root / 'halo-plugin-comment-widget'
+        plugin.mkdir(parents=True)
+        (plugin / 'SOURCE.md').write_text(
+            'haloPluginId: PluginCommentWidget\nversion: 3.5.2\nsurfaces: template-tag, css-vars, permalink\n')
+        (self.theme / 'docs').mkdir()
+        (self.theme / 'docs/plugin-adaptation.md').write_text(
+            '| Plugin | Surface | Contract version |\n|---|---|---|\n' +
+            ''.join(f'| PluginCommentWidget | {name} | {version} |\n' for name, version in rows))
+
+    def test_targeted_rule_keeps_uncovered_interfaces_in_review(self):
+        self.comment_matrix([('post', '3.5.1'), ('page', '3.5.1')])
+        bindings = []
+        for scene, tags in [('post', ['template-tag', 'css-vars']), ('page', ['template-tag'])]:
+            name = 'templates/' + scene + '.html'
+            (self.theme / name).write_text('<halo:comment/>')
+            bindings.append(dict(plugin='PluginCommentWidget', surface=scene, interfaces=tags,
+                                 sources={name: '<halo:comment'}))
+        report = self.mapped(bindings)
+        self.assertEqual([], report['errors'])
+        group, = report['regressionPlan']
+        self.assertEqual('review', group['mode'])
+        self.assertEqual({'page': [], 'post': ['css-vars']},
+                         {c['surface']: c['uncoveredInterfaces'] for c in group['cases']})
+        self.assertEqual(['page', 'post'], group['checks'][0]['targets'])
+        self.assertTrue(any('亮暗' in c['verify'] for c in group['checks']))
+        self.assertTrue(all(c['targets'] == ['post'] for c in group['checks'][1:]))
+        self.assertNotIn('冷启动', str(group['checks']))
+        self.assertIn('css-vars', scanner.surface_reader.markdown({'demo': report}))
+
+    def test_unmapped_rows_match_only_registered_interfaces(self):
+        self.comment_matrix([('template-tag', '3.5.1'), ('css-vars', '3.2.0'), ('post-comments', '3.1.0')])
+        report = scanner.scan_theme(self.theme, self.skills_root)
+        self.assertEqual(0, report['coverage']['mappedCount'])
+        groups = {g['fromContract']: g for g in report['regressionPlan']}
+        self.assertEqual('targeted', groups['3.5.1']['mode'])
+        self.assertEqual(['template-tag'], groups['3.5.1']['cases'][0]['interfaces'])
+        self.assertIn('回复数', str(groups['3.5.1']['checks']))
+        self.assertIn('亮暗', str(groups['3.2.0']['checks']))
+        self.assertEqual([], groups['3.1.0']['cases'][0]['interfaces'])
+        self.assertEqual('review', groups['3.1.0']['mode'])
+
+    def test_multiple_exact_rules_collectively_cover_a_stamp(self):
+        group, = scanner.surface_reader.regression_plan([], [
+            dict(status='upgrade-available', plugin='plugin-ncm', contract='1.0.1', skillBaseline='1.0.2',
+                 surfaces=['js-api', 'script-injection'], file='player.js')
+        ], {'plugin-ncm': {'skill': 'halo-plugin-ncm'}})
+        self.assertEqual('targeted', group['mode'])
+        self.assertEqual(2, len(group['checks']))
+        self.assertEqual([], group['cases'][0]['uncoveredInterfaces'])
+
     def test_strict_checks_invalidate_on_failures_and_report_observed_version_separately(self):
         items = self.binding_example()
         initial = self.mapped(items)

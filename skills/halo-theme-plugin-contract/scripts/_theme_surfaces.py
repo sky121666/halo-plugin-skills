@@ -144,8 +144,9 @@ def regression_plan(rows, stamps, by_id):
         mapping = row.get('mapping', {})
         cases = groups.setdefault(key, {})
         scene = row['surface'].removeprefix('custom:')
+        direct = [scene] if scene in by_id[row['plugin']].get('surfaces', ()) else []
         case = cases.setdefault(('scene', scene), dict(
-            surface=scene, interfaces=mapping.get('interfaces', []),
+            surface=scene, interfaces=mapping.get('interfaces', direct),
             files=[], scope=row.get('scenario', row['surface']), checks=mapping.get('checks', []),
             checkStatus=mapping.get('checkStatus'), exclusions=row.get('exclusions'),
             testRecord=row.get('testRecord'), testedVersion=row.get('testedVersion')))
@@ -167,26 +168,32 @@ def regression_plan(rows, stamps, by_id):
         rule = rules.get(f'{pid}@{old}..{new}', {})
         affected = [case for _, case in sorted(cases.items())]
         checks = []
-        pending = list(affected)
+        covered = set()
         for task in rule.get('checks', []):
-            selected = [c for c in affected if set(task['interfaces']).intersection(c['interfaces'])]
+            tags = set(task['interfaces'])
+            selected = [c for c in affected if tags.intersection(c['interfaces'])]
             if selected:
                 checks.append(dict(verify=task['verify'], targets=[c['surface'] or c['files'][0] for c in selected]))
-                pending = [c for c in pending if c not in selected]
+                covered.update(tags)
         mode = rule.get('mode', 'review')
-        if mode == 'review':
-            pending = affected
+        pending = []
+        for case in affected:
+            case['uncoveredInterfaces'] = sorted(set(case['interfaces']) - covered)
+            # Explicit review rules cover the whole case. Otherwise only fill gaps.
+            remaining = case['interfaces'] if mode == 'review' else case['uncoveredInterfaces']
+            if remaining or not case['interfaces']:
+                pending.append((case['surface'] or case['files'][0], remaining))
         if pending:
             mode = 'review'
             checks.append(dict(verify='核对该版本跨度的发版说明和主题接口差异，逐项复核所列场景及排除项。',
-                               targets=[c['surface'] or c['files'][0] for c in pending]))
+                               targets=[name for name, _ in pending]))
             for tags, verify in (
                 ({'route', 'template', 'fragment'}, '核对入口、详情与返回路径，验证空数据和模板回退。'),
                 ({'finder', 'rss-finder', 'rest-api'}, '检查字段、分页、空值及不同权限下的只读结果。'),
                 ({'js-api', 'script-injection', 'template-tag'}, '冷启动并连续换页，检查挂载、清理和资源单实例。'),
                 ({'color-scheme', 'css-vars', 'code-dom'}, '验证亮暗主题、窄屏和长内容。'),
             ):
-                targets = [c['surface'] or c['files'][0] for c in pending if tags.intersection(c['interfaces'])]
+                targets = [name for name, remaining in pending if tags.intersection(remaining)]
                 if targets:
                     checks.append(dict(verify=verify, targets=targets))
         plan.append(dict(plugin=pid, fromContract=old, toBaseline=new, mode=mode,
@@ -235,9 +242,14 @@ def markdown(reports):
                           '', '依据为 ' + literal(group['reference']), ''])
             for case in group['cases']:
                 if case['surface']:
-                    lines.append('- ' + literal(case['surface']) + ' · ' + '、'.join(literal(p) for p in case['files']))
+                    files = '、'.join(literal(p) for p in case['files'])
+                    lines.append('- ' + literal(case['surface']) + (' · ' + files if files else ''))
                     if case.get('exclusions'):
                         lines.append('  - 原验证排除项 ' + literal(case['exclusions']))
+                if case['uncoveredInterfaces']:
+                    prefix = '  - ' if case['surface'] else '- ' + literal(case['files'][0]) + ' '
+                    lines.append(prefix + '需复核的接口 ' +
+                                 '、'.join(literal(tag) for tag in case['uncoveredInterfaces']))
             lines.append('')
             for check in group['checks']:
                 targets = check['targets']

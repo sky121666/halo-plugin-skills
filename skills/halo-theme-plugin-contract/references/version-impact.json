@@ -52,7 +52,7 @@
   "PluginCommentWidget@3.5.1..3.5.2": {
     "mode": "targeted",
     "checks": [
-      {"interfaces":["template-tag"],"verify":"逐宿主确认评论列表可读取。管理操作复测用获授权的专用样本验证可见回复数，无需重复回归配色。"}
+      {"interfaces":["template-tag"],"verify":"逐宿主确认评论列表可读取。管理操作复测用获授权的专用样本验证可见回复数。"}
     ]
   },
   "shiki@1.3.1..1.5.2": {
