@@ -105,9 +105,8 @@ jobs:
           if [ -n "${EXISTING_BRANCH}" ]; then
             echo "Reusing existing remote branch ${EXISTING_BRANCH} to preserve prior commits and resume Draft PR creation."
             git fetch origin "refs/heads/${EXISTING_BRANCH}:refs/remotes/origin/${EXISTING_BRANCH}"
-            git checkout -B "${EXISTING_BRANCH}" "origin/${EXISTING_BRANCH}"
             python3 - "${EXISTING_BRANCH}" <<'PY'
-          import json, re, sys
+          import json, re, subprocess, sys
           from pathlib import Path
           branch = sys.argv[1]
           m = re.match(r'^bot/(plugin|update)-(.+)-issue-\d+$', branch)
@@ -115,7 +114,8 @@ jobs:
           slug = m.group(2) if m else 'custom'
           skill = f'halo-plugin-{slug}'
           src = Path('skills') / skill / 'SOURCE.md'
-          fields = dict(re.findall(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', src.read_text(encoding='utf-8'), re.M)) if src.is_file() else {}
+          fields = dict(re.findall(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', subprocess.check_output(
+              ['git', 'show', f'origin/{branch}:{src}'], text=True), re.M))
           href = fields.get('historyReference', '')
           hm = re.search(r'references/history/([^/]+)/contract\.md', href)
           old_ver = hm.group(1) if hm else ''
@@ -135,33 +135,47 @@ jobs:
           PY
           else
             python3 scripts/github-issue-bot.py --mode approved --output-file /tmp/scaffold.json
-            ACTION=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json")).get("action", "scaffold"))')
-            if [ "${ACTION}" = "noop" ]; then
-              echo "No branch changes needed for approved issue (${ACTION})."
+          fi
+          ACTION=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["action"])')
+          if [ "$ACTION" = "noop" ]; then
+            exit 0
+          fi
+          if [ "$ACTION" = "update" ]; then
+            TARGET=$(python3 -c 'import json; u=json.load(open("/tmp/scaffold.json"))["update"]; print(u["pluginId"] + "@" + u["version"])')
+            python3 scripts/check-community-queue.py --repo "$GITHUB_REPOSITORY" --target "$TARGET" > /tmp/sync-plan.json
+            python3 - <<'PY'
+          import json
+          from pathlib import Path
+          plan = json.loads(Path('/tmp/sync-plan.json').read_text())['syncPlan']
+          if plan['alreadyOpen']:
+              key, prs = next(iter(plan['alreadyOpen'].items()))
+              links = ', '.join(pr['url'] for pr in prs)
+              result = {'action': 'noop', 'reason': 'already_open', 'comment': f'{key} 已有开放的追更 PR，沿用 {links}'}
+              Path('/tmp/scaffold.json').write_text(json.dumps(result, ensure_ascii=False))
+          PY
+          fi
+          if [ -z "${EXISTING_BRANCH}" ] && [ "$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["action"])')" != "noop" ]; then
+            BRANCH=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["branch"])')
+            if [ "${ACTION}" = "update" ]; then
+              SKILL=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["skill"])')
+              PID=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["pluginId"])')
+              OLD_VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["oldVersion"])')
+              VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["version"])')
+              COMMIT_MSG="chore(plugin): 预备 ${PID} ${OLD_VER} -> ${VER} 追更 Draft (#${ISSUE_NUMBER})"
             else
-              BRANCH=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["branch"])')
-              if [ "${ACTION}" = "update" ]; then
-                SKILL=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["skill"])')
-                PID=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["pluginId"])')
-                OLD_VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["oldVersion"])')
-                VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["version"])')
-                COMMIT_MSG="chore(plugin): 预备 ${PID} ${OLD_VER} -> ${VER} 追更 Draft (#${ISSUE_NUMBER})"
-              else
-                SKILL=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["skill"])')
-                PID=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["pluginId"])')
-                VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["version"])')
-                COMMIT_MSG="chore(plugin): 初始化 ${PID} ${VER} 契约脚手架 (#${ISSUE_NUMBER})"
-              fi
-
-              git config user.name "github-actions[bot]"
-              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git add README.md \
-                      skills/halo-plugin-adaptation-contract/SOURCE.md \
-                      skills/halo-plugin-adaptation-contract/references/plugin-skill-index.md \
-                      "skills/${SKILL}"
-              git commit -m "${COMMIT_MSG}"
-              git push -u origin "${BRANCH}" --force-with-lease
+              SKILL=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["skill"])')
+              PID=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["pluginId"])')
+              VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["version"])')
+              COMMIT_MSG="chore(plugin): 初始化 ${PID} ${VER} 契约脚手架 (#${ISSUE_NUMBER})"
             fi
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add README.md \
+                    skills/halo-plugin-adaptation-contract/SOURCE.md \
+                    skills/halo-plugin-adaptation-contract/references/plugin-skill-index.md \
+                    "skills/${SKILL}"
+            git commit -m "${COMMIT_MSG}"
+            git push -u origin "${BRANCH}"
           fi
 
       - name: Open Draft Pull Request & notify Issue
@@ -205,6 +219,7 @@ jobs:
                 : `feat(plugin): 新增 ${pluginId} ${version} 插件适配技能`;
               const bodyLines = isUpdate
                 ? [
+                    `<!-- halo-contract-update: ${pluginId}@${version} -->`,
                     `自动响应 #${issue_number} 预备的契约追更 Draft PR（\`skills/${skill}\`：\`${oldVer}\` → \`${version}\`）。`,
                     '',
                     '- 已自动归档旧基线快照至 `skills/' + skill + '/references/history/' + oldVer + '/`',

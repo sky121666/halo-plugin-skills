@@ -22,7 +22,7 @@ requirementsEvidence: https://github.com/Zyx-2012/plugin-online/blob/b8e9a172171
 pluginIdEvidence: https://github.com/Zyx-2012/plugin-online/blob/b8e9a1721716b7154280eb50199305e5c8207f74/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.0.5
-knowledgeRevision: 2026-09-22.1
+knowledgeRevision: 2026-12-12.1
 contentReviewedAt: 2026-09-22
 reviewScope: theme-facing contract and cited docs; selected manifest/source checks; no runtime tests
 applicability: exact-baseline-only

@@ -38,8 +38,14 @@ jobs:
           cat /tmp/security-report.json
 
       - name: Validate Halo plugin contract schemas & history snapshots
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py > /tmp/contract-report.json
+          DIFF_ARGS=()
+          if [[ -n "$BASE_SHA" && "$BASE_SHA" != "0000000000000000000000000000000000000000" ]]; then
+            DIFF_ARGS=(--diff-base "$BASE_SHA")
+          fi
+          python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py "${DIFF_ARGS[@]}" > /tmp/contract-report.json
           cat /tmp/contract-report.json
 
       - name: Run all offline unit test suites

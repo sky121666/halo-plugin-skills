@@ -24,7 +24,7 @@ requirementsEvidence: https://github.com/halo-sigs/plugin-umami/blob/196a36de74d
 pluginIdEvidence: https://github.com/halo-sigs/plugin-umami/blob/196a36de74da490436fec7e09edef65f47d6f4d2/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.5.0
-knowledgeRevision: 2026-12-08.1
+knowledgeRevision: 2026-12-12.1
 contentReviewedAt: 2026-12-08
 reviewScope: fixed manifest, release notes and theme-facing source; no runtime tests
 applicability: exact-baseline-only

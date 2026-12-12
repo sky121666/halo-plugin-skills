@@ -82,6 +82,8 @@ def check_repo(repo_root: Path):
         dirnames[:] = kept
         for fname in sorted(filenames):
             fpath = cur_path / fname
+            if fpath == root / '.git' and not fpath.is_symlink():
+                continue  # Linked worktree control file, never repository content.
             _scan_file(fpath, fpath.relative_to(root).as_posix())
 
     for rel in sorted(tracked - visited):

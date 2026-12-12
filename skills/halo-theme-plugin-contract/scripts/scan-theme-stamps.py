@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Offline scanner for @halo-contract stamps in Halo theme source files."""
 import argparse
+import importlib.util
 import json
 import os
 import re
 from pathlib import Path
+
+_spec = importlib.util.spec_from_file_location('theme_matrix', Path(__file__).with_name('_theme_matrix.py'))
+matrix_reader = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(matrix_reader)
 
 SCAN_EXTENSIONS = {
     '.html', '.htm', '.css', '.scss', '.sass', '.less',
@@ -12,7 +17,7 @@ SCAN_EXTENSIONS = {
 }
 SKIP_DIRS = {
     '.git', 'node_modules', 'dist', 'build', 'out', 'target',
-    '.gradle', '.next', '.nuxt', '.turbo', 'vendor', '__pycache__',
+    '.gradle', '.next', '.nuxt', '.turbo', 'vendor', '__pycache__', 'output', 'coverage',
 }
 
 THYMELEAF_STAMP_RE = re.compile(r'<!--/\*\s*@halo-contract\s+([\s\S]*?)\*/-->')
@@ -49,6 +54,7 @@ def load_skill_baselines(skills_root):
             'pluginId': pid,
             'baselineVersion': data.get('version', ''),
             'observedLatest': data.get('latestVersion', ''),
+            'knowledgeRevision': data.get('knowledgeRevision'),
             'requiresHalo': data.get('requiresHalo', ''),
             'surfaces': surfaces,
             'historyVersions': history_versions,
@@ -60,8 +66,7 @@ def load_skill_baselines(skills_root):
     return by_id, alias_to_id
 
 
-def extract_stamps_from_file(file_path, rel_path):
-    text = file_path.read_text(encoding='utf-8', errors='replace')
+def extract_stamps(text, rel_path):
     found = []
     for style, pattern in (
         ('thymeleaf', THYMELEAF_STAMP_RE),
@@ -82,7 +87,81 @@ def extract_stamps_from_file(file_path, rel_path):
     return found
 
 
-def scan_theme(theme_dir, skills_root):
+def extract_stamps_from_file(file_path, rel_path):
+    return extract_stamps(file_path.read_text(encoding='utf-8', errors='replace'), rel_path)
+
+
+def inspect_source(text, path, aliases, observed, native, errors):
+    # A literal reference is a hint, never evidence of a version or a successful test.
+    plugins = re.findall(r"""pluginFinder\.available\(\s*['"]([\w.-]+)['"]\s*\)|/plugins/([\w.-]+)/assets/""", text)
+    ids = {a or b for a, b in plugins}
+    if '<halo:comment' in text:
+        ids.add('PluginCommentWidget')
+    if '--halo-hyperlink-card-' in text:
+        ids.add('editor-hyperlink-card')
+    if 'shiki-code' in text:
+        ids.add('shiki')
+    for name in ('vote', 'lottery'):
+        if f'{name}-card' in text or f'{name}-block' in text:
+            ids.add(name)
+    if re.search(r'\bdata-(?:ncm|music)-card\b', text):
+        ids.add('plugin-ncm')
+    for pid in sorted(ids):
+        observed.setdefault(aliases.get(pid, pid), set()).add(path)
+    if not path.endswith(('.html', '.htm')):
+        return
+    for match in re.finditer(r'<!--\s*(plugin-contract\s*:.*?)-->', text, re.S):
+        fields = dict((k.strip(), v.strip()) for k, _, v in
+                      (part.partition(':') for part in match[1].split(';')))
+        pid = fields.get('plugin-contract')
+        version = fields.get('contract-version')
+        if not pid or not parse_semver(version):
+            errors.append(f'{path}: invalid plugin-contract marker')
+            continue
+        native.append(dict(file=path, plugin=aliases.get(pid, pid), surface=fields.get('surface'), contract=version))
+
+
+def coverage_report(matrix, stamps, observed, native, by_id, errors):
+    rows = [r for r in matrix if r['scope'] == 'current']
+    declared = {(r['plugin'], r['surface']): r for r in rows}
+    marked = {}
+    for marker in native:
+        key = marker['plugin'], marker['surface']
+        row = declared.get(key)
+        if row and (row['contract'] != marker['contract'] or
+                    (row['hosts'] and marker['file'] not in row['hosts'])):
+            errors.append(f'{marker["file"]}: plugin-contract disagrees with matrix for {key}')
+        elif not row and rows and marker['surface']:
+            errors.append(f'{marker["file"]}: missing matrix row for {key}')
+        marked.setdefault(key, set()).add(marker['file'])
+    shared = set()
+    for item in stamps:
+        if 'plugin' not in item:
+            continue
+        pid = item['plugin']
+        shared.add(pid)
+        for surface in item['surfaces']:
+            key = pid, surface.removeprefix('custom:')
+            row = declared.get(key)
+            if row and row['contract'] and item['contract'] != row['contract']:
+                errors.append(f'{item["file"]}: shared stamp disagrees with matrix for {key}')
+    for row in rows:
+        key = row['plugin'], row['surface']
+        row['missingHosts'] = sorted(set(row['hosts']) - marked.get(key, set()))
+    matrix_ids = {r['plugin'] for r in rows}
+    expected = matrix_ids | set(observed) | {m['plugin'] for m in native} | shared
+    indexed = shared & by_id.keys()
+    missing = expected - shared
+    incomplete = (missing or shared - indexed or any(r['missingHosts'] for r in rows)
+                  or (matrix_ids and expected - matrix_ids))
+    status = 'no-coverage' if not indexed else 'partial' if incomplete else 'complete'
+    return dict(status=status, observedPlugins=sorted(expected), indexedStamps=sorted(indexed),
+                missingStamps=sorted(missing), unindexedPlugins=sorted(expected - by_id.keys()),
+                missingMatrix=sorted(expected - matrix_ids), nativeMarkerCount=len(native),
+                sourceHints={pid: sorted(paths) for pid, paths in sorted(observed.items())})
+
+
+def scan_theme(theme_dir, skills_root, theme_revision=None):
     errors, warnings, stamps, upgrades = [], [], [], []
     if not theme_dir.is_dir():
         return {
@@ -94,6 +173,9 @@ def scan_theme(theme_dir, skills_root):
             'upgrades': [],
         }
     by_id, alias_to_id = load_skill_baselines(skills_root) if skills_root.is_dir() else ({}, {})
+    alias_to_id = matrix_reader.theme_aliases(theme_dir, alias_to_id, errors)
+    matrix = matrix_reader.load(theme_dir, by_id, alias_to_id, errors, theme_revision)
+    observed, native = {}, []
     scanned_files = 0
 
     for root, dirs, files in os.walk(theme_dir):
@@ -103,9 +185,13 @@ def scan_theme(theme_dir, skills_root):
             if ext not in SCAN_EXTENSIONS:
                 continue
             fpath = Path(root) / fname
-            scanned_files += 1
             rel_path = fpath.relative_to(theme_dir).as_posix()
-            for item in extract_stamps_from_file(fpath, rel_path):
+            if fpath.is_symlink() or rel_path.startswith(('templates/assets/', 'scripts/', 'tests/')) or '.test.' in fname:
+                continue
+            scanned_files += 1
+            text = fpath.read_text(encoding='utf-8', errors='replace')
+            inspect_source(text, rel_path, alias_to_id, observed, native, errors)
+            for item in extract_stamps(text, rel_path):
                 kv = item['fields']
                 loc = f"{rel_path}:{item['line']}"
                 if ext in {'.html', '.htm'} and item['commentStyle'] == 'html-comment':
@@ -191,7 +277,14 @@ def scan_theme(theme_dir, skills_root):
                     'status': status,
                 })
 
+    coverage = coverage_report(matrix, stamps, observed, native, by_id, errors)
+    active = [r for r in matrix if r['scope'] == 'current']
     summary = {
+        'matrixSurfaces': len(active),
+        'matrixUpgradeCount': sum(r['baselineStatus'] == 'upgrade-available' for r in active),
+        'evidenceCounts': {status: sum(r['evidenceStatus'] == status for r in active)
+                           for status in ('same-version', 'different-version', 'unlinked', 'declared-only',
+                                          'fixture-only', 'invalid')},
         'scannedFiles': scanned_files,
         'totalStamps': len(stamps),
         'upToDateCount': sum(1 for s in stamps if s.get('status') == 'up-to-date'),
@@ -199,9 +292,15 @@ def scan_theme(theme_dir, skills_root):
         'errorCount': len(errors),
         'warningCount': len(warnings),
     }
-    overall = 'blocked' if errors else ('upgrade-available' if upgrades else ('warning' if warnings else 'passed'))
+    overall = coverage['status']
+    if errors:
+        overall = 'blocked'
+    elif overall == 'complete':
+        overall = 'upgrade-available' if upgrades or summary['matrixUpgradeCount'] else 'warning' if warnings else 'passed'
     return {
         'status': overall,
+        'coverage': coverage,
+        'matrix': matrix,
         'summary': summary,
         'upgrades': upgrades,
         'stamps': stamps,
@@ -210,15 +309,55 @@ def scan_theme(theme_dir, skills_root):
     }
 
 
+def scan_themes(themes, skills_root):
+    """Project only portable theme names and observed interfaces into the reverse index."""
+    reports, impact = {}, {}
+    for theme in themes:
+        name = theme.name
+        if name in reports:
+            raise ValueError(f'duplicate theme directory name: {name}')
+        report = scan_theme(theme, skills_root)
+        reports[name] = report
+        for pid in report.get('coverage', {}).get('observedPlugins', []):
+            rows = [r for r in report['matrix'] if r['plugin'] == pid and r['scope'] == 'current']
+            stamps = [s for s in report['stamps'] if s.get('plugin') == pid]
+            impact.setdefault(pid, []).append({
+                'theme': name,
+                'surfaces': sorted({s for item in stamps for s in item['surfaces']} | {r['surface'] for r in rows}),
+                'contracts': sorted({r['contract'] for r in rows + stamps if r['contract']}),
+                'upgradeAvailable': any(r['baselineStatus'] == 'upgrade-available' for r in rows)
+                                    or any(s['status'] == 'upgrade-available' for s in stamps),
+                'hasSharedStamp': bool(stamps),
+                'registered': pid not in report['coverage']['unindexedPlugins'],
+            })
+    return {'themes': reports, 'impactByPlugin': impact}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--theme-dir', type=Path, required=True, help='Path to Halo theme repository root')
+    parser.add_argument('--theme-dir', type=Path, required=True, action='append', help='Theme root (repeat for reverse index)')
     parser.add_argument('--skills-root', type=Path, default=Path(__file__).resolve().parents[2],
                         help='Path to skills root containing halo-plugin-* directories')
+    parser.add_argument('--theme-revision', help='Exact theme build identifier in test records')
+    parser.add_argument('--require-coverage', action='store_true', help='Exit 1 on partial or absent coverage')
     args = parser.parse_args()
-    result = scan_theme(args.theme_dir.resolve(), args.skills_root.resolve())
+    themes = [d.resolve() for d in args.theme_dir]
+    if len(themes) > 1 and args.theme_revision:
+        parser.error('--theme-revision is only valid with a single theme')
+    try:
+        if len(themes) == 1:
+            result = scan_theme(themes[0], args.skills_root.resolve(), args.theme_revision)
+            reports = [result]
+        else:
+            result = scan_themes(themes, args.skills_root.resolve())
+            reports = list(result['themes'].values())
+    except (ValueError, OSError) as exc:
+        print(json.dumps({'status': 'blocked', 'errors': [str(exc)]}, ensure_ascii=False))
+        return 2
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    return 2 if result['errors'] else 0
+    if any(r['errors'] for r in reports):
+        return 2
+    return int(args.require_coverage and any(r['coverage']['status'] != 'complete' for r in reports))
 
 
 if __name__ == '__main__':

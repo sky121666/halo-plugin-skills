@@ -22,7 +22,7 @@ requirementsEvidence: https://github.com/Roozenlz/plugin-bilibili-bangumi/blob/8
 pluginIdEvidence: https://github.com/Roozenlz/plugin-bilibili-bangumi/blob/87bcd652b6947b5bfd33035191ae5777e113ed01/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.4.1
-knowledgeRevision: 2026-09-22.1
+knowledgeRevision: 2026-12-12.1
 contentReviewedAt: 2026-09-22
 reviewScope: theme-facing contract and cited docs; selected manifest/source checks; no runtime tests
 applicability: exact-baseline-only

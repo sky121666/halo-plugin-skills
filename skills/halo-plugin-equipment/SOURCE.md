@@ -23,7 +23,7 @@ requirementsEvidence: https://github.com/chengzhongxue/plugin-equipment/blob/cd2
 pluginIdEvidence: https://github.com/chengzhongxue/plugin-equipment/blob/cd2043cc3c7d299ca78e3021ee78a87a00d1fdd9/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.1.1
-knowledgeRevision: 2026-09-22.1
+knowledgeRevision: 2026-12-12.1
 contentReviewedAt: 2026-09-22
 reviewScope: theme-facing contract and cited docs; selected manifest/source checks; no runtime tests
 applicability: exact-baseline-only

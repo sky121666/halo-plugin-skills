@@ -464,6 +464,8 @@ def audit_repo(repo_root: Path, diff_base: str = '') -> dict:
         dirnames[:] = kept_dirs
         for fname in sorted(filenames):
             fpath = cur_path / fname
+            if fpath == root / '.git' and not fpath.is_symlink():
+                continue  # Linked worktree control file, never repository content.
             _audit_single_file(fpath, fpath.relative_to(root).as_posix())
 
     # Audit any Git-tracked files that were skipped during os.walk (e.g. inside __pycache__)

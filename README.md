@@ -161,6 +161,7 @@ python3 scripts/notify-upstream-changes.py --run --desktop
 
 # 8. 扫描社区待处理 Issue（contract-update / approved / plugin-request）与开放 Draft PR
 python3 scripts/check-community-queue.py --markdown
+python3 scripts/check-community-queue.py --target plugin-ncm@1.0.2
 
 # 9. 校验（或 --bump patch/minor）三份插件整包清单版本号一致性
 python3 scripts/bump-package-version.py --check
@@ -170,6 +171,10 @@ python3 scripts/detect-release-tags.py --before HEAD~1 --after HEAD
 ```
 
 ---
+
+共享扫描支持重复传入 `--theme-dir`，按规范插件 ID 输出 `impactByPlugin`。覆盖不完整时仍报告版本差异。CI 可加 `--require-coverage`，详见[矩阵与证据规则](skills/halo-theme-plugin-contract/references/matrix-schema.md)。
+
+同一插件版本下改动契约正文时，递增 `knowledgeRevision`。本地运行 `python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py --diff-base main`，包括尚未提交的修改。CI 对比 PR 基线或推送前的提交，保留旧标签。
 
 ## 自助上游追更与定时任务（BYO Agent）
 
@@ -212,13 +217,14 @@ python3 scripts/notify-upstream-changes.py --run --desktop --always
    - 若 `updatesCount === 0`、`errorCount === 0` 且社区队列 `actionableCount === 0`：输出一行简洁结论（检查时间与 `totalPlugins` 个已纳管插件均无新版本），不修改任何文件，立即结束。
    - 若 `updatesCount === 0` 且（`errorCount > 0` 或 `actionableCount > 0`）：不修改任何文件，明确列出每个失败插件（`pluginId`、`upstream`、`message`）及社区待办 Issue/Draft PR 后结束。
    - 若 `updatesCount > 0`：
+     - 以 `pluginId@upstreamVersion` 为唯一追更目标，建分支前和推送建 PR 前各查一次开放 PR。使用 `python3 scripts/check-community-queue.py --target <PluginId>@<X.Y.Z>`（多项重复传 `--target`）。仅处理 `syncPlan.pending`，对 `alreadyOpen` 报原链接，不重复开 PR 或覆盖分支。全部已覆盖时直接结束并保留异常及社区报告。每个目标在 PR 正文单独写 `<!-- halo-contract-update: PluginId@X.Y.Z -->`，替换为实际 ID 和版本。
      - 基于最新 `main` 切换到分支 `chore/upstream-sync-<YYYY-MM-DD>`（严禁向仓库写入本机绝对路径、私有域名、Token 或个人定时配置）。
      - 按 `sourceKind` 分别核查上游证据：
        - `github` 插件：核查 `releaseUrl`、`compareUrl`、`plugin.yaml`（`haloPluginId` 与 `requires`）及主题侧接口变更（路由、模板、Finder、CSS 变量、JS/REST API）。
        - `official-distribution` 插件（如 Halo 应用市场闭源发行，无 `compareUrl` 与 `sourceCommit`）：核查 `releaseUrl` 发版详情页、官方发行说明与文档页变化，并明确标注需人工复核的接口细节。
      - 将旧基线快照归档至 `skills/<skill>/references/history/<oldVer>/`（含 `SOURCE.md` 与 `contract.md`，历史 `SOURCE.md` 必须设置 `contractReference: contract.md` 且保留 `requiresHalo` / `requirementsEvidence`）。
      - 更新顶层 `SOURCE.md`（通用字段：`version`、`latestVersion`、`requiresHalo`、`requirementsEvidence`、`releaseNotes`、`lastChecked`、`contentReviewedAt`、`knowledgeRevision`、`historyReference`；仅 `github` 插件同步 `sourceRef` 与 `sourceCommit`）、`references/contract.md`、`plugin-skill-index.md` 与 `README.md` 基线表。
-     - 跑通全套 CI 门禁：`python3 scripts/repo-purity-check.py`、`python3 scripts/security-and-quality-audit.py --diff-base main`、`python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py`、`python3 scripts/bump-package-version.py --check`，以及全部 8 套离线单测（`scripts/test_repo_and_bot.py`、`scripts/test_check_upstream_releases.py`、`scripts/test_notify_upstream_changes.py`、`scripts/test_security_and_quality_audit.py`、`scripts/test_automation_tools.py`、`skills/halo-plugin-adaptation-contract/scripts/test_check_halo_contracts.py`、`skills/halo-theme-plugin-contract/scripts/test_scan_theme_stamps.py`、`skills/halo-plugin-skill-creator/scripts/test_scaffold_plugin_skill.py`），确保 `errors` 为空且单测全绿。
+     - 跑通全套 CI 门禁：`python3 scripts/repo-purity-check.py`、`python3 scripts/security-and-quality-audit.py --diff-base main`、`python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py --diff-base main`、`python3 scripts/bump-package-version.py --check`，以及全部 8 套离线单测（`scripts/test_repo_and_bot.py`、`scripts/test_check_upstream_releases.py`、`scripts/test_notify_upstream_changes.py`、`scripts/test_security_and_quality_audit.py`、`scripts/test_automation_tools.py`、`skills/halo-plugin-adaptation-contract/scripts/test_check_halo_contracts.py`、`skills/halo-theme-plugin-contract/scripts/test_scan_theme_stamps.py`、`skills/halo-plugin-skill-creator/scripts/test_scaffold_plugin_skill.py`），确保 `errors` 为空且单测全绿。
      - 在同步分支提交（格式：`docs(plugin): 同步 <PluginId> <newVer> 适配契约`）并推送分支创建 Draft PR（`gh pr create --draft`，如匹配对应 `contract-update` Issue 则附 `Closes #<id>`），**严禁自动合并 `main` 或自动打 Tag**（合入 `main` 后由 `auto-tag-on-merge.yml` 自动打 `<PluginId>@<newVer>` 标签）；最后用简洁表格汇报各插件的主题侧变更摘要、任何探测失败项及 Draft PR 链接，等待人工审核确认。
 ```
 
