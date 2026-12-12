@@ -18,3 +18,4 @@ description: "Halo 网抑云（plugin-ncm）插件契约：/music 多音源路�
 
 - 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。
 - v1.0.0 起 Thymeleaf Finder 由 ncmFinder 更名为 musicFinder（旧 ncmFinder 已移除），强制匿名或已发布 Showcase 只读查询；v0.1.x 升级至 v1.0.0 不自动迁移设置与绑号，且小播放器 player.enabled 默认关闭。
+- v1.0.2 起 NAS 源歌单／曲目在 Finder 中仅在已发布 Showcase 能唯一确定服务器时解析，否则必须改用 `trackOnServer` / `playlistOnServer` 或 `trackByRef` / `playlistByRef`；私有云盘 `CLOUD_TRACK` 引用须原样透传，不得当公开 `TRACK` 处理。
