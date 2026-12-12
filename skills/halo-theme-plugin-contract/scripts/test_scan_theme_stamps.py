@@ -60,6 +60,23 @@ class ThemeStampScannerTests(unittest.TestCase):
         page.write_text('/* @halo-contract plugin=missing surface=custom:x contract=1.0.0 */')
         self.assertEqual('no-coverage', scanner.scan_theme(self.theme, self.skills_root)['status'])
 
+    def test_theme_alias_without_shared_skill_is_reported_instead_of_crashing(self):
+        (self.theme / 'scripts').mkdir()
+        (self.theme / 'scripts/audit-plugin-inventory.mjs').write_text(
+            "export const THEME_PLUGIN_MANIFEST = Object.freeze([{id: 'local-only', aliases: ['local-alias']}]);")
+        (self.theme / 'assets/theme.css').write_text(
+            '/* @halo-contract plugin=local-alias surface=custom:local contract=1.0.0 */')
+        report = scanner.scan_theme(self.theme, self.skills_root)
+        self.assertEqual('no-coverage', report['status'])
+        self.assertEqual(['local-only'], report['coverage']['unindexedPlugins'])
+        self.assertEqual('unindexed-plugin', report['stamps'][0]['status'])
+        self.assertEqual('local-only', report['stamps'][0]['plugin'])
+
+    def test_empty_surface_list_is_blocked(self):
+        (self.theme / 'assets/empty.css').write_text(
+            '/* @halo-contract plugin=PluginSearchWidget surface=,, contract=1.8.0 */')
+        self.assertEqual('blocked', scanner.scan_theme(self.theme, self.skills_root)['status'])
+
     def test_static_manifest_not_executed_and_declaration_is_not_a_test(self):
         (self.theme / 'scripts').mkdir()
         (self.theme / 'scripts/plugin-contracts.mjs').write_text(

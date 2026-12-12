@@ -202,7 +202,8 @@ def scan_theme(theme_dir, skills_root, theme_revision=None):
                 raw_surface = kv.get('surface', '').strip()
                 raw_contract = kv.get('contract', '').strip()
 
-                if not raw_plugin or not raw_surface or not raw_contract:
+                surfaces = [s.strip() for s in raw_surface.split(',') if s.strip()]
+                if not raw_plugin or not surfaces or not raw_contract:
                     errors.append(f'{loc}: stamp requires plugin=<id> surface=<s1,s2> contract=<X.Y.Z>')
                     stamps.append({**item, 'status': 'invalid'})
                     continue
@@ -213,19 +214,18 @@ def scan_theme(theme_dir, skills_root, theme_revision=None):
                     stamps.append({**item, 'status': 'invalid'})
                     continue
 
-                surfaces = [s.strip() for s in raw_surface.split(',') if s.strip()]
-                canonical_id = alias_to_id.get(raw_plugin)
-                if canonical_id and canonical_id != raw_plugin:
+                canonical_id = alias_to_id.get(raw_plugin, raw_plugin)
+                if canonical_id != raw_plugin:
                     warnings.append(f'{loc}: plugin="{raw_plugin}" is an alias; use canonical "{canonical_id}"')
 
-                if not canonical_id:
+                if canonical_id not in by_id:
                     if by_id:
                         warnings.append(f'{loc}: plugin="{raw_plugin}" is not in the active shared skill index')
                     stamps.append({
                         'file': rel_path,
                         'line': item['line'],
                         'commentStyle': item['commentStyle'],
-                        'plugin': raw_plugin,
+                        'plugin': canonical_id,
                         'surfaces': surfaces,
                         'contract': raw_contract,
                         'status': 'unindexed-plugin',
