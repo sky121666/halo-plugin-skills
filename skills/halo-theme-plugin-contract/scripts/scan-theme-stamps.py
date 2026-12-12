@@ -10,6 +10,9 @@ from pathlib import Path
 _spec = importlib.util.spec_from_file_location('theme_matrix', Path(__file__).with_name('_theme_matrix.py'))
 matrix_reader = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(matrix_reader)
+_spec = importlib.util.spec_from_file_location('theme_surfaces', Path(__file__).with_name('_theme_surfaces.py'))
+surface_reader = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(surface_reader)
 
 SCAN_EXTENSIONS = {
     '.html', '.htm', '.css', '.scss', '.sass', '.less',
@@ -121,8 +124,7 @@ def inspect_source(text, path, aliases, observed, native, errors):
         native.append(dict(file=path, plugin=aliases.get(pid, pid), surface=fields.get('surface'), contract=version))
 
 
-def surface_key(plugin, surface):
-    return plugin, (surface or '').removeprefix('custom:')
+surface_key = surface_reader.surface_key
 
 
 def coverage_report(matrix, stamps, observed, native, by_id, errors):
@@ -149,6 +151,7 @@ def coverage_report(matrix, stamps, observed, native, by_id, errors):
         elif not entry and rows and marker['surface']:
             errors.append(f'{marker["file"]}: missing matrix row for {key}')
         marked.setdefault(key, set()).add(marker['file'])
+    mapped = {surface_key(r['plugin'], r['surface']) for r in rows if 'mapping' in r}
     stamped = set()
     for item in stamps:
         if 'plugin' not in item:
@@ -157,14 +160,16 @@ def coverage_report(matrix, stamps, observed, native, by_id, errors):
             key = surface_key(item['plugin'], surface)
             stamped.add(key)
             entry = declared.get(key)
-            if entry and entry['versions'] and item['contract'] not in entry['versions']:
+            # Mapped interfaces have already been checked within the selected files.
+            if key not in mapped and entry and entry['versions'] and item['contract'] not in entry['versions']:
                 errors.append(f'{item["file"]}: shared stamp disagrees with matrix for {key}')
     for row in rows:
         key = surface_key(row['plugin'], row['surface'])
         row['missingHosts'] = sorted(set(row['hosts']) - marked.get(key, set()))
     shared = {pid for pid, _ in stamped}
     matrix_ids = {pid for pid, _ in declared}
-    missing_surfaces = sorted(declared.keys() - stamped)
+    gaps = {surface_key(r['plugin'], r['surface']) for r in rows if r.get('mapping', {}).get('missingInterfaces')}
+    missing_surfaces = sorted((declared.keys() - mapped - stamped) | gaps)
     expected = matrix_ids | set(observed) | {m['plugin'] for m in native} | shared
     indexed = shared & by_id.keys()
     missing = expected - shared
@@ -172,6 +177,8 @@ def coverage_report(matrix, stamps, observed, native, by_id, errors):
                   or (matrix_ids and expected - matrix_ids))
     status = 'no-coverage' if not indexed else 'partial' if incomplete else 'complete'
     return dict(status=status, observedPlugins=sorted(expected), indexedStamps=sorted(indexed),
+                mappedCount=len(mapped), declaredCount=len(declared),
+                unmapped=[dict(plugin=pid, surface=surface) for pid, surface in sorted(declared.keys() - mapped)],
                 missingSurfaces=[dict(plugin=pid, surface=surface) for pid, surface in missing_surfaces],
                 missingStamps=sorted(missing), unindexedPlugins=sorted(expected - by_id.keys()),
                 missingMatrix=sorted(expected - matrix_ids), nativeMarkerCount=len(native),
@@ -192,6 +199,12 @@ def scan_theme(theme_dir, skills_root, theme_revision=None):
     by_id, alias_to_id = load_skill_baselines(skills_root) if skills_root.is_dir() else ({}, {})
     alias_to_id = matrix_reader.theme_aliases(theme_dir, alias_to_id, errors)
     matrix = matrix_reader.load(theme_dir, by_id, alias_to_id, errors, theme_revision)
+    bindings, checks = surface_reader.load(theme_dir, matrix, alias_to_id, by_id, errors)
+    wanted = {p for item, _, hosts in bindings.values() for p in hosts | item.get('sources', {}).keys()}
+    sources = {}
+    manifest = theme_dir / 'theme.yaml'
+    if 'theme.yaml' in wanted and manifest.is_file() and not manifest.is_symlink():
+        sources['theme.yaml'] = manifest.read_text(encoding='utf-8')
     observed, native = {}, []
     scanned_files = 0
 
@@ -207,6 +220,8 @@ def scan_theme(theme_dir, skills_root, theme_revision=None):
                 continue
             scanned_files += 1
             text = fpath.read_text(encoding='utf-8', errors='replace')
+            if rel_path in wanted:
+                sources[rel_path] = text
             inspect_source(text, rel_path, alias_to_id, observed, native, errors)
             for item in extract_stamps(text, rel_path):
                 kv = item['fields']
@@ -294,10 +309,17 @@ def scan_theme(theme_dir, skills_root, theme_revision=None):
                     'status': status,
                 })
 
+    surface_reader.bind(bindings, checks, sources, stamps, native, errors)
     coverage = coverage_report(matrix, stamps, observed, native, by_id, errors)
+    for r in matrix:
+        state = r.get('mapping', {}).get('checkStatus')
+        if state in ('failed', 'stale'):
+            warnings.append(f'{r["plugin"]}/{r["surface"]}: supplemental check {state}')
     active = [r for r in matrix if r['scope'] == 'current']
     summary = {
         'matrixSurfaces': len(active),
+        'supplementalCounts': {s: sum(r.get('mapping', {}).get('checkStatus', 'none') == s for r in active)
+                               for s in ('matched', 'none', 'stale', 'failed')},
         'matrixUpgradeCount': sum(r['baselineStatus'] == 'upgrade-available' for r in active),
         'evidenceCounts': {status: sum(r['evidenceStatus'] == status for r in active)
                            for status in ('same-version', 'different-version', 'unlinked', 'declared-only',
@@ -318,6 +340,9 @@ def scan_theme(theme_dir, skills_root, theme_revision=None):
         'status': overall,
         'coverage': coverage,
         'matrix': matrix,
+        'supplementalChecks': checks,
+        'regressionPlan': surface_reader.regression_plan(matrix, stamps, by_id),
+        'versionReview': surface_reader.version_review(active),
         'summary': summary,
         'upgrades': upgrades,
         'stamps': stamps,
@@ -345,6 +370,7 @@ def scan_themes(themes, skills_root):
                 'upgradeAvailable': any(r['baselineStatus'] == 'upgrade-available' for r in rows)
                                     or any(s['status'] == 'upgrade-available' for s in stamps),
                 'hasSharedStamp': bool(stamps),
+                'interfaces': sorted({i for r in rows for i in r.get('mapping', {}).get('interfaces', [])}),
                 'missingSurfaces': [s['surface'] for s in report['coverage']['missingSurfaces'] if s['plugin'] == pid],
                 'registered': pid not in report['coverage']['unindexedPlugins'],
             })
@@ -358,6 +384,9 @@ def main():
                         help='Path to skills root containing halo-plugin-* directories')
     parser.add_argument('--theme-revision', help='Exact theme build identifier in test records')
     parser.add_argument('--require-coverage', action='store_true', help='Exit 1 on partial or absent coverage')
+    parser.add_argument('--require-mapping', action='store_true', help='Require verified source bindings for every current scene')
+    parser.add_argument('--require-checks', action='store_true', help='Require current bindings and matching supplemental checks')
+    parser.add_argument('--regression-markdown', action='store_true', help='Print the version-specific checklist instead of JSON')
     args = parser.parse_args()
     themes = [d.resolve() for d in args.theme_dir]
     if len(themes) > 1 and args.theme_revision:
@@ -372,9 +401,18 @@ def main():
     except (ValueError, OSError) as exc:
         print(json.dumps({'status': 'blocked', 'errors': [str(exc)]}, ensure_ascii=False))
         return 2
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    if args.regression_markdown:
+        print(surface_reader.markdown({theme.name: report for theme, report in zip(themes, reports)}))
+    else:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     if any(r['errors'] for r in reports):
         return 2
+    if (args.require_mapping or args.require_checks) and any(
+            not r['coverage']['mappedCount'] or r['coverage']['unmapped'] for r in reports):
+        return 1
+    if args.require_checks and any(r['summary']['supplementalCounts']['matched'] != r['summary']['matrixSurfaces']
+                                   for r in reports):
+        return 1
     return int(args.require_coverage and any(r['coverage']['status'] != 'complete' for r in reports))
 
 

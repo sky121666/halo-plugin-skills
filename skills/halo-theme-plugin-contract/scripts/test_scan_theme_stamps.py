@@ -1,5 +1,6 @@
 """Offline unit tests for scan-theme-stamps.py."""
 import importlib.util
+import json
 import subprocess
 import sys
 import tempfile
@@ -217,6 +218,259 @@ class ThemeStampScannerTests(unittest.TestCase):
         path.write_text(table + record)
         page.write_text(marker.replace('1.0.1', '1.0.2'))
         self.assertEqual('blocked', report()['status'])
+
+    def binding_example(self):
+        (self.theme / 'docs').mkdir()
+        (self.theme / 'docs/plugin-adaptation.md').write_text(
+            '| Plugin | Surface | Contract version |\n|---|---|---|\n'
+            '| PluginSearchWidget | nav | 1.7.1 |\n'
+            '| PluginSearchWidget | footer | 1.7.1 |\n')
+        items = []
+        for scene in ('nav', 'footer'):
+            name = 'templates/' + scene + '.html'
+            (self.theme / name).write_text(
+                '<!--/* @halo-contract plugin=PluginSearchWidget surface=js-api contract=1.7.1 */-->\n'
+                '<button onclick="SearchWidget.open()">search</button>')
+            items.append(dict(plugin='PluginSearchWidget', surface=scene, interfaces=['js-api'],
+                              sources={name: 'SearchWidget.open()'}))
+        return items
+
+    def mapped(self, items, checks=None):
+        (self.theme / 'docs/plugin-surfaces.json').write_text(json.dumps({'bindings': items, 'checks': checks or {}}))
+        return scanner.scan_theme(self.theme, self.skills_root)
+
+    def test_mapping_is_scoped_to_scene_sources_and_all_required_interfaces(self):
+        items = self.binding_example()
+        items[0]['interfaces'].append('css-vars')
+        report = self.mapped(items)
+        self.assertEqual('partial', report['coverage']['status'])
+        self.assertEqual([dict(plugin='PluginSearchWidget', surface='nav')], report['coverage']['missingSurfaces'])
+        self.assertEqual(['css-vars'], report['matrix'][0]['mapping']['missingInterfaces'])
+        foot = self.theme / 'templates/footer.html'
+        foot.write_text(foot.read_text().replace('js-api', 'js-api,css-vars'))
+        self.assertEqual('partial', self.mapped(items)['coverage']['status'])
+        nav = self.theme / 'templates/nav.html'
+        nav.write_text(foot.read_text())
+        report = self.mapped(items)
+        self.assertEqual('complete', report['coverage']['status'])
+        self.assertEqual('unlinked', report['matrix'][0]['evidenceStatus'])
+        nav.write_text(nav.read_text().replace('1.7.1', '1.8.0'))
+        self.assertEqual('blocked', self.mapped(items)['status'])
+
+    def test_bad_binding_does_not_read_other_files_or_create_coverage(self):
+        items = self.binding_example()
+        for patch in (dict(surface='missing'), dict(interfaces=['css_typo']), dict(interfaces=[]),
+                      dict(sources={'../external.js': 'ok'}), dict(sources={'templates/nav.html': 'absent'}),
+                      dict(sources={}), dict(checks=['missing'])):
+            with self.subTest(patch=patch):
+                self.assertEqual('blocked', self.mapped([{**items[0], **patch}])['status'])
+        self.assertEqual('blocked', self.mapped(items + items)['status'])
+
+    def test_custom_prefix_cannot_hide_duplicate_or_unmapped_rows(self):
+        items = self.binding_example()
+        path = self.theme / 'docs/plugin-adaptation.md'
+        original = path.read_text()
+        path.write_text(original + '| PluginSearchWidget | custom:nav | 1.7.1 |\n')
+        self.assertEqual('blocked', self.mapped(items)['status'])
+        path.write_text(original)
+        (self.theme / 'docs/插件适配契约.md').write_text(
+            '| Plugin | Surface | Contract version |\n|---|---|---|\n'
+            '| PluginSearchWidget | custom:nav | 1.7.1 |\n')
+        report = self.mapped(items)
+        self.assertEqual([], report['errors'])
+        self.assertEqual(2, report['coverage']['mappedCount'])
+        self.assertTrue(all('mapping' in row for row in report['matrix']))
+        self.assertEqual(2, len(report['regressionPlan'][0]['cases']))
+        self.assertEqual('blocked', self.mapped(items + [dict(items[0], surface='custom:nav')])['status'])
+
+    def test_same_interface_at_another_version_is_scoped_to_its_bound_files(self):
+        items = self.binding_example()
+        path = self.theme / 'docs/plugin-adaptation.md'
+        path.write_text(path.read_text().replace('| nav |', '| js-api |').replace('footer | 1.7.1', 'footer | 1.8.0'))
+        items[0]['surface'] = 'js-api'
+        foot = self.theme / 'templates/footer.html'
+        foot.write_text(foot.read_text().replace('1.7.1', '1.8.0'))
+        report = self.mapped(items)
+        self.assertEqual([], report['errors'])
+        self.assertEqual('complete', report['coverage']['status'])
+        foot.write_text(foot.read_text() + '/* @halo-contract plugin=PluginSearchWidget surface=custom:footer contract=1.7.1 */')
+        self.assertEqual('blocked', self.mapped(items)['status'])
+
+    def test_unknown_version_stays_unknown_and_in_review(self):
+        (self.theme / 'docs').mkdir()
+        (self.theme / 'docs/plugin-adaptation.md').write_text(
+            '| Plugin | Static-only surface | Surface IDs |\n|---|---|---|\n'
+            '| PluginSearchWidget | search | nav |\n')
+        (self.theme / 'assets/search.css').write_text('/* @halo-contract plugin=PluginSearchWidget surface=css-vars contract=1.8.0 */')
+        report = self.mapped([dict(plugin='PluginSearchWidget', surface='nav', interfaces=['css-vars'],
+                                   sources={'assets/search.css': 'css-vars'})])
+        self.assertIsNone(report['matrix'][0]['contract'])
+        self.assertEqual('unknown-contract', report['versionReview'][0]['reason'])
+
+    def test_recorded_observations_are_bound_to_inputs_and_never_promote_live_tests(self):
+        items = self.binding_example()
+        before = self.mapped(items)
+        items[0].update(checkedDigest=before['matrix'][0]['mapping']['digest'], checks=['render'])
+        checks = {'render': dict(kind='render', result='passed', date='2026-12-13',
+                                 scope='public navigation', evidence='rendered button', exclusions='interaction')}
+        first = self.mapped(items, checks)
+        self.assertEqual('matched', first['matrix'][0]['mapping']['checkStatus'])
+        self.assertEqual('unlinked', first['matrix'][0]['evidenceStatus'])
+        with (self.theme / 'templates/nav.html').open('a') as f:
+            f.write('<!-- changed -->')
+        self.assertEqual('stale', self.mapped(items, checks)['matrix'][0]['mapping']['checkStatus'])
+        checks['render']['kind'] = 'live'
+        self.assertEqual('blocked', self.mapped(items, checks)['status'])
+
+    def test_upgrade_plan_groups_exact_intervals_and_preserves_unreviewed_versions(self):
+        items = self.binding_example()
+        # Keep this pair fixed even when the repository advances to a later release.
+        self.skills_root = self.theme / 'baselines'
+        plugin = self.skills_root / 'halo-plugin-search-widget'
+        plugin.mkdir(parents=True)
+        (plugin / 'SOURCE.md').write_text('haloPluginId: PluginSearchWidget\nversion: 1.8.0\nsurfaces: js-api, css-vars\n')
+        report = self.mapped(items)
+        plan = report['regressionPlan']
+        self.assertEqual(1, len(plan))
+        self.assertEqual(['footer', 'nav'], [case['surface'] for case in plan[0]['cases']])
+        self.assertIn('焦点', str(plan[0]['checks']))
+        self.assertEqual('1.7.1', plan[0]['fromContract'])
+        root = self.theme / 'docs/plugin-adaptation.md'
+        root.write_text(root.read_text().replace('1.7.1', '1.2.3'))
+        for path in (self.theme / 'templates').glob('*.html'):
+            path.write_text(path.read_text().replace('1.7.1', '1.2.3'))
+        group = self.mapped(items)['regressionPlan'][0]
+        self.assertEqual('review', group['mode'])
+        self.assertTrue(any('换页' in case['verify'] for case in group['checks']))
+
+    def comment_matrix(self, rows):
+        self.skills_root = self.theme / 'baselines'
+        plugin = self.skills_root / 'halo-plugin-comment-widget'
+        plugin.mkdir(parents=True)
+        (plugin / 'SOURCE.md').write_text(
+            'haloPluginId: PluginCommentWidget\nversion: 3.5.2\nsurfaces: template-tag, css-vars, permalink\n')
+        (self.theme / 'docs').mkdir()
+        (self.theme / 'docs/plugin-adaptation.md').write_text(
+            '| Plugin | Surface | Contract version |\n|---|---|---|\n' +
+            ''.join(f'| PluginCommentWidget | {name} | {version} |\n' for name, version in rows))
+
+    def test_targeted_rule_keeps_uncovered_interfaces_in_review(self):
+        self.comment_matrix([('post', '3.5.1'), ('page', '3.5.1')])
+        bindings = []
+        for scene, tags in [('post', ['template-tag', 'css-vars']), ('page', ['template-tag'])]:
+            name = 'templates/' + scene + '.html'
+            (self.theme / name).write_text('<halo:comment/>')
+            bindings.append(dict(plugin='PluginCommentWidget', surface=scene, interfaces=tags,
+                                 sources={name: '<halo:comment'}))
+        report = self.mapped(bindings)
+        self.assertEqual([], report['errors'])
+        group, = report['regressionPlan']
+        self.assertEqual('review', group['mode'])
+        self.assertEqual({'page': [], 'post': ['css-vars']},
+                         {c['surface']: c['uncoveredInterfaces'] for c in group['cases']})
+        self.assertEqual(['page', 'post'], group['checks'][0]['targets'])
+        self.assertTrue(any('亮暗' in c['verify'] for c in group['checks']))
+        self.assertTrue(all(c['targets'] == ['post'] for c in group['checks'][1:]))
+        self.assertNotIn('冷启动', str(group['checks']))
+        self.assertIn('css-vars', scanner.surface_reader.markdown({'demo': report}))
+
+    def test_unmapped_rows_match_only_registered_interfaces(self):
+        self.comment_matrix([('template-tag', '3.5.1'), ('css-vars', '3.2.0'), ('post-comments', '3.1.0')])
+        report = scanner.scan_theme(self.theme, self.skills_root)
+        self.assertEqual(0, report['coverage']['mappedCount'])
+        groups = {g['fromContract']: g for g in report['regressionPlan']}
+        self.assertEqual('targeted', groups['3.5.1']['mode'])
+        self.assertEqual(['template-tag'], groups['3.5.1']['cases'][0]['interfaces'])
+        self.assertIn('回复数', str(groups['3.5.1']['checks']))
+        self.assertIn('亮暗', str(groups['3.2.0']['checks']))
+        self.assertEqual([], groups['3.1.0']['cases'][0]['interfaces'])
+        self.assertEqual('review', groups['3.1.0']['mode'])
+
+    def test_multiple_exact_rules_collectively_cover_a_stamp(self):
+        group, = scanner.surface_reader.regression_plan([], [
+            dict(status='upgrade-available', plugin='plugin-ncm', contract='1.0.1', skillBaseline='1.0.2',
+                 surfaces=['js-api', 'script-injection'], file='player.js')
+        ], {'plugin-ncm': {'skill': 'halo-plugin-ncm'}})
+        self.assertEqual('targeted', group['mode'])
+        self.assertEqual(2, len(group['checks']))
+        self.assertEqual([], group['cases'][0]['uncoveredInterfaces'])
+
+    def test_strict_checks_invalidate_on_failures_and_report_observed_version_separately(self):
+        items = self.binding_example()
+        initial = self.mapped(items)
+        checks = {'c1': dict(kind='browser', result='passed', date='2026-12-13', scope='open',
+                             evidence='rendered', assetVersion='9.9.9', exclusions='submit')}
+        cmd = [sys.executable, '-B', scanner.__file__, '--theme-dir', str(self.theme), '--require-checks']
+        self.assertEqual(1, subprocess.run(cmd, capture_output=True).returncode)
+        for item, row in zip(items, initial['matrix']):
+            item.update(checkedDigest=row['mapping']['digest'], checks=['c1'])
+        report = self.mapped(items, checks)
+        self.assertEqual(0, subprocess.run(cmd, capture_output=True).returncode)
+        self.assertEqual('asset-differs', report['versionReview'][0]['reason'])
+        self.assertNotIn('testedVersion', report['matrix'][0])
+        checks['c1']['result'] = 'failed'
+        self.assertEqual(2, self.mapped(items, checks)['summary']['supplementalCounts']['failed'])
+        self.assertEqual(1, subprocess.run(cmd, capture_output=True).returncode)
+
+    def test_multi_host_binding_requires_each_host_and_never_borrows_another_version(self):
+        items = self.binding_example()
+        table = ('| Plugin | Surface | Contract version | Hosts |\n|---|---|---|---|\n'
+                 '| PluginSearchWidget | nav | 1.7.1 | templates/nav.html;templates/footer.html |\n')
+        (self.theme / 'docs/plugin-adaptation.md').write_text(table)
+        marker = '<!-- plugin-contract: PluginSearchWidget; surface: nav; contract-version: 1.7.1 -->'
+        for path in (self.theme / 'templates').glob('*.html'):
+            path.write_text(marker + path.read_text())
+        items[0].pop('sources')
+        self.assertEqual('complete', self.mapped(items[:1])['coverage']['status'])
+        footer = self.theme / 'templates/footer.html'
+        footer.write_text(marker)
+        self.assertEqual('partial', self.mapped(items[:1])['coverage']['status'])
+        footer.write_text('')
+        self.assertEqual('blocked', self.mapped(items[:1])['status'])
+
+    def test_stamp_only_deltas_markdown_and_source_boundaries(self):
+        path = self.theme / 'assets/search.css'
+        path.write_text('/* @halo-contract plugin=PluginSearchWidget surface=css-vars contract=1.0.0 */\n'
+                        '/* @halo-contract plugin=PluginSearchWidget surface=js-api contract=1.0.0 */')
+        report = scanner.scan_theme(self.theme, self.skills_root)
+        group, = report['regressionPlan']
+        case, = group['cases']
+        self.assertEqual(['css-vars', 'js-api'], case['interfaces'])
+        text = scanner.surface_reader.markdown({'<sample>': report})
+        self.assertIn('&lt;sample&gt;', text)
+        self.assertIn('assets/search.css', text)
+        self.assertNotIn(str(self.theme), text)
+        items = self.binding_example()
+        (self.theme / 'assets/link.js').symlink_to(self.theme / 'templates/nav.html')
+        items[0]['sources'] = {'assets/link.js': 'SearchWidget.open()'}
+        self.assertEqual('blocked', self.mapped(items)['status'])
+
+    def test_impact_rules_only_name_known_interfaces_and_explicit_version_pairs(self):
+        index, _ = scanner.load_skill_baselines(self.skills_root)
+        reader = scanner.surface_reader
+        path = Path(reader.__file__).parents[1] / 'references/version-impact.json'
+        rules = json.loads(path.read_text(), object_pairs_hook=reader._unique)
+        for key, rule in rules.items():
+            pid, versions = key.split('@')
+            before, after = versions.split('..')
+            self.assertLess(scanner.parse_semver(before), scanner.parse_semver(after))
+            self.assertIn(rule['mode'], ('review', 'targeted'))
+            self.assertTrue(rule['checks'])
+            for check in rule['checks']:
+                self.assertTrue(check['verify'].strip())
+                self.assertTrue(check['interfaces'])
+                self.assertFalse(set(check['interfaces']) - set(index[pid]['surfaces']))
+
+    def test_mapping_gate_is_separate_from_stamp_and_test_coverage(self):
+        items = self.binding_example()
+        cmd = [sys.executable, '-B', scanner.__file__, '--theme-dir', str(self.theme), '--require-mapping']
+        self.mapped(items[:1])
+        self.assertEqual(1, subprocess.run(cmd, capture_output=True).returncode)
+        self.mapped(items)
+        self.assertEqual(0, subprocess.run(cmd, capture_output=True).returncode)
+        (self.theme / 'templates/nav.html').write_text('SearchWidget.open()')
+        self.assertEqual('partial', self.mapped(items)['coverage']['status'])
+        self.assertEqual(0, subprocess.run(cmd, capture_output=True).returncode)
 
     def test_historical_matrix_does_not_claim_coverage(self):
         (self.theme / 'docs').mkdir()
