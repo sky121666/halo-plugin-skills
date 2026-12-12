@@ -7,6 +7,10 @@ import re
 from pathlib import Path
 
 
+def surface_key(plugin, surface):
+    return plugin, (surface or '').removeprefix('custom:')
+
+
 def _unique(pairs):
     result = {}
     for key, value in pairs:
@@ -52,14 +56,14 @@ def load(theme, rows, aliases, by_id, errors):
         current = {}
         for row in rows:
             if row['scope'] == 'current':
-                current.setdefault((row['plugin'], row['surface']), []).append(row)
+                current.setdefault(surface_key(row['plugin'], row['surface']), []).append(row)
         bindings = {}
         for item in data['bindings']:
             if (not isinstance(item, dict) or set(item) - {'plugin', 'surface', 'interfaces', 'sources', 'checks', 'checkedDigest'}
                     or not _strings([item.get('plugin'), item.get('surface')])):
                 raise ValueError('invalid binding')
             pid = aliases.get(item['plugin'], item['plugin'])
-            key = pid, item['surface']
+            key = surface_key(pid, item['surface'])
             if key not in current or key in bindings:
                 raise ValueError(f'unknown or duplicate current scene {key}')
             tags = item.get('interfaces')
@@ -86,7 +90,7 @@ def load(theme, rows, aliases, by_id, errors):
 
 
 def bind(bindings, checks, sources, stamps, native, errors):
-    markers = {(m['plugin'], m['surface'], m['file']) for m in native}
+    markers = {(*surface_key(m['plugin'], m['surface']), m['file']) for m in native}
     for (pid, scene), (item, rows, hosts) in bindings.items():
         anchors = item.get('sources', {})
         paths = sorted(hosts | anchors.keys())
@@ -139,8 +143,9 @@ def regression_plan(rows, stamps, by_id):
         key = row['plugin'], row['contract'], row['skillBaseline']
         mapping = row.get('mapping', {})
         cases = groups.setdefault(key, {})
-        case = cases.setdefault(('scene', row['surface']), dict(
-            surface=row['surface'], interfaces=mapping.get('interfaces', []),
+        scene = row['surface'].removeprefix('custom:')
+        case = cases.setdefault(('scene', scene), dict(
+            surface=scene, interfaces=mapping.get('interfaces', []),
             files=[], scope=row.get('scenario', row['surface']), checks=mapping.get('checks', []),
             checkStatus=mapping.get('checkStatus'), exclusions=row.get('exclusions'),
             testRecord=row.get('testRecord'), testedVersion=row.get('testedVersion')))

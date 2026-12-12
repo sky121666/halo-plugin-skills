@@ -124,8 +124,7 @@ def inspect_source(text, path, aliases, observed, native, errors):
         native.append(dict(file=path, plugin=aliases.get(pid, pid), surface=fields.get('surface'), contract=version))
 
 
-def surface_key(plugin, surface):
-    return plugin, (surface or '').removeprefix('custom:')
+surface_key = surface_reader.surface_key
 
 
 def coverage_report(matrix, stamps, observed, native, by_id, errors):

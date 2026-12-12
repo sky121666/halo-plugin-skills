@@ -266,6 +266,23 @@ class ThemeStampScannerTests(unittest.TestCase):
                 self.assertEqual('blocked', self.mapped([{**items[0], **patch}])['status'])
         self.assertEqual('blocked', self.mapped(items + items)['status'])
 
+    def test_custom_prefix_cannot_hide_duplicate_or_unmapped_rows(self):
+        items = self.binding_example()
+        path = self.theme / 'docs/plugin-adaptation.md'
+        original = path.read_text()
+        path.write_text(original + '| PluginSearchWidget | custom:nav | 1.7.1 |\n')
+        self.assertEqual('blocked', self.mapped(items)['status'])
+        path.write_text(original)
+        (self.theme / 'docs/插件适配契约.md').write_text(
+            '| Plugin | Surface | Contract version |\n|---|---|---|\n'
+            '| PluginSearchWidget | custom:nav | 1.7.1 |\n')
+        report = self.mapped(items)
+        self.assertEqual([], report['errors'])
+        self.assertEqual(2, report['coverage']['mappedCount'])
+        self.assertTrue(all('mapping' in row for row in report['matrix']))
+        self.assertEqual(2, len(report['regressionPlan'][0]['cases']))
+        self.assertEqual('blocked', self.mapped(items + [dict(items[0], surface='custom:nav')])['status'])
+
     def test_same_interface_at_another_version_is_scoped_to_its_bound_files(self):
         items = self.binding_example()
         path = self.theme / 'docs/plugin-adaptation.md'

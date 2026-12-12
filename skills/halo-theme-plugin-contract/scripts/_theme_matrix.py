@@ -187,9 +187,10 @@ def load(theme, by_id, aliases, errors, revision):
                     or (not row.get('Static') and not VERSION.fullmatch(version))):
                 errors.append(f'{source}: invalid plugin, surface or contract version for {pid}')
                 continue
-            if (pid, surface) in seen:
+            key = pid, surface.removeprefix('custom:')
+            if key in seen:
                 errors.append(f'{source}: duplicate surface {pid}/{surface}')
-            seen.add((pid, surface))
+            seen.add(key)
             meta = by_id.get(pid, {})
             base = meta.get('baselineVersion')
             status = 'version-unknown' if base else 'unindexed-plugin'
