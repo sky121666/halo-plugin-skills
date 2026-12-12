@@ -23,7 +23,7 @@ requirementsEvidence: https://github.com/chengzhongxue/plugin-friends/blob/edb65
 pluginIdEvidence: https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.4.6
-knowledgeRevision: 2026-09-22.1
+knowledgeRevision: 2026-12-12.1
 contentReviewedAt: 2026-09-22
 reviewScope: theme-facing contract and cited docs; selected manifest/source checks; no runtime tests
 applicability: exact-baseline-only

@@ -25,7 +25,7 @@ requirementsEvidence: https://github.com/halo-sigs/plugin-shiki/blob/e55db72bf60
 pluginIdEvidence: https://github.com/halo-sigs/plugin-shiki/blob/e55db72bf60c97338c97704dcf704cb4200f116f/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.5.2
-knowledgeRevision: 2026-12-08.1
+knowledgeRevision: 2026-12-12.1
 contentReviewedAt: 2026-12-08
 reviewScope: fixed manifest, v1.5.1..v1.5.2 diff, packages module relocation and rewritten line-mark documentation; no runtime tests
 applicability: exact-baseline-only

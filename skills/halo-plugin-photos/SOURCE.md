@@ -24,7 +24,7 @@ requirementsEvidence: https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf3
 pluginIdEvidence: https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 2.1.2
-knowledgeRevision: 2026-09-22.1
+knowledgeRevision: 2026-12-12.1
 contentReviewedAt: 2026-09-22
 reviewScope: theme-facing contract and cited docs; selected manifest/source checks; no runtime tests
 applicability: exact-baseline-only

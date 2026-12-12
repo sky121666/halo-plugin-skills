@@ -23,7 +23,7 @@ requirementsEvidence: https://github.com/chengzhongxue/link-submit/blob/3a630b91
 pluginIdEvidence: https://github.com/chengzhongxue/link-submit/blob/3a630b91323dbe0a4d3cd96802f6705c178df232/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.0.7
-knowledgeRevision: 2026-09-22.1
+knowledgeRevision: 2026-12-12.1
 contentReviewedAt: 2026-09-22
 reviewScope: theme-facing contract and cited docs; selected manifest/source checks; no runtime tests
 applicability: exact-baseline-only

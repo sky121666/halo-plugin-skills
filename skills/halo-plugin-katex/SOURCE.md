@@ -24,7 +24,7 @@ requirementsEvidence: https://github.com/halo-sigs/plugin-katex/blob/07c18d120c4
 pluginIdEvidence: https://github.com/halo-sigs/plugin-katex/blob/07c18d120c43dd680390aebe112bd7c6a9565278/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 3.0.0
-knowledgeRevision: 2026-12-08.1
+knowledgeRevision: 2026-12-12.1
 contentReviewedAt: 2026-12-08
 reviewScope: fixed manifest, release notes and theme-facing source; no runtime tests
 applicability: exact-baseline-only

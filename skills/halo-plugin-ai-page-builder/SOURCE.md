@@ -24,7 +24,7 @@ requirementsEvidence: https://github.com/halo-dev/plugin-ai-page-builder/blob/e7
 pluginIdEvidence: https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.2.1
-knowledgeRevision: 2026-12-08.1
+knowledgeRevision: 2026-12-12.1
 contentReviewedAt: 2026-12-08
 reviewScope: fixed manifest, release notes and theme-facing source; no runtime tests
 applicability: exact-baseline-only

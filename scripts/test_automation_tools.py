@@ -350,5 +350,33 @@ class CommunityQueueAndPackageVersionTests(unittest.TestCase):
             self.assertEqual([], report['errors'])
 
 
+class SyncQueueTests(unittest.TestCase):
+    def test_same_target_across_days_issues_and_batch_pr(self):
+        def pull(number, title, body='', repo='owner/repo', base='main'):
+            return dict(number=number, title=title, body=body, draft=number % 2 == 0,
+                        html_url=f'https://github.com/owner/repo/pull/{number}',
+                        head={'ref': f'chore/upstream-sync-2026-12-{number:02}', 'repo': {'full_name': repo}},
+                        base={'ref': base})
+        http = mock.Mock()
+        pulls = [
+            pull(1, 'docs(plugin): 同步 PluginFeed 1.5.0 适配契约'),
+            pull(2, 'docs(plugin): 更新 plugin-ncm 1.0.1 -> 1.0.2 适配契约'),
+            pull(3, 'multiple', '<!-- halo-contract-update: plugin-ncm@1.0.2 -->\n<!-- halo-contract-update: PluginPhotos@2.1.2 -->'),
+            pull(4, 'docs(plugin): 同步 PluginFeed 1.5.1 适配契约', repo='fork/repo'),
+            pull(5, 'docs(plugin): 同步 PluginFeed 1.5.1 适配契约', base='other'),
+            pull(6, 'docs(plugin): 同步 PluginFeed 1.5.1-beta 适配契约'),
+        ]
+        http.http_get.side_effect = [(200, '[]'), (200, json.dumps([pull(7, 'unrelated')]*100)), (200, json.dumps(pulls))]
+        report = queue_mod.fetch_community_queue('owner/repo', http_safe=http, gh_token='test')
+        self.assertIn('page=2', http.http_get.call_args.args[0])
+        self.assertEqual([1], [p['number'] for p in report['openSyncs']['PluginFeed@1.5.0']])
+        self.assertEqual([2, 3], [p['number'] for p in report['openSyncs']['plugin-ncm@1.0.2']])
+        plan = queue_mod.sync_plan(report, ['PluginFeed@1.5.1', 'PluginFeed@1.5.0', 'PluginPhotos@2.1.2', 'PluginFeed@1.5.1'])
+        self.assertEqual(['PluginFeed@1.5.1'], plan['pending'])
+        self.assertEqual({'PluginFeed@1.5.0', 'PluginPhotos@2.1.2'}, set(plan['alreadyOpen']))
+        for bad in ('PluginFeed@1.5.1-beta', 'PluginFeed@1.5', 'x@1.0.0 extra'):
+            with self.assertRaises(ValueError):
+                queue_mod.sync_plan(report, [bad])
+
 if __name__ == '__main__':
     unittest.main()

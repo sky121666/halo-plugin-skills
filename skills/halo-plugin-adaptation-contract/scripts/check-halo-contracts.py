@@ -4,6 +4,7 @@ import argparse
 import datetime as dt
 import json
 import re
+import subprocess
 from pathlib import Path
 
 
@@ -233,7 +234,54 @@ def check_readme_table(root, records, errors):
             errors.append(f'README.md: {sname} surfaces `{surfaces}` != `{expected_surfaces}`')
 
 
-def inspect(root):
+def revision_number(value):
+    match = re.fullmatch(r'(\d{4}-\d\d-\d\d)\.([1-9]\d*)', value)
+    if match:
+        try:
+            return dt.date.fromisoformat(match[1]), int(match[2])
+        except ValueError:
+            pass
+    return None
+
+
+def revision_errors(root, base):
+    """Compare tracked baselines with the working tree, including staged and unstaged edits."""
+    if not re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_./@~^-]*', base):
+        return ['invalid revision diff base']
+
+    def git(*args):
+        return subprocess.check_output(['git', *args], cwd=root.parent, text=True,
+                                       stderr=subprocess.PIPE, timeout=15)
+
+    errors = []
+    try:
+        ref = git('rev-parse', '--verify', base + '^{commit}').strip()
+        paths = git('diff', '--name-only', '--no-renames', ref, '--', 'skills/').splitlines()
+        changes = {path.split('/')[1] for path in paths
+                   if re.fullmatch(r'skills/halo-plugin-[\w-]+/(SOURCE|references/contract)\.md', path)}
+        for skill in sorted(changes - NON_PLUGIN_SKILLS):
+            src = root / skill / 'SOURCE.md'
+            rel = f'skills/{skill}/SOURCE.md'
+            if not src.is_file() or not git('ls-tree', ref, '--', rel):
+                continue
+            old = dict(re.findall(r'^(\w+):[ \t]*(.*)$', git('show', f'{ref}:{rel}'), re.M))
+            now = fields(src, errors)
+            if old.get('version') != now.get('version'):
+                continue
+            previous = revision_number(old.get('knowledgeRevision', ''))
+            current = revision_number(now.get('knowledgeRevision', ''))
+            contract = f'skills/{skill}/references/contract.md'
+            changed = (contract in paths and
+                       git('show', f'{ref}:{contract}') != (root.parent / contract).read_text(encoding='utf-8'))
+            if not previous or not current or current < previous or (changed and current == previous):
+                errors.append(f'{skill}: knowledgeRevision must increase for same-version contract edits '
+                              f'and must never regress (base {old.get("knowledgeRevision")})')
+    except (OSError, UnicodeError, subprocess.SubprocessError) as exc:
+        errors.append(f'cannot check knowledgeRevision against {base}: {exc}')
+    return errors
+
+
+def inspect(root, diff_base=''):
     errors, warnings, stale_notices, records = [], [], [], []
     router = root / 'halo-plugin-adaptation-contract'
     index_path = router / 'references/plugin-skill-index.md'
@@ -287,7 +335,7 @@ def inspect(root):
                     stale_notices.append(f'{name}: {key} is {age} days old; not proof of version drift')
             except ValueError:
                 errors.append(f'{name}: invalid {key}')
-        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}\.\d+', d.get('knowledgeRevision', '')):
+        if not revision_number(d.get('knowledgeRevision', '')):
             errors.append(f'{name}: invalid knowledgeRevision')
         for key in ['documentation', 'requirementsEvidence', 'pluginIdEvidence', 'upstream']:
             if not d.get(key, '').startswith('https://'):
@@ -353,6 +401,8 @@ def inspect(root):
                         'knowledgeRevision': d.get('knowledgeRevision'), 'requiresHalo': d.get('requiresHalo'),
                         'surfaces': raw_surfaces})
     check_readme_table(root, records, errors)
+    if diff_base:
+        errors.extend(revision_errors(root.resolve(), diff_base))
     return {'status': 'blocked' if errors else 'warning' if warnings else 'passed',
             'scope': 'offline source/index/contract consistency only; upstream freshness and runtime untested',
             'errors': errors, 'warnings': warnings, 'staleNotices': stale_notices, 'records': records}
@@ -361,8 +411,9 @@ def inspect(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--skills-root', type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument('--diff-base', default='', help='Require a newer knowledgeRevision for contract edits')
     args = parser.parse_args()
-    result = inspect(args.skills_root)
+    result = inspect(args.skills_root, args.diff_base)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 2 if result['errors'] else 0
 

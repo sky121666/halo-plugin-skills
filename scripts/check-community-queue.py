@@ -84,6 +84,40 @@ def _summarize_pr(item: dict) -> dict:
     }
 
 
+SYNC_TARGET = re.compile(r'[\w.-]+@\d+\.\d+\.\d+', re.ASCII)
+SYNC_MARKER = re.compile(r'<!--\s*halo-contract-update:\s*([\w.-]+@\d+\.\d+\.\d+)\s*-->', re.ASCII)
+SYNC_TITLE = re.compile(
+    r'docs\(plugin\):\s*(?:同步|更新)\s+([\w.-]+)\s+'
+    r'(?:v?\d+\.\d+\.\d+\s*(?:->|→)\s*)?v?(\d+\.\d+\.\d+)\s+适配契约',
+    re.ASCII,
+)
+
+
+def _sync_targets(raw, slug):
+    # A fork or a PR into another branch must never suppress a maintenance update.
+    repo = ((raw.get('head') or {}).get('repo') or {}).get('full_name') or ''
+    if (repo.casefold() != slug.casefold() or (raw.get('base') or {}).get('ref') != 'main'
+            or raw.get('state', 'open') != 'open'):
+        return []
+    keys = set(SYNC_MARKER.findall(raw.get('body') or ''))
+    match = SYNC_TITLE.fullmatch((raw.get('title') or '').strip())
+    if match:
+        keys.add('@'.join(match.groups()))
+    return sorted(keys)
+
+
+def sync_plan(report, targets):
+    pending, existing = [], {}
+    for key in dict.fromkeys(targets):
+        if not SYNC_TARGET.fullmatch(key):
+            raise ValueError(f'Expected PluginId@X.Y.Z, received {key!r}')
+        if key in report['openSyncs']:
+            existing[key] = report['openSyncs'][key]
+        else:
+            pending.append(key)
+    return {'pending': pending, 'alreadyOpen': existing}
+
+
 def fetch_community_queue(
     repo_slug: str,
     *,
@@ -100,31 +134,26 @@ def fetch_community_queue(
     if gh_token is None:
         gh_token = _get_github_token()
 
-    _, issues_raw = http_safe.http_get(
-        f'https://api.github.com/repos/{slug}/issues?state=open&per_page=100',
-        gh_token=gh_token,
-        accept='application/vnd.github+json',
-        allowed_hosts={'api.github.com'},
-        timeout=timeout,
-    )
-    _, pulls_raw = http_safe.http_get(
-        f'https://api.github.com/repos/{slug}/pulls?state=open&per_page=100',
-        gh_token=gh_token,
-        accept='application/vnd.github+json',
-        allowed_hosts={'api.github.com'},
-        timeout=timeout,
-    )
-
-    issues_data = json.loads(issues_raw)
-    pulls_data = json.loads(pulls_raw)
-    if not isinstance(issues_data, list) or not isinstance(pulls_data, list):
-        raise RuntimeError('Unexpected GitHub API response format (expected list)')
+    def pages(resource):
+        for page in range(1, 101):
+            _, data = http_safe.http_get(
+                f'https://api.github.com/repos/{slug}/{resource}?state=open&per_page=100&page={page}',
+                gh_token=gh_token, accept='application/vnd.github+json',
+                allowed_hosts={'api.github.com'}, timeout=timeout,
+            )
+            batch = json.loads(data)
+            if not isinstance(batch, list):
+                raise RuntimeError('Unexpected GitHub API response format (expected list)')
+            yield from batch
+            if len(batch) < 100:
+                return
+        raise RuntimeError('Incomplete GitHub queue: pagination limit reached')
 
     contract_updates = []
     approved_issues = []
     pending_plugin_requests = []
     other_issues = []
-    for raw in issues_data:
+    for raw in pages('issues'):
         if not isinstance(raw, dict) or 'pull_request' in raw:
             continue
         summary = _summarize_issue(raw)
@@ -140,10 +169,16 @@ def fetch_community_queue(
 
     bot_draft_prs = []
     other_open_prs = []
-    for raw in pulls_data:
+    open_syncs = {}
+    for raw in pages('pulls'):
         if not isinstance(raw, dict):
             continue
         pr = _summarize_pr(raw)
+        for key in _sync_targets(raw, slug):
+            entry = {'number': pr['number'], 'url': pr['url']}
+            matches = open_syncs.setdefault(key, [])
+            if entry not in matches:
+                matches.append(entry)
         is_bot = pr['headRef'].startswith('bot/') or pr['author'] == 'github-actions[bot]'
         if pr['draft'] and is_bot:
             bot_draft_prs.append(pr)
@@ -159,6 +194,7 @@ def fetch_community_queue(
     )
     return {
         'repo': slug,
+        'openSyncs': open_syncs,
         'actionableCount': actionable_count,
         'contractUpdates': contract_updates,
         'approvedIssues': approved_issues,
@@ -201,6 +237,7 @@ def main(argv=None) -> int:
     parser.add_argument('--repo-root', type=Path, default=REPO_ROOT)
     parser.add_argument('--repo', default='', help='GitHub owner/repo slug (inferred from origin if omitted)')
     parser.add_argument('--timeout', type=int, default=15)
+    parser.add_argument('--target', action='append', help='Filter sync plan by PluginId@X.Y.Z (repeatable)')
     parser.add_argument('--markdown', action='store_true', help='Print Markdown summary instead of JSON')
     args = parser.parse_args(argv)
 
@@ -215,12 +252,16 @@ def main(argv=None) -> int:
 
     try:
         report = fetch_community_queue(slug, timeout=args.timeout)
+        if args.target:
+            report['syncPlan'] = sync_plan(report, args.target)
     except Exception as exc:
         print(json.dumps({'status': 'error', 'repo': slug, 'error': str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 1
 
     if args.markdown:
         print(format_markdown(report))
+        if args.target:
+            print(json.dumps(report['syncPlan'], ensure_ascii=False))
     else:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0

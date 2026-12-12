@@ -196,5 +196,39 @@ class ContractChecks(unittest.TestCase):
             self.assertTrue(any('missing required repository README.md' in e for e in check.inspect(skills_dir)['errors']))
 
 
+    def test_same_version_revision_gate_includes_uncommitted_changes(self):
+        import subprocess
+        repo = self.root / 'repo'
+        repo.mkdir()
+        target = repo / 'skills/halo-plugin-example'
+        (target / 'references').mkdir(parents=True)
+        src = target / 'SOURCE.md'
+        contract = target / 'references/contract.md'
+        def write(revision, version='1.0.0'):
+            src.write_text(f'version: {version}\nknowledgeRevision: {revision}\n')
+        def git(*args):
+            subprocess.run(['git', *args], cwd=repo, check=True, capture_output=True)
+        write('2026-12-08.9')
+        contract.write_text('old\n')
+        git('init')
+        git('add', 'skills')
+        git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-m', 'base')
+        def errors():
+            return check.revision_errors(repo / 'skills', 'HEAD')
+        self.assertEqual([], errors())
+        contract.write_text('old\r\n')
+        self.assertEqual([], errors())
+        contract.write_text('changed\n')
+        for revision in ('2026-12-08.9', '2026-12-08.8', '2026-12-07.12', '2026-02-30.1', 'bad'):
+            write(revision)
+            self.assertTrue(errors(), revision)
+        write('2026-12-08.10')
+        self.assertEqual([], errors())
+        write('2026-12-09.1')
+        self.assertEqual([], errors())
+        write('2026-12-08.9', '1.1.0')
+        self.assertEqual([], errors())
+        self.assertTrue(check.revision_errors(repo / 'skills', 'missing-base'))
+
 if __name__ == '__main__':
     unittest.main()

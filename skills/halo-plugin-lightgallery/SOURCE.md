@@ -22,7 +22,7 @@ requirementsEvidence: https://github.com/halo-sigs/plugin-lightgallery/blob/d0fb
 pluginIdEvidence: https://github.com/halo-sigs/plugin-lightgallery/blob/d0fb02e0b78124bf3ddacf2f5958f34b3966c879/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.2.1
-knowledgeRevision: 2026-09-22.1
+knowledgeRevision: 2026-12-12.1
 contentReviewedAt: 2026-09-22
 reviewScope: theme-facing contract and cited docs; selected manifest/source checks; no runtime tests
 applicability: exact-baseline-only

@@ -32,3 +32,8 @@
 - 当前 `references/contract.md` 保持精简，替换旧基线前将旧 `SOURCE.md`（`contractReference: contract.md`）与 `contract.md` 归档至 `references/history/<oldVer>/`。
 - 保留迁移与破坏性变更提示，禁止把不同版本的接口混写成单一无条件示例。
 - README 与固定源码／manifest 冲突时以固定源码与发行制品为准。
+
+## 同版修订
+
+- 同一个插件版本的契约正文发生变化时，递增 `knowledgeRevision`（日期加正整数序号，同日按数字比较）。仅换行编码差异忽略，其他编辑统一递增。修订号与实质复核日期相互独立，不能据此更新 `contentReviewedAt`。
+- 从仓库根目录执行 `python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py --diff-base main`。已发布标签是当时的快照。复现实测时，应同时记录所用技能仓的提交和主题构建指纹。

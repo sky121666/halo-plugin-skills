@@ -19,6 +19,8 @@ description: "Halo 主题与插件兼容契约管理：匹配 Halo 核心、已�
    python3 scripts/scan-theme-stamps.py --theme-dir <主题根目录>
    ```
 
+批量排查时重复传入 `--theme-dir`，从 `impactByPlugin` 找到受影响主题，再核查实际调用。先检查 `coverage`，零印章或部分覆盖不能当成验证通过。单主题传入 `--theme-revision` 可按完整构建指纹关联实测证据。详见[扫描结果与证据边界](references/matrix-schema.md#扫描结果与证据边界)。
+
 ## 2. 决策矩阵
 
 | 证据情况 | 动作 |

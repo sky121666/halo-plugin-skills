@@ -25,7 +25,7 @@ requirementsEvidence: https://github.com/halo-sigs/plugin-moments/blob/0f631c3f6
 pluginIdEvidence: https://github.com/halo-sigs/plugin-moments/blob/0f631c3f6ab9526c656b4210cb00014ff41bf9c6/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.19.0
-knowledgeRevision: 2026-09-22.1
+knowledgeRevision: 2026-12-12.1
 contentReviewedAt: 2026-09-22
 reviewScope: theme-facing contract and cited docs; selected manifest/source checks; no runtime tests
 applicability: exact-baseline-only

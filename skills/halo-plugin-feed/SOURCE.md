@@ -24,7 +24,7 @@ requirementsEvidence: https://github.com/halo-dev/plugin-feed/blob/24131f1bc7d1c
 pluginIdEvidence: https://github.com/halo-dev/plugin-feed/blob/24131f1bc7d1c6bffcdf2a192127af886d0ac0bb/app/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.5.0
-knowledgeRevision: 2026-12-08.1
+knowledgeRevision: 2026-12-12.1
 contentReviewedAt: 2026-12-08
 reviewScope: fixed manifest, release notes and theme-facing source; no runtime tests
 applicability: exact-baseline-only
