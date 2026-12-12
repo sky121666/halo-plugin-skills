@@ -172,7 +172,14 @@ python3 scripts/detect-release-tags.py --before HEAD~1 --after HEAD
 
 ---
 
-共享扫描支持重复传入 `--theme-dir`，按规范插件 ID 输出 `impactByPlugin`。覆盖不完整时仍报告版本差异。CI 可加 `--require-coverage`，详见[矩阵与证据规则](skills/halo-theme-plugin-contract/references/matrix-schema.md)。
+共享扫描支持重复传入 `--theme-dir`，按规范插件 ID 输出 `impactByPlugin`。主题可在 `docs/plugin-surfaces.json` 把业务场景绑定到技术接口及源码位置。CI 可分别要求映射完整（`--require-mapping`）、补充记录与源码一致（`--require-checks`）、共享印章覆盖完整（`--require-coverage`）。详见[矩阵与证据规则](skills/halo-theme-plugin-contract/references/matrix-schema.md)。
+
+扫描会按采用版本和共享基线生成 `regressionPlan`，并在 `versionReview` 单列未知版本、缺失基线及页面资源版本差异。生成可勾选的升级回归清单可用以下命令。
+
+```bash
+python3 skills/halo-theme-plugin-contract/scripts/scan-theme-stamps.py \
+  --theme-dir <主题根目录> --regression-markdown
+```
 
 同一插件版本下改动契约正文时，递增 `knowledgeRevision`。本地运行 `python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py --diff-base main`，包括尚未提交的修改。CI 对比 PR 基线或推送前的提交，保留旧标签。
 

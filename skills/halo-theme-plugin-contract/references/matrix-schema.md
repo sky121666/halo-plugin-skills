@@ -62,6 +62,42 @@
 python3 scripts/scan-theme-stamps.py --theme-dir <主题根目录>
 ```
 
+## 场景映射与补充验证
+
+主题的业务场景（例如文章评论和独立页评论）可共用技术接口。场景继续使用原矩阵的 `Plugin` 和 `Surface`，版本和测试引用只在原矩阵维护。可选的 `docs/plugin-surfaces.json` 存放关联关系。以下示例假设原矩阵已声明两个场景。
+
+```json
+{
+  "bindings": [
+    {
+      "plugin": "PluginCommentWidget",
+      "surface": "post-comments",
+      "interfaces": ["template-tag", "css-vars"],
+      "sources": {"templates/post.html": "<halo:comment", "src/comments.css": "--halo-cw-"}
+    },
+    {
+      "plugin": "PluginCommentWidget",
+      "surface": "page-comments",
+      "interfaces": ["template-tag"],
+      "sources": {"templates/page.html": "<halo:comment"}
+    }
+  ]
+}
+```
+
+- 同一规范插件和当前场景只绑定一次。接口使用该插件的 `surfaces` 或具名的 `custom:名称`，未纳管插件只能声明本地扩展。未声明映射的场景沿用直接匹配。
+- `sources` 的每个相对路径须来自扫描器正常读取的开发源码或主题根目录的 `theme.yaml`。每个非空字面锚点必须出现在对应文件中。有矩阵 `Hosts` 时可省略 `sources`，每个宿主仍须有对应的原生标记。仅使用当前场景的文件核对共享印章，所有接口都须覆盖。共享文件可承担公共接口，剩余接口须在每个宿主上覆盖。
+- 首次扫描读取每行 `mapping.digest`。该 SHA-256 绑定插件、场景、采用版本、接口、宿主、锚点、源码文本及矩阵范围。只在核对指定文件并完成对应验证后，在绑定内填写 `checkedDigest` 和 `checks`（补充记录 ID 数组）。验证期间若源码已变化须重测。指纹不覆盖未列出的依赖或整个构建。
+- 顶层可选的 `checks` 按 ID 保存记录。必填字段为 `date`（年月日）、`kind`（`static`、`fixture`、`render` 或 `browser`）、`result`（`passed` 或 `failed`）、`scope`、`evidence`、`exclusions`。页面观察应注明环境、构建或资源指纹、实际断言和局限。可选 `assetVersion` 仅记录资源版本参数。同一条记录只关联同一验证范围内的场景。
+- `mapping.checkStatus` 的 `matched` 表示所列记录通过且源文件指纹仍一致。未登记、指纹变化和失败分别显示 `none`、`stale` 和 `failed`。这些记录不会写入或提升 `Tested version`、`Test record` 或 `compatible-tested`。
+- `--require-mapping` 要求至少一个当前场景且全部有有效映射。`--require-checks` 在此基础上要求每行补充记录为 `matched`，静态检查也符合该条件。两者均可与 `--require-coverage` 叠加。缺口退出 1，冲突、无效绑定、无效记录或源码锚点消失退出 2。
+
+## 升级回归清单
+
+`regressionPlan` 按插件 ID、原契约版本、目标基线分组，包含当前矩阵和没有对应场景的旧印章。只采用[精确版本差异规则](version-impact.json)中与版本对及技术接口均匹配的检查。维护规则须先复核对应插件契约与固定版本证据。未知跨度、未覆盖的接口场景和需手工核实的发行说明保留 `review`，并给出按接口选择的保守检查。未升级的接入点不进入升级清单。
+
+用 `--regression-markdown` 输出按主题分组的勾选清单。先处理 `versionReview` 中的缺失基线、采用版本未知和页面资源偏差。资源参数只能作为版本核实线索，不能替代运行态清单。即使清单为空，也要查看覆盖与测试缺口。
+
 ## 扫描结果与证据边界
 
 - 单主题保留 `stamps`、`upgrades`，附带 `coverage` 和 `matrix`。多个 `--theme-dir` 按目录名区分，输出 `themes` 与 `impactByPlugin`。后者列出声明、源码线索及版本差异涉及的插件和主题，供进一步核查实际影响。

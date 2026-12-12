@@ -202,6 +202,8 @@ def load(theme, by_id, aliases, errors, revision):
                           hosts=[x.strip() for x in row.get('Hosts', '').split(';') if x.strip()])
             if row.get('Evidence'):
                 result['references'] = row['Evidence']
+            if row.get('Scope'):
+                result.update(scenario=row['Scope'], exclusions=row.get('Exclusions'))
             _join(row, tests, result, errors, revision)
             matrix.append(result)
     return matrix

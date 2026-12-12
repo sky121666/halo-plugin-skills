@@ -1,0 +1,77 @@
+{
+  "PluginSearchWidget@1.7.1..1.8.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["availability-guard","js-api","css-vars"],"verify":"验证 Halo ≥2.26。由导航打开搜索，Escape 和遮罩关闭后焦点回到触发器，页面无双重滚动条补偿。"}
+    ]
+  },
+  "PluginLinks@2.3.0..2.5.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","template","finder"],"verify":"核对 Halo ≥2.26 时主题友链模板优先于内置页，分组及未分组均可显示。"},
+      {"interfaces":["rss-finder","rest-api"],"verify":"复核 RSS 开关、游标续载和空状态，未启用可选管理工具时仍可读取公开数据。"},
+      {"interfaces":["application-form"],"verify":"只读检查申请入口和验证码失败恢复，审核及真实提交需要独立验收。"}
+    ]
+  },
+  "PluginPhotos@2.1.1..2.1.2": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","template"],"verify":"检查列表和有无 EXIF 的详情标题，带分组分页进入后返回保留上下文。"}
+    ]
+  },
+  "PluginMoments@1.16.1..1.19.0": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["route","template","finder","rest-api"],"verify":"对照主题模板与内置页，复查编辑发布时间后的排序、日期筛选、已删除作者回退，跳过真实发布。"}
+    ]
+  },
+  "plugin-docsme@1.7.0..1.10.3": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["route","template","fragment","finder","permission"],"verify":"闭源发行需手工核对跨版片段与权限。验证公开文档能搜索、受限文档不在匿名结果中展示，切换目录后权限与语言保持一致。"}
+    ]
+  },
+  "plugin-bilibili-bangumi@1.4.0..1.4.1": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","template"],"verify":"复核合法类型及状态筛选、分页与无效参数 404，保留侧栏空态。"}
+    ]
+  },
+  "plugin-douban@1.2.6..1.2.7": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["template","route","finder","rest-api"],"verify":"验证最低 Halo 2.26，扁平条目的封面缺失、筛选与浏览历史恢复。"}
+    ]
+  },
+  "PluginCommentWidget@3.4.0..3.5.2": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["template-tag","permalink"],"verify":"验证不同评论主体、分页深链、切页草稿与表情浮层清理，另行验收回复管理后的可见计数。"}
+    ]
+  },
+  "PluginCommentWidget@3.5.1..3.5.2": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["template-tag"],"verify":"逐宿主确认评论列表可读取。管理操作复测用获授权的专用样本验证可见回复数，无需重复回归配色。"}
+    ]
+  },
+  "shiki@1.3.1..1.5.2": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["code-dom","script-injection","color-scheme"],"verify":"核对自定义元素挂载、长行换行、行标记、明暗切换与连续 PJAX 返回。"}
+    ]
+  },
+  "plugin-ncm@1.0.1..1.0.2": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["script-injection","rest-api"],"verify":"复核两代卡片资源、连续进入和锚点交接。云盘或 NAS 样本须独立验收引用透传和访问范围。"},
+      {"interfaces":["js-api"],"verify":"播放器启动后跨页检查曲目及播放位置，整页交接与局部导航分别记录。"}
+    ]
+  },
+  "plugin-ncm@0.1.1..1.0.2": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["js-api","css-vars","color-scheme","availability-guard"],"verify":"复核旧播放器兼容桥、初始化顺序、歌词与明暗变量，核对跨主版本资源引用格式。"}
+    ]
+  }
+}

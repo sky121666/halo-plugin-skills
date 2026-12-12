@@ -21,6 +21,8 @@ description: "Halo 主题与插件兼容契约管理：匹配 Halo 核心、已�
 
 批量排查时重复传入 `--theme-dir`，从 `impactByPlugin` 找到受影响主题，再核查实际调用。先检查 `coverage`，零印章或部分覆盖不能当成验证通过。单主题传入 `--theme-revision` 可按完整构建指纹关联实测证据。详见[扫描结果与证据边界](references/matrix-schema.md#扫描结果与证据边界)。
 
+业务场景和技术接口名称不一致时，按[场景映射规则](references/matrix-schema.md#场景映射与补充验证)维护主题本地 `docs/plugin-surfaces.json`。按 `regressionPlan` 选出需要重测的场景，使用 `--regression-markdown` 生成清单。逐项核对 `versionReview`，对 `review` 项先补版本差异证据。新增补充记录时仅关联实际验证过的场景，禁止批量刷新过期指纹。
+
 ## 2. 决策矩阵
 
 | 证据情况 | 动作 |
