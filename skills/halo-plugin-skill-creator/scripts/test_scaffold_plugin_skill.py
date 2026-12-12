@@ -94,6 +94,11 @@ class ScaffoldPluginSkillTests(unittest.TestCase):
         openai_yaml = (Path(res['skillDir']) / 'agents/openai.yaml').read_text(encoding='utf-8')
         readme_text = (self.repo / 'README.md').read_text(encoding='utf-8')
         self.assertIn(r'description: "包含 \"双引号\" 与 \\ 反斜杠的 Halo 契约说明"', skill_md)
+        self.assertIn('## 共用规则', skill_md)
+        self.assertIn('../halo-plugin-adaptation-contract/references/version-model.md', skill_md)
+        self.assertIn('../halo-theme-plugin-contract/SKILL.md', skill_md)
+        self.assertIn('matrix-schema.md#源码契约印章-halo-contract', skill_md)
+        self.assertNotIn('{pid}', skill_md)
         self.assertIn(r'display_name: "Halo \"Demo\" 插件"', openai_yaml)
         self.assertIn(f'# {before + 1} 个已验证插件契约技能', readme_text)
 
