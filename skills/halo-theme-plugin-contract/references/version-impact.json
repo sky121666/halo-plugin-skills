@@ -68,6 +68,16 @@
       {"interfaces":["js-api"],"verify":"播放器启动后跨页检查曲目及播放位置，整页交接与局部导航分别记录。"}
     ]
   },
+  "plugin-ncm@1.0.2..1.0.4": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","availability-guard","script-injection"],"verify":"分别关闭独立音乐页和小播放器，核对入口与控件降级。两者都开启时检查播放器资源只注入一次。"},
+      {"interfaces":["js-api","script-injection"],"verify":"经 Swup 连续进入新旧卡片页，确认新增卡片只加载一次。检查整单起播、后台追加、暂停换页、取消静默与失败重试。"},
+      {"interfaces":["css-vars","color-scheme"],"verify":"对照卡片默认样式与主题覆盖，检查明暗切换、窄屏曲目行、键盘焦点和重试入口。"},
+      {"interfaces":["finder"],"verify":"核对 musicFinder 的空值回退，以及多台 NAS 存在同名资源 ID 时完整引用的解析。"},
+      {"interfaces":["rest-api"],"verify":"核对云盘播放关闭时的降级。自定义同步客户端用离线样例验证修订号、清空代号与冲突后重新确认。"}
+    ]
+  },
   "plugin-ncm@0.1.1..1.0.2": {
     "mode": "review",
     "checks": [
