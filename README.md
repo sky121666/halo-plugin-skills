@@ -111,7 +111,7 @@ halo-plugin-skills/
 | `PluginLinks` | `skills/halo-plugin-links` | `2.5.0` | `>=2.26.0` | `route, template, finder, rss-finder, rest-api, application-form` |
 | `lottery` | `skills/halo-plugin-lottery` | `1.0.2` | `>=2.22.0` | `script-injection, css-vars, color-scheme, rest-api` |
 | `PluginMoments` | `skills/halo-plugin-moments` | `1.19.0` | `>=2.26.0` | `route, template, finder, rest-api, rss-feed` |
-| `plugin-ncm` | `skills/halo-plugin-ncm` | `1.0.4` | `>=2.27.0` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
+| `plugin-ncm` | `skills/halo-plugin-ncm` | `1.0.5` | `>=2.27.0` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
 | `online` | `skills/halo-plugin-online` | `1.0.5` | `>=2.23.0` | `script-injection, websocket, rest-api, reading-progress` |
 | `PluginPhotos` | `skills/halo-plugin-photos` | `2.1.2` | `>=2.22.0` | `route, template, finder, rest-api` |
 | `restricted-reading` | `skills/halo-plugin-restricted-reading` | `1.9.4` | `>=2.26.0` | `script-injection, permission` |
@@ -128,7 +128,7 @@ halo-plugin-skills/
 
 ## 双向版本标签与主题源码印章（`@halo-contract`）
 
-1. **技能侧标签**：每个插件基线对应 `SOURCE.md`（含 `version`、`requiresHalo`、`surfaces` 及 `references/history/<oldVer>/` 历史快照），Git 标签遵循 `<haloPluginId>@<version>`（如 `PluginCommentWidget@3.5.2`、`plugin-ncm@1.0.4`）。
+1. **技能侧标签**：每个插件基线对应 `SOURCE.md`（含 `version`、`requiresHalo`、`surfaces` 及 `references/history/<oldVer>/` 历史快照），Git 标签遵循 `<haloPluginId>@<version>`（如 `PluginCommentWidget@3.5.2`、`plugin-ncm@1.0.5`）。
 2. **主题侧自动印章**：使用本仓技能开发或更新 Halo 主题时，代理在受影响源码顶部自动写入**零泄漏**版本印章：
    - **Thymeleaf 模板**（服务端渲染时 100% 剥离，前端 HTML 零字节残留）：
      ```html
@@ -136,7 +136,7 @@ halo-plugin-skills/
      ```
    - **CSS / JS / TS 源码**（构建压缩自动剥离）：
      ```css
-     /* @halo-contract plugin=plugin-ncm surface=css-vars,color-scheme contract=1.0.4 */
+     /* @halo-contract plugin=plugin-ncm surface=css-vars,color-scheme contract=1.0.5 */
      ```
 
 ---
@@ -167,7 +167,7 @@ python3 scripts/notify-upstream-changes.py --run --desktop
 
 # 8. 扫描社区待处理 Issue（contract-update / approved / plugin-request）与开放 Draft PR
 python3 scripts/check-community-queue.py --markdown
-python3 scripts/check-community-queue.py --target plugin-ncm@1.0.4
+python3 scripts/check-community-queue.py --target plugin-ncm@1.0.5
 
 # 9. 校验（或 --bump patch/minor）三份插件整包清单版本号一致性
 python3 scripts/bump-package-version.py --check

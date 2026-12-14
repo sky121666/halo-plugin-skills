@@ -78,6 +78,16 @@
       {"interfaces":["rest-api"],"verify":"核对云盘播放关闭时的降级。自定义同步客户端用离线样例验证修订号、清空代号与冲突后重新确认。"}
     ]
   },
+  "plugin-ncm@1.0.4..1.0.5": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","availability-guard","script-injection"],"verify":"核对独立页和播放器开关，保留资源版本参数。经 Swup 首次打开音乐页再返回，确认音频与队列延续，弱网启动失败可手动重试。"},
+      {"interfaces":["js-api"],"verify":"暂停时定位并刷新，确认预览保留进度、音量和循环值，按能力标志启用控件。准备队列后定位不自动播放，双标签同时起播仅一处出声。"},
+      {"interfaces":["css-vars","color-scheme"],"verify":"在明暗两种配色下开启减少动态效果，核对小播放器和新旧卡片无旋转或缩放，触屏按压与键盘焦点仍清晰可见。"},
+      {"interfaces":["finder"],"verify":"确认 musicFinder 模板调用与空值回退保持可用，歌单和曲目入口使用完整编码引用。"},
+      {"interfaces":["rest-api"],"verify":"核对逐行歌词的毫秒时间、增强 LRC 与 YRC 回退，空结果不误报纯音乐。自定义同步客户端检查离线草稿遇云端清空时暂停上传。"}
+    ]
+  },
   "plugin-ncm@0.1.1..1.0.2": {
     "mode": "review",
     "checks": [

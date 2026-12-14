@@ -19,4 +19,5 @@ description: "Halo 网抑云（plugin-ncm）插件契约：/music 多音源路�
 - 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。
 - v1.0.0 起 Thymeleaf Finder 由 ncmFinder 更名为 musicFinder（旧 ncmFinder 已移除），强制匿名或已发布 Showcase 只读查询；v0.1.x 升级至 v1.0.0 不自动迁移设置与绑号，且小播放器 player.enabled 默认关闭。
 - v1.0.2 起 NAS 源歌单／曲目在 Finder 中仅在已发布 Showcase 能唯一确定服务器时解析，否则必须改用 `trackOnServer` / `playlistOnServer` 或 `trackByRef` / `playlistByRef`；私有云盘 `CLOUD_TRACK` 引用须原样透传，不得当公开 `TRACK` 处理。
-- v1.0.4 起独立音乐页与小播放器都开启时才注入播放器。自绘控件需检查全局 API 是否就绪，并区分播放命令的成功、取消和失败。Swup 替换文章后向 `document` 派发 `swup:page:view`，让卡片脚本扫描新节点。
+- v1.0.4 起独立音乐页与小播放器都开启时才注入播放器。自绘控件需检查全局 API 是否就绪，并区分播放命令的成功、取消和失败。Swup 替换文章后确保 `document` 收到 `swup:page:view`，让卡片脚本扫描新节点。
+- v1.0.5 起，暂停预览可以显示音量、循环模式和进度。自绘控件按 `NcmThemePlayer` 的 `canSeek`、`canSetVolume`、`canSetLoopMode` 启用操作。队列就绪后，暂停时调用 `seek(seconds)` 会保持暂停。逐行歌词的 `lines[].t` 使用毫秒。
