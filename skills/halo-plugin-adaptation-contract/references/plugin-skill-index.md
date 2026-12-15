@@ -10,7 +10,7 @@
 | `auth-passkey` | [halo-plugin-auth-passkey](../../halo-plugin-auth-passkey/SOURCE.md) | [主文档](https://github.com/iLay1678/halo-plugin-auth-passkey/blob/7f4acb5a9329bc3666dadad77c4f9ccfe8f24abf/README.md#api-%E6%96%87%E6%A1%A3) |
 | `plugin-bilibili-bangumi` | [halo-plugin-bilibili-bangumi](../../halo-plugin-bilibili-bangumi/SOURCE.md) | [主文档](https://github.com/Roozenlz/plugin-bilibili-bangumi/blob/87bcd652b6947b5bfd33035191ae5777e113ed01/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
 | `PluginCommentWidget` | [halo-plugin-comment-widget](../../halo-plugin-comment-widget/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-comment-widget/blob/60b794569167149f50110127b28fbc1d1c1f9a0c/dev/theme-integration.md) |
-| `PluginContactForm` | [halo-plugin-contact-form](../../halo-plugin-contact-form/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-contact-form) |
+| `PluginContactForm` | [halo-plugin-contact-form](../../halo-plugin-contact-form/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-contact-form) · [2.1.2 发行说明](https://www.halo.run/store/apps/app-gSebd/releases/app-release-lea7xpre) |
 | `plugin-docsme` | [halo-plugin-docsme](../../halo-plugin-docsme/SOURCE.md) | [主文档](https://www.halo.run/docs/docsme/develop/theme) |
 | `plugin-douban` | [halo-plugin-douban](../../halo-plugin-douban/SOURCE.md) | [主文档](https://github.com/chengzhongxue/plugin-douban/blob/a147403228d562e667d56abe4b496200990858e1/src/main/java/la/moony/douban/finders/DoubanFinder.java) |
 | `editor-hyperlink-card` | [halo-plugin-editor-hyperlink-card](../../halo-plugin-editor-hyperlink-card/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-editor-hyperlink-card/blob/dbec29e91fb22863b6baee03db8ae5509eded8e0/README.md) |
