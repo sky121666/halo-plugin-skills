@@ -13,6 +13,14 @@
       {"interfaces":["application-form"],"verify":"只读检查申请入口和验证码失败恢复，审核及真实提交需要独立验收。"}
     ]
   },
+  "PluginContactForm@2.1.1..2.1.2": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["application-form"],"verify":"按已发布规则复核复选框组未选、数量上下限及越界后修正的提示，确认合规选择不会误报未选。"},
+      {"interfaces":["rest-api"],"verify":"对照生成的字段契约核对多选值类型，离线检查字段错误时保留输入、修订过期时重新读取定义。真实提交需另行授权。"},
+      {"interfaces":["script-injection"],"verify":"在嵌入页与其他页面间往返，核对脚本只加载一次，旧弹窗和字段错误提示不会串到其他表单。"}
+    ]
+  },
   "PluginPhotos@2.1.1..2.1.2": {
     "mode": "targeted",
     "checks": [

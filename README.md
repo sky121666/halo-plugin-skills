@@ -97,7 +97,7 @@ halo-plugin-skills/
 | `auth-passkey` | `skills/halo-plugin-auth-passkey` | `2.0.0` | `>=2.26.0` | `login-template, auth-flow, rest-api` |
 | `plugin-bilibili-bangumi` | `skills/halo-plugin-bilibili-bangumi` | `1.4.1` | `>=2.21.0` | `route, template, finder` |
 | `PluginCommentWidget` | `skills/halo-plugin-comment-widget` | `3.5.2` | `>=2.27.0` | `template-tag, css-vars, permalink, color-scheme` |
-| `PluginContactForm` | `skills/halo-plugin-contact-form` | `2.1.1` | `>=2.26.0` | `script-injection, rest-api, application-form` |
+| `PluginContactForm` | `skills/halo-plugin-contact-form` | `2.1.2` | `>=2.26.0` | `script-injection, rest-api, application-form` |
 | `plugin-docsme` | `skills/halo-plugin-docsme` | `1.10.3` | `>=2.26.0` | `route, template, fragment, finder, permission` |
 | `plugin-douban` | `skills/halo-plugin-douban` | `1.2.7` | `>=2.26.0` | `route, template, finder, rest-api` |
 | `editor-hyperlink-card` | `skills/halo-plugin-editor-hyperlink-card` | `1.9.2` | `>=2.22.0` | `script-injection, css-vars, color-scheme, rest-api` |
