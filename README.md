@@ -2,7 +2,7 @@
 
 [![契约与纯净度 CI](https://github.com/sky121666/halo-plugin-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/sky121666/halo-plugin-skills/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Halo](https://img.shields.io/badge/Halo-2.20%2B%20%2F%202.27-4f46e5)](https://www.halo.run)
+[![Halo](https://img.shields.io/badge/Halo-2.20%2B%20%2F%202.28-4f46e5)](https://www.halo.run)
 
 面向 AI 编码代理（**Codex / Claude Code / Cursor / Magpie**）的 **Halo 2.x 核心与插件适配契约基线、主题双向版本印章技能库**。
 
@@ -29,7 +29,7 @@ magpie library plugin update halo-plugin-skills
 /plugin install halo-plugin-skills --marketplace sky121666/halo-plugin-skills
 ```
 
-- **Magpie Skills 整目录导入（推荐，支持 12 小时自动更新 + 自动补充新增技能）**：在 **Skills → 从 GitHub 导入** 填入 `sky121666/halo-plugin-skills`，**一次性全选全部技能导入**并开启自动更新（`autoUpdateSkills`）。Magpie 会记录 `WholeDirs` 与内容 `hash`，每 12 小时自动拉取已有技能更新，并自动补充 `skills/` 下新增的插件技能（若仅部分勾选或删除过其中某项，则新增技能会改为页面提示手动添加）。所有子插件技能已预设 `allow_implicit_invocation: false`，仅暴露 3 个顶层入口技能，**不挤占隐式上下文预算**。
+- **Magpie Skills 整目录导入（推荐，支持 12 小时自动更新 + 自动补充新增技能）**：在 **Skills → 从 GitHub 导入** 填入 `sky121666/halo-plugin-skills`，**一次性全选全部技能导入**并开启自动更新（`autoUpdateSkills`）。Magpie 会记录 `WholeDirs` 与内容 `hash`，每 12 小时自动拉取已有技能更新，并自动补充 `skills/` 下新增的插件技能（若仅部分勾选或删除过其中某项，则新增技能会改为页面提示手动添加）。所有子插件技能已预设 `allow_implicit_invocation: false`，仅暴露 4 个顶层入口技能，**不挤占隐式上下文预算**。
 - **Magpie 两种模式请二选一（旧版迁移提示）**：**Skills 整目录模式** 与 **Plugin 整包模式** 不要同时安装。若此前已通过 Skills 方式导入过独立的 `halo-plugin-*` / `halo-theme-plugin-contract` 技能并准备切换为 `magpie library plugin import`，请先移除旧的独立技能（`magpie library skill rm <name>`），否则 Magpie 会保留旧项并将冲突的插件内技能重命名为 `halo-plugin-skills-halo-plugin-*` 造成重复。
 - **Claude Code / Codex 插件市场**：仓库已提供符合开放标准的 `.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json` 与 `.codex-plugin/plugin.json`（纯技能包，CI 门禁禁止 `hooks` / `mcpServers` / `apps` 注入）。旧版 Claude Code 可分两步执行 `/plugin marketplace add sky121666/halo-plugin-skills` 后再 `/plugin install halo-plugin-skills@halo-plugin-skills`。
 
@@ -43,7 +43,7 @@ flowchart LR
   R["Halo 核心发行巡检<br/>release page + requiresHalo"] --> C
   B -->|"维护者点 approved"| P["自动建分支 & Draft PR<br/>新插件脚手架 / 旧基线归档预处理"]
   P -->|"本地 Agent 核查源码 & 消 TODO"| C["CI 门禁<br/>纯净度 + 安全防投毒 + Schema + 全套离线单测"]
-  C -->|"人工审阅 Merge"| M["合入 main & 自动打标<br/>auto-tag-on-merge: PluginId@X.Y.Z"]
+  C -->|"人工审阅 Merge"| M["合入 main & 自动打标<br/>auto-tag-on-merge: Halo@X.Y.Z / PluginId@X.Y.Z"]
   M --> T["主题源码自动印章<br/>@halo-contract + 秒扫升级差"]
 ```
 
@@ -141,15 +141,15 @@ halo-plugin-skills/
 
 ## 双向版本标签与主题源码印章（`@halo-contract`）
 
-1. **技能侧标签**：每个插件基线对应 `SOURCE.md`（含 `version`、`requiresHalo`、`surfaces` 及 `references/history/<oldVer>/` 历史快照），Git 标签遵循 `<haloPluginId>@<version>`（如 `PluginCommentWidget@3.5.2`、`plugin-ncm@1.0.5`）。
+1. **技能侧标签**：每个插件基线对应 `SOURCE.md`（含 `version`、`requiresHalo`、`surfaces` 及 `references/history/<oldVer>/` 历史快照），Git 标签遵循 `<haloPluginId>@<version>`（如 `PluginCommentWidget@3.6.0`、`plugin-ncm@1.0.6`）。
 2. **主题侧自动印章**：使用本仓技能开发或更新 Halo 主题时，代理在受影响源码顶部自动写入**零泄漏**版本印章：
    - **Thymeleaf 模板**（服务端渲染时 100% 剥离，前端 HTML 零字节残留）：
      ```html
-     <!--/* @halo-contract plugin=PluginCommentWidget surface=template-tag,css-vars contract=3.5.2 */-->
+     <!--/* @halo-contract plugin=PluginCommentWidget surface=template-tag,css-vars contract=3.6.0 */-->
      ```
    - **CSS / JS / TS 源码**（构建压缩自动剥离）：
      ```css
-     /* @halo-contract plugin=plugin-ncm surface=css-vars,color-scheme contract=1.0.5 */
+     /* @halo-contract plugin=plugin-ncm surface=css-vars,color-scheme contract=1.0.6 */
      ```
 
 ---
@@ -183,7 +183,7 @@ python3 scripts/notify-upstream-changes.py --run --desktop
 
 # 9. 扫描社区待处理 Issue（contract-update / approved / plugin-request）与开放 Draft PR
 python3 scripts/check-community-queue.py --markdown
-python3 scripts/check-community-queue.py --target plugin-ncm@1.0.5
+python3 scripts/check-community-queue.py --target plugin-ncm@1.0.6
 
 # 10. 校验（或 --bump patch/minor）三份整包清单版本号一致性
 python3 scripts/bump-package-version.py --check
