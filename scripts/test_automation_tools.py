@@ -250,6 +250,21 @@ class DetectReleaseTagsTests(unittest.TestCase):
     def _git(self, repo: Path, *args: str) -> str:
         return subprocess.check_output(['git', *args], cwd=repo, text=True).strip()
 
+    def test_detects_halo_core_version_tag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            self._git(repo, 'init')
+            self._git(repo, 'config', 'user.name', 'Tester')
+            self._git(repo, 'config', 'user.email', 'tester@example.org')
+            source = repo / 'skills/halo-core-adaptation-contract/SOURCE.md'
+            source.parent.mkdir(parents=True)
+            source.write_text('product: Halo\nversion: 2.28.0\nlifecycle: active\nauditScope: halo-core\n', encoding='utf-8')
+            self._git(repo, 'add', '.')
+            self._git(repo, 'commit', '-m', 'core baseline')
+            sha = self._git(repo, 'rev-parse', 'HEAD')
+            report = tagger.detect_release_tags(repo, before='0' * 40, after=sha)
+            self.assertEqual(['Halo@2.28.0'], [item['tag'] for item in report['candidates']])
+
     def test_detects_only_version_bumps_and_new_skills_and_creates_annotated_tags(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)

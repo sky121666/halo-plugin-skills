@@ -1,4 +1,4 @@
-name: 合入 main 自动打插件版本标签
+name: 合入 main 自动打 Halo 核心与插件版本标签
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   auto_tag:
-    name: 检测并创建 PluginId@X.Y.Z 标签
+    name: 检测并创建 Halo@X.Y.Z / PluginId@X.Y.Z 标签
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository with tags
@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Detect and push missing plugin release tags
+      - name: Detect and push missing Halo core / plugin release tags
         env:
           BEFORE_SHA: ${{ github.event.before }}
           AFTER_SHA: ${{ github.sha }}
@@ -48,10 +48,10 @@ jobs:
           from pathlib import Path
           p = Path("/tmp/release-tags.json")
           if not p.is_file():
-              print("### ⚠️ 未生成插件版本标签检测报告")
+              print("### ⚠️ 未生成 Halo 核心／插件版本标签检测报告")
           else:
               r = json.loads(p.read_text(encoding="utf-8"))
-              print("### 🏷️ 合入后自动插件版本打标报告")
+              print("### 🏷️ 合入后自动 Halo 核心／插件版本打标报告")
               print(f"- **对比区间**：`{r.get('before') or '(root)'}` → `{r.get('after')}`")
               print(f"- **新创建标签数**：`{len(r.get('created', []))}`")
               for c in r.get("candidates", []):

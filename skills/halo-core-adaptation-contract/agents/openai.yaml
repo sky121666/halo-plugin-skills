@@ -1,0 +1,6 @@
+interface:
+  display_name: "Halo 核心版本适配契约"
+  short_description: "核对 Halo 核心发行版本、部署升级边界与插件主题兼容影响"
+  default_prompt: "使用 $halo-core-adaptation-contract 核对 Halo 核心版本发布、部署升级边界和插件主题兼容影响。"
+policy:
+  allow_implicit_invocation: true

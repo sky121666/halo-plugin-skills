@@ -52,6 +52,7 @@ jobs:
         run: |
           python3 scripts/test_repo_and_bot.py -v
           python3 scripts/test_check_upstream_releases.py -v
+          python3 scripts/test_check_halo_core_releases.py -v
           python3 scripts/test_notify_upstream_changes.py -v
           python3 scripts/test_security_and_quality_audit.py -v
           python3 scripts/test_automation_tools.py -v
