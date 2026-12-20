@@ -1,36 +1,42 @@
 # plugin-docsme Contract
 
-版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录使用官方发行说明和可变网页文档；未取得公开的版本固定源码，不代表主题实测。
+版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录使用官方发行说明、应用市场附件元数据和可变网页文档；未取得公开的版本固定源码，不代表主题实测。
 
 ## Baseline
 
 | Field | Value |
 | --- | --- |
 | Plugin ID | `plugin-docsme` |
-| Documentation baseline | `1.10.3` |
-| Baseline Halo requirement | `>=2.26.0` |
-| Evidence | 2026-12-08 核对官方发行 1.10.3（`app-release-oifw0srd`）和当前主题指南；发行页面可定位版本，主题指南不是固定源码 |
+| Documentation baseline | `1.11.0` |
+| Baseline Halo requirement | `>=2.28.0` |
+| Evidence | 2026-12-20 核对官方发行 `1.11.0`（`app-release-yq4ynxs5`）、商店附件元数据与当前主题指南；无公开固定源码与 `compareUrl` |
 | Skill policy | `report-only` |
 
 ## 主题接口
 
-- 提供文档项目、多语言和多版本管理，包含可独立使用的默认模板。主题可提供 `docs.html`、`doc.html`、`doc-catalog.html`，优先组合插件 `modules/*` 片段以继续获得插件修复。
-- `docsmeProjectsFinder.listAll()` 与 `list(page, pageSize)` 从 1.4.0 提供；使用前判断插件可用。项目结果按用户权限过滤，`authorizeRequired`、404／登录提示／登录跳转模式不能被主题公开外壳绕过。
+- 提供文档项目、多语言和多版本管理，包含可独立使用的默认模板。主题可提供 `docs.html`、`doc.html`、`doc-catalog.html`，优先组合插件 `plugin:plugin-docsme:modules/*` 片段以继续获得插件修复。
+- `docsmeProjectsFinder.listAll()` 与 `list(page, pageSize)` 从 1.4.0 提供；使用前判断 `pluginFinder.available('plugin-docsme')`。项目结果按用户权限过滤，`authorizeRequired`、404／登录提示／登录跳转模式不能被主题公开外壳绕过。
 - 文档片段评论对象为 `group="doc.halo.run"`、`kind="DocTree"` 和当前文档树名称。可选脚本片段包含受可用性控制的 SearchWidget、text-diagram、KaTeX 集成。
-- 官方主题页面仍含早期版本的介绍文字；以当前目标版本发行制品及实际模板验证为最终依据，不能因网页重新抓取就宣称所有示例均与 1.10.3 固定一致。
+- 官方主题页面仍含早期版本的介绍文字；以当前目标版本发行制品及实际模板验证为最终依据，不能因网页重新抓取就宣称所有示例均与 `1.11.0` 固定一致。
 
-## 1.10.2 → 1.10.3
+## 1.10.3 → 1.11.0（含闭源人工复核项）
 
-- **全站搜索文档可见性修复**：修复全站搜索中的文档可见性问题。主题接入 `PluginSearchWidget` 或自建搜索结果列表时，应验证受控／未授权项目文档不会在匿名搜索结果中越权曝光，且公开文档可正常命中跳转。
-- **控制台移动端编辑体验**：控制台文档编辑器适配移动端（文档树改为抽屉导航、保存与发布保持可见、节点菜单支持触屏调序），属于 Console 侧改动，无新增或破坏性主题 Finder 接口。
-- 最低 Halo 要求仍为 `>=2.26.0`。1.10.1／1.10.2 的编辑器扩展白名单移除与宽表横向滚动说明见 [1.10.2 快照](history/1.10.2/contract.md)；配额与更早记录见 [1.10.0](history/1.10.0/contract.md) 与 [1.9.0](history/1.9.0/contract.md)。
+- **最低 Halo 要求提升至 `>=2.28.0`**：商店发行版 `1.11.0`（`plugin-docsme-1.11.0.jar`）将 `requires` 从 `>=2.26.0` 提高到 `>=2.28.0`；Halo 2.26 / 2.27 站点请继续使用 [1.10.3 快照](history/1.10.3/contract.md)。
+- **控制台适配 Halo 2.28 与暗色／移动端修复**：控制台界面改用 Halo 2.28 设计令牌并将插件样式隔离到插件 CSS 层；修复代码编辑器与 Markdown 预览在 Halo 深色主题下的显示问题，以及移动端文档树菜单和快照操作在 Halo 2.28 下无法正常触发的问题。
+- **需人工复核的前台接口细节（闭源发行无 `compareUrl`）**：官方发行说明与可变主题指南未声明前台路由、`docs.html` / `doc.html` / `doc-catalog.html`、`modules/*` 片段签名或 `docsmeProjectsFinder` 变更；但因无公开源码对比，站点升级至 Halo 2.28 + `1.11.0` 时须人工复核：
+  1. 主题覆盖模板引用的 `plugin:plugin-docsme:modules/*` 片段参数及插件 CSS 层隔离后与主题正文样式的优先级关系；
+  2. `docsmeProjectsFinder.listAll()` / `list(page, pageSize)` 在匿名与受限用户下的过滤行为及全站搜索可见性；
+  3. 三种未授权访问模式（404／登录提示／登录跳转）与文档内评论、SearchWidget、KaTeX、text-diagram 联动。
+
+1.10.3 的全站搜索文档可见性修复见 [1.10.3 快照](history/1.10.3/contract.md)；更早记录见 [1.10.2](history/1.10.2/contract.md)、[1.10.0](history/1.10.0/contract.md) 与 [1.9.0](history/1.9.0/contract.md)。
 
 ## 验证边界
 
-检查默认模板与主题覆盖、公开／受限文档在全站搜索中的可见性、文档表格（含窄屏宽表）、项目列表、语言／版本导航、目录与前后篇、评论来源和三种未授权模式。本次未执行许可证、MCP 写入或运行站点测试。
+确认站点满足 Halo `>=2.28.0`；检查默认模板与主题覆盖、插件 CSS 层与主题样式优先级、公开／受限文档在全站搜索中的可见性、文档表格（含窄屏宽表）、项目列表、语言／版本导航、目录与前后篇、评论来源和三种未授权模式。本次未执行许可证、MCP 写入或运行站点测试。
 
 ## 来源
 
-- [1.10.3 发行](https://www.halo.run/store/apps/app-yffxw/releases/app-release-oifw0srd)、[1.10.2 发行](https://www.halo.run/store/apps/app-yffxw/releases/app-release-eyumqpmy)
+- [1.11.0 发行](https://www.halo.run/store/apps/app-yffxw/releases/app-release-yq4ynxs5)、[1.10.3 发行](https://www.halo.run/store/apps/app-yffxw/releases/app-release-oifw0srd)
+- [商店应用元数据](https://www.halo.run/apis/api.store.halo.run/v1alpha1/applications/app-yffxw)（随上游更新，仅当 `latestRelease.release.spec.version` 为 `1.11.0` 时作为本版附件元数据证据）
 - [官方主题与 Finder 指南（可变）](https://www.halo.run/docs/docsme/develop/theme)
 - [发行历史](https://www.halo.run/store/apps/app-yffxw/releases)
