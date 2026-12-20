@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Optional notification wrapper for `scripts/check-upstream-releases.py`.
+"""Optional notification wrapper for Halo core and plugin release detectors.
 
 Pure Python 3 standard library (+ OS `osascript`/`notify-send` for desktop alerts,
-and `curl -q -K -` for HTTPS webhooks). Silent when all managed plugins are up to
-date with zero errors; alerts on new upstream releases, discovery errors, or Halo
-Store HTML layout/parsing breakage.
+and `curl -q -K -` for HTTPS webhooks). Silent when managed core and plugins are
+up to date with zero errors; alerts on new releases, discovery errors, or Halo Store
+HTML layout/parsing breakage.
 """
 import argparse
 import importlib.util
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -20,19 +21,12 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
 DEFAULT_SKILLS_ROOT = REPO_ROOT / 'skills'
 BUNDLED_DETECTOR_PATH = SCRIPT_DIR / 'check-upstream-releases.py'
+BUNDLED_CORE_DETECTOR_PATH = SCRIPT_DIR / 'check-halo-core-releases.py'
 BUNDLED_HTTP_SAFE_PATH = DEFAULT_SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/_http_safe.py'
 
 DEFAULT_WEBHOOK_ENV = 'HALO_NOTIFY_WEBHOOK'
 WEBHOOK_FORMATS = ('json', 'bark', 'feishu', 'dingtalk', 'wecom', 'slack', 'discord')
 CURL_META_PREFIX = '__CURL_META__\t'
-STORE_PARSE_HINTS = (
-    'halo store',
-    'incomplete halo store',
-    'unverified halo store',
-    'could not parse stable release',
-    'only pre-release versions found',
-    'pagination exceeds',
-)
 _APPLESCRIPT_NOTIFY = (
     'on run argv\n'
     '  display notification (item 2 of argv) with title (item 1 of argv) subtitle (item 3 of argv)\n'
@@ -49,6 +43,10 @@ def _load_bundled_module(name: str, path: Path):
     return mod
 
 
+_SUMMARY = _load_bundled_module('halo_notify_summary', SCRIPT_DIR / '_notify_summary.py')
+classify_report = _SUMMARY.classify_report
+
+
 def _clean_text(value, max_len: int) -> str:
     text = str(value or '').replace('\x00', '').replace('\r', ' ').replace('\n', ' ')
     collapsed = ' '.join(text.split())
@@ -56,144 +54,6 @@ def _clean_text(value, max_len: int) -> str:
         return collapsed
     return collapsed[: max(0, max_len - 1)].rstrip() + '…'
 
-
-def _is_store_layout_error(err: dict) -> bool:
-    msg = str(err.get('message') or '').lower()
-    upstream = str(err.get('upstream') or '').lower()
-    return any(hint in msg for hint in STORE_PARSE_HINTS) or (
-        'www.halo.run/store/apps/' in upstream and ('parse' in msg or 'http ' in msg or 'timeout' in msg)
-    )
-
-
-def classify_report(report: dict) -> dict:
-    """Validate and summarize a `check-upstream-releases.py` JSON report."""
-    if not isinstance(report, dict):
-        raise ValueError('Release report must be a JSON object')
-    updates = report.get('updates')
-    errors = report.get('errors')
-    if not isinstance(updates, list) or not isinstance(errors, list):
-        raise ValueError('Release report must contain list fields `updates` and `errors`')
-
-    declared_updates = report.get('updatesCount')
-    declared_errors = report.get('errorCount')
-    if declared_updates is not None and (
-        not isinstance(declared_updates, int) or isinstance(declared_updates, bool) or declared_updates != len(updates)
-    ):
-        raise ValueError(f'Report mismatch: updatesCount={declared_updates!r} != len(updates)={len(updates)}')
-    if declared_errors is not None and (
-        not isinstance(declared_errors, int) or isinstance(declared_errors, bool) or declared_errors != len(errors)
-    ):
-        raise ValueError(f'Report mismatch: errorCount={declared_errors!r} != len(errors)={len(errors)}')
-
-    total_plugins = report.get('totalPlugins')
-    checked_at = _clean_text(report.get('checkedAt') or '', 40)
-    store_errors = [e for e in errors if isinstance(e, dict) and _is_store_layout_error(e)]
-    other_errors = [e for e in errors if not (isinstance(e, dict) and _is_store_layout_error(e))]
-
-    has_updates = len(updates) > 0
-    has_errors = len(errors) > 0
-    if has_updates and has_errors:
-        status = 'updates_and_errors'
-        title = 'Halo Plugin Skills：发现新版与探测异常'
-        subtitle = f'{len(updates)} 个更新 · {len(errors)} 个异常'
-    elif has_updates:
-        status = 'updates'
-        title = 'Halo Plugin Skills：发现插件新版本'
-        subtitle = f'{len(updates)} 个插件有新版本'
-    elif has_errors:
-        status = 'errors'
-        if store_errors and not other_errors:
-            title = 'Halo Plugin Skills：商店页面／解析异常'
-        else:
-            title = 'Halo Plugin Skills：上游巡检异常'
-        subtitle = f'{len(errors)} 项探测失败' + (f'（含 {len(store_errors)} 项商店解析）' if store_errors else '')
-    else:
-        status = 'up_to_date'
-        title = 'Halo Plugin Skills：巡检无更新'
-        count_label = f'{total_plugins} 个' if isinstance(total_plugins, int) else '全部'
-        subtitle = f'{count_label}已纳管插件均为最新'
-
-    # Short body for desktop notification
-    body_parts = []
-    if updates:
-        u_items = [
-            f"{_clean_text(u.get('pluginId') or u.get('skill'), 32)} "
-            f"{_clean_text(u.get('baselineVersion'), 16)}→{_clean_text(u.get('upstreamVersion'), 16)}"
-            for u in updates[:4]
-            if isinstance(u, dict)
-        ]
-        more = f' 等 {len(updates)} 个' if len(updates) > 4 else ''
-        body_parts.append('更新: ' + ', '.join(u_items) + more)
-    if store_errors:
-        s_items = [_clean_text(e.get('pluginId') or e.get('skill') or 'store', 32) for e in store_errors[:3]]
-        more = f' 等 {len(store_errors)} 项' if len(store_errors) > 3 else ''
-        body_parts.append('商店解析异常: ' + ', '.join(s_items) + more)
-    if other_errors:
-        o_items = [
-            _clean_text((e.get('pluginId') or e.get('skill') or 'repo') if isinstance(e, dict) else str(e), 32)
-            for e in other_errors[:3]
-        ]
-        more = f' 等 {len(other_errors)} 项' if len(other_errors) > 3 else ''
-        body_parts.append('探测失败: ' + ', '.join(o_items) + more)
-    desktop_body = _clean_text('；'.join(body_parts) if body_parts else f'检查时间 {checked_at}', 240)
-
-    # Full Markdown summary for webhooks / stdout
-    md_lines = [f'### {title}', '']
-    meta_bits = []
-    if checked_at:
-        meta_bits.append(f'检查时间：`{checked_at}`')
-    if isinstance(total_plugins, int):
-        meta_bits.append(f'已纳管：`{total_plugins}`')
-    meta_bits.append(f'新版本：`{len(updates)}`')
-    meta_bits.append(f'异常：`{len(errors)}`')
-    md_lines.append(' | '.join(meta_bits))
-
-    if updates:
-        md_lines += ['', '**发现新版本**']
-        for u in updates[:20]:
-            if not isinstance(u, dict):
-                continue
-            pid = _clean_text(u.get('pluginId') or u.get('skill') or 'unknown', 48)
-            old_v = _clean_text(u.get('baselineVersion') or '?', 20)
-            new_v = _clean_text(u.get('upstreamVersion') or '?', 20)
-            kind = _clean_text(u.get('sourceKind') or '', 24)
-            link = _clean_text(u.get('compareUrl') or u.get('releaseUrl') or '', 200)
-            suffix = f' ({kind})' if kind else ''
-            link_part = f' — {link}' if link else ''
-            md_lines.append(f'- `{pid}`: `{old_v}` → **`{new_v}`**{suffix}{link_part}')
-        if len(updates) > 20:
-            md_lines.append(f'- … 其余 {len(updates) - 20} 个更新已省略')
-
-    if errors:
-        md_lines += ['', '**探测／解析异常**']
-        for e in errors[:20]:
-            if isinstance(e, dict):
-                tag = '[商店解析/改版] ' if _is_store_layout_error(e) else ''
-                label = _clean_text(e.get('pluginId') or e.get('skill') or 'global', 48)
-                msg = _clean_text(e.get('message') or 'unknown error', 220)
-                md_lines.append(f'- {tag}`{label}`: {msg}')
-            else:
-                md_lines.append(f'- {_clean_text(e, 220)}')
-        if len(errors) > 20:
-            md_lines.append(f'- … 其余 {len(errors) - 20} 项异常已省略')
-
-    markdown = '\n'.join(md_lines)
-    if len(markdown) > 4000:
-        markdown = markdown[:3990].rstrip() + '\n…(已截断)'
-
-    return {
-        'status': status,
-        'shouldNotify': has_updates or has_errors,
-        'title': _clean_text(title, 80),
-        'subtitle': _clean_text(subtitle, 100),
-        'body': desktop_body,
-        'markdown': markdown,
-        'updatesCount': len(updates),
-        'errorCount': len(errors),
-        'storeErrorCount': len(store_errors),
-        'checkedAt': checked_at,
-        'totalPlugins': total_plugins,
-    }
 
 
 def _truncate_utf8_bytes(text: str, max_bytes: int, suffix: str = '\n…(已截断)') -> str:
@@ -273,7 +133,9 @@ def build_webhook_payload(summary: dict, fmt: str) -> dict:
             'checkedAt': summary['checkedAt'],
             'totalPlugins': summary['totalPlugins'],
             'updatesCount': summary['updatesCount'],
+            'coreUpdatesCount': summary['coreUpdatesCount'],
             'errorCount': summary['errorCount'],
+            'coreErrorCount': summary['coreErrorCount'],
             'storeErrorCount': summary['storeErrorCount'],
         }
     if fmt == 'bark':
@@ -429,7 +291,7 @@ def send_webhook_notification(url: str, payload: dict, http_safe=None, timeout: 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
-        description='Send optional notifications when Halo plugin upstream releases or store parsing errors occur.',
+        description='Send optional notifications when Halo core/plugin upstream releases or store parsing errors occur.',
         epilog=(
             'Exit codes: 0 = ok, 1 = upstream detection errors present (`--run` mode), '
             '2 = invalid args / report, 3 = notification delivery failed.'
@@ -457,6 +319,12 @@ def main(argv=None) -> int:
         type=int,
         default=6,
         help='Max parallel upstream checks when using --run, 1-32 (default: 6)',
+    )
+    parser.add_argument(
+        '--core-edition',
+        choices=('community', 'official', 'all', 'none'),
+        default='all',
+        help='Halo core release source to check during --run (default: all; use none for plugin-only compatibility)',
     )
     parser.add_argument(
         '--desktop',
@@ -507,7 +375,27 @@ def main(argv=None) -> int:
             print(json.dumps({'status': 'blocked', 'error': f'skillsRoot not found: {skills_root}'}, ensure_ascii=False), file=sys.stderr)
             return 2
         detector = _load_bundled_module('check_upstream_releases', BUNDLED_DETECTOR_PATH)
-        report = detector.check_all(skills_root, concurrency=args.concurrency)
+        plugin_report = detector.check_all(skills_root, concurrency=args.concurrency)
+        report = dict(plugin_report)
+        report.setdefault('coreUpdates', [])
+        report.setdefault('coreErrors', [])
+        report.setdefault('coreUpdatesCount', 0)
+        report.setdefault('coreErrorCount', 0)
+        report.setdefault('pluginErrorCount', plugin_report.get('errorCount', 0))
+        if args.core_edition != 'none':
+            try:
+                core_detector = _load_bundled_module('check_halo_core_releases', BUNDLED_CORE_DETECTOR_PATH)
+                core_args = {'community': ('community',), 'official': ('official-distribution',), 'all': ('community', 'official-distribution')}[args.core_edition]
+                core_report = core_detector.check_all(skills_root, editions=core_args)
+                report['coreUpdates'] = core_report.get('updates', [])
+                report['coreErrors'] = core_report.get('errors', [])
+                report['coreUpdatesCount'] = len(report['coreUpdates'])
+                report['coreErrorCount'] = len(report['coreErrors'])
+                report['coreReport'] = core_report
+            except Exception as exc:
+                report['coreErrors'] = [{'edition': args.core_edition, 'upstream': 'https://releases.halo.run/', 'message': str(exc)}]
+                report['coreErrorCount'] = 1
+        report['errorCount'] = int(plugin_report.get('errorCount', 0)) + int(report.get('coreErrorCount', 0))
         if report.get('errorCount', 0) > 0:
             run_error_exit = 1
     else:

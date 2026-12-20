@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Detect and optionally create `<haloPluginId>@<version>` tags for merged main commits."""
+"""Detect and optionally create `<haloPluginId>@<version>` or `Halo@<version>` tags for merged main commits."""
 import argparse
 import json
 from pathlib import Path
@@ -12,6 +12,7 @@ NON_PLUGIN_SKILLS = frozenset({
     'halo-plugin-skill-creator',
 })
 SOURCE_PATH_RE = re.compile(r'^skills/(halo-plugin-[^/]+)/SOURCE\.md$')
+CORE_SOURCE_PATH = 'skills/halo-core-adaptation-contract/SOURCE.md'
 SAFE_GIT_REF_RE = re.compile(r'^[A-Za-z0-9._/^~@{}-]{1,128}$')
 PID_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 SEMVER_RE = re.compile(r'^\d+\.\d+\.\d+$')
@@ -80,16 +81,24 @@ def detect_release_tags(repo_root: Path, *, before: str = '', after: str = 'HEAD
     for line in sorted(set(raw_paths.splitlines())):
         rel = line.strip()
         m = SOURCE_PATH_RE.fullmatch(rel)
-        if not m or m.group(1) in NON_PLUGIN_SKILLS:
+        is_core = rel == CORE_SOURCE_PATH
+        if not m and not is_core:
             continue
-        skill = m.group(1)
+        if m and m.group(1) in NON_PLUGIN_SKILLS:
+            continue
+        skill = m.group(1) if m else 'halo-core-adaptation-contract'
         new_text = _git_show(root, after_ref, rel)
         if new_text is None:
             continue
         new_fields = _parse_fields(new_text)
         if new_fields.get('lifecycle') != 'active':
             continue
-        pid = new_fields.get('haloPluginId', '').strip()
+        if is_core:
+            pid = new_fields.get('product', '').strip()
+            if new_fields.get('auditScope') != 'halo-core' or pid.lower() != 'halo':
+                continue
+        else:
+            pid = new_fields.get('haloPluginId', '').strip()
         ver = new_fields.get('version', '').strip()
         if not PID_RE.fullmatch(pid) or not SEMVER_RE.fullmatch(ver):
             continue
@@ -110,14 +119,18 @@ def detect_release_tags(repo_root: Path, *, before: str = '', after: str = 'HEAD
             timeout=15,
         ).strip()
         already_exists = bool(existing)
-        candidates.append({
+        record = {
             'skill': skill,
             'pluginId': pid,
             'oldVersion': old_ver,
             'version': ver,
             'tag': tag,
             'alreadyExists': already_exists,
-        })
+        }
+        if is_core:
+            record['product'] = pid
+            record['edition'] = new_fields.get('edition', '')
+        candidates.append(record)
 
     created = []
     if apply:

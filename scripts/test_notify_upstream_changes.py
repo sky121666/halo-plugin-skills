@@ -115,6 +115,31 @@ class ClassifyAndFormatTests(unittest.TestCase):
             self.assertIsInstance(payload, dict)
             json.dumps(payload)
 
+    def test_core_update_is_included_in_summary_without_changing_plugin_counts(self):
+        report = {
+            'checkedAt': '2026-12-20T00:00:00Z',
+            'totalPlugins': 32,
+            'updatesCount': 0,
+            'errorCount': 0,
+            'pluginErrorCount': 0,
+            'updates': [],
+            'errors': [],
+            'coreUpdatesCount': 1,
+            'coreErrorCount': 0,
+            'coreUpdates': [{
+                'edition': 'community',
+                'baselineVersion': '2.28.0',
+                'upstreamVersion': '2.29.0',
+                'releaseUrl': 'https://github.com/halo-dev/halo/releases/tag/v2.29.0',
+            }],
+            'coreErrors': [],
+        }
+        summary = notifier.classify_report(report)
+        self.assertTrue(summary['shouldNotify'])
+        self.assertEqual(0, summary['updatesCount'])
+        self.assertEqual(1, summary['coreUpdatesCount'])
+        self.assertIn('2.28.0', summary['markdown'])
+
     def test_count_mismatch_or_bad_shape_is_rejected(self):
         with self.assertRaises(ValueError):
             notifier.classify_report({'updates': [], 'errors': [], 'updatesCount': 1, 'errorCount': 0})
@@ -271,10 +296,13 @@ class CliIntegrationTests(unittest.TestCase):
              mock.patch.dict(os.environ, {}, clear=True), \
              contextlib.redirect_stdout(out), \
              contextlib.redirect_stderr(err):
-            rc = notifier.main(['--run', '--skills-root', tmp, '--desktop'])
+            rc = notifier.main(['--run', '--skills-root', tmp, '--core-edition', 'none', '--desktop'])
         self.assertEqual(1, rc)
         desk_mock.assert_called_once()
-        self.assertEqual(fake_report, json.loads(out.getvalue()))
+        got_report = json.loads(out.getvalue())
+        self.assertEqual(fake_report, {key: got_report[key] for key in fake_report})
+        self.assertEqual([], got_report['coreUpdates'])
+        self.assertEqual([], got_report['coreErrors'])
 
     def test_up_to_date_report_does_not_call_desktop_unless_always(self):
         ok_report = {'checkedAt': '2026-12-08T07:00:00.000Z', 'totalPlugins': 19, 'updatesCount': 0, 'errorCount': 0, 'updates': [], 'errors': []}
