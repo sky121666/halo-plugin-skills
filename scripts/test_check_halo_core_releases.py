@@ -119,6 +119,7 @@ class DetectorTests(unittest.TestCase):
             report = core.check_all(root, editions=('community',), git_runner=runner)
         self.assertEqual(1, report['errorCount'])
         self.assertIn('older than recorded version 2.28.0', report['errors'][0]['message'])
+        self.assertEqual(0, report['upToDateCount'])
 
     def test_check_all_rejects_regression_below_recorded_latest_version(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -135,6 +136,23 @@ class DetectorTests(unittest.TestCase):
             report = core.check_all(root, editions=('community',), git_runner=runner)
         self.assertEqual(1, report['errorCount'])
         self.assertIn('older than recorded version 2.29.0', report['errors'][0]['message'])
+        self.assertEqual(0, report['upToDateCount'])
+
+    def test_check_all_counts_verified_release_as_up_to_date(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / core.CORE_SKILL).mkdir()
+            (root / core.CORE_SKILL / 'SOURCE.md').write_text(
+                'version: 2.28.0\nlatestVersion: 2.28.0\nauditScope: halo-core\n', encoding='utf-8'
+            )
+            runner = mock.Mock(return_value=SimpleNamespace(
+                returncode=0,
+                stdout=f'{"a" * 40}\trefs/tags/v2.28.0^{{}}\n',
+                stderr='',
+            ))
+            report = core.check_all(root, editions=('community',), git_runner=runner)
+        self.assertEqual(0, report['errorCount'])
+        self.assertEqual(1, report['upToDateCount'])
 
 
 if __name__ == '__main__':

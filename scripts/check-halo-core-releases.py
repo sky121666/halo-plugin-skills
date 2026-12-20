@@ -258,6 +258,7 @@ def check_all(skills_root: Path, *, editions=('community', 'official-distributio
     skills_root = Path(skills_root).resolve()
     baseline = read_core_baseline(skills_root)
     updates, errors, releases = [], [], []
+    up_to_date_count = 0
     for edition in editions:
         try:
             release = fetch_community_release(timeout=timeout, git_runner=git_runner) if edition == 'community' else fetch_official_release(http_safe=http_safe, timeout=timeout)
@@ -282,6 +283,8 @@ def check_all(skills_root: Path, *, editions=('community', 'official-distributio
                     update['sourceCommit'] = release['sourceCommit']
                 update['pluginCompatibility'] = scan_plugin_compatibility(skills_root, release['version'])
                 updates.append(update)
+            else:
+                up_to_date_count += 1
         except Exception as exc:
             upstream = COMMUNITY_REPO_URL.removesuffix('.git') if edition == 'community' else OFFICIAL_RELEASE_URL
             errors.append(_error(edition, upstream, str(exc)))
@@ -294,7 +297,7 @@ def check_all(skills_root: Path, *, editions=('community', 'official-distributio
         'baselineVersion': baseline['version'],
         'editions': list(editions),
         'totalCoreEditions': len(editions),
-        'upToDateCount': len(releases) - len(updates),
+        'upToDateCount': up_to_date_count,
         'coreUpdatesCount': len(updates),
         'errorCount': len(errors),
         'updates': updates,
