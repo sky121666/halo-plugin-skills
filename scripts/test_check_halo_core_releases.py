@@ -42,6 +42,32 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual((2, 25, 0), core.parse_min_halo_requirement('^2.25.0'))
         self.assertIsNone(core.parse_min_halo_requirement('latest'))
 
+    def test_requires_halo_preserves_upper_bound(self):
+        parsed = core.parse_halo_requirement('>=2.28.0 <2.30.0')
+        self.assertEqual((2, 28, 0), parsed['minimum'])
+        self.assertEqual((2, 30, 0), parsed['maximum'])
+        self.assertFalse(parsed['maximumInclusive'])
+
+    def test_core_baseline_requires_exact_stable_versions(self):
+        for field, value in (
+            ('version', '2.28.0-beta.1'),
+            ('version', 'release-2.28.0'),
+            ('latestVersion', '2.29.0-rc.1'),
+        ):
+            with self.subTest(field=field, value=value), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / core.CORE_SKILL).mkdir()
+                fields = {
+                    'version': '2.28.0',
+                    'latestVersion': '2.28.0',
+                    'auditScope': 'halo-core',
+                }
+                fields[field] = value
+                source = '\n'.join(f'{key}: {item}' for key, item in fields.items()) + '\n'
+                (root / core.CORE_SKILL / 'SOURCE.md').write_text(source, encoding='utf-8')
+                with self.assertRaises(RuntimeError):
+                    core.read_core_baseline(root)
+
 
 class CompatibilityTests(unittest.TestCase):
     def test_plugin_compatibility_classifies_conflict_and_review(self):
@@ -60,6 +86,19 @@ class CompatibilityTests(unittest.TestCase):
         self.assertEqual(['halo-plugin-ok'], [item['skill'] for item in report['compatible']])
         self.assertEqual(['halo-plugin-new'], [item['skill'] for item in report['conflicts']])
         self.assertEqual(['halo-plugin-unknown'], [item['skill'] for item in report['reviews']])
+
+    def test_plugin_upper_bound_is_a_conflict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            plugin = root / 'halo-plugin-bounded'
+            plugin.mkdir()
+            (plugin / 'SOURCE.md').write_text(
+                'haloPluginId: PluginBounded\nrequiresHalo: ">=2.28.0 <2.30.0"\nlifecycle: active\n',
+                encoding='utf-8',
+            )
+            report = core.scan_plugin_compatibility(root, '2.30.0')
+        self.assertEqual(['halo-plugin-bounded'], [item['skill'] for item in report['conflicts']])
+        self.assertEqual('2.30.0', report['conflicts'][0]['maximumHalo'])
 
 
 class DetectorTests(unittest.TestCase):

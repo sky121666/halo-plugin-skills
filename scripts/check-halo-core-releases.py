@@ -173,13 +173,15 @@ def read_core_baseline(skills_root: Path) -> dict:
     if not path.is_file():
         raise RuntimeError(f'Core SOURCE.md not found: {path}')
     fields = parse_fields(path.read_text(encoding='utf-8'))
-    baseline = parse_version(fields.get('version'))
+    baseline = parse_stable_version(fields.get('version'))
     if not baseline:
         raise RuntimeError(f'Core SOURCE.md has invalid version: {path}')
     if fields.get('auditScope') != 'halo-core':
         raise RuntimeError(f'Core SOURCE.md must declare auditScope: halo-core: {path}')
     recorded_raw = str(fields.get('latestVersion') or '').strip()
-    recorded = parse_version(recorded_raw) if recorded_raw else None
+    recorded = parse_stable_version(recorded_raw) if recorded_raw else None
+    if recorded_raw and not recorded:
+        raise RuntimeError(f'Core SOURCE.md has invalid latestVersion: {path}')
     high_water = max(baseline, recorded) if recorded else baseline
     return {
         'path': str(path),
@@ -193,19 +195,38 @@ def read_core_baseline(skills_root: Path) -> dict:
     }
 
 
-def parse_min_halo_requirement(requirement: str):
-    """Return the strongest lower bound from a simple Halo requirement expression."""
+def parse_halo_requirement(requirement: str):
+    """Return lower and upper bounds from a simple Halo requirement expression."""
     text = str(requirement or '').strip()
     if not text:
         return None
-    matches = []
+    lower_bounds = []
+    upper_bounds = []
     for match in re.finditer(r'(?P<op>\^|~|>=|<=|>|<|=)?\s*(\d+\.\d+\.\d+)', text):
-        if match.group('op') in {'<', '<='}:
-            continue
         version = parse_version(match.group(2))
-        if version:
-            matches.append(version)
-    return max(matches) if matches else None
+        if not version:
+            continue
+        op = match.group('op') or '='
+        if op in {'<', '<='}:
+            upper_bounds.append((version, op == '<='))
+        else:
+            lower_bounds.append((version, op != '>'))
+    if not lower_bounds and not upper_bounds:
+        return None
+    minimum, minimum_inclusive = max(lower_bounds, key=lambda item: (item[0], not item[1])) if lower_bounds else (None, True)
+    maximum, maximum_inclusive = min(upper_bounds, key=lambda item: (item[0], item[1])) if upper_bounds else (None, True)
+    return {
+        'minimum': minimum,
+        'minimumInclusive': minimum_inclusive,
+        'maximum': maximum,
+        'maximumInclusive': maximum_inclusive,
+    }
+
+
+def parse_min_halo_requirement(requirement: str):
+    """Return the strongest lower bound from a simple Halo requirement expression."""
+    parsed = parse_halo_requirement(requirement)
+    return parsed['minimum'] if parsed else None
 
 
 def scan_plugin_compatibility(skills_root: Path, target_version: str) -> dict:
@@ -224,7 +245,8 @@ def scan_plugin_compatibility(skills_root: Path, target_version: str) -> dict:
         if fields.get('lifecycle') not in ('active', ''):
             continue
         requirement = fields.get('requiresHalo', '')
-        minimum = parse_min_halo_requirement(requirement)
+        parsed_requirement = parse_halo_requirement(requirement)
+        minimum = parsed_requirement['minimum'] if parsed_requirement else None
         item = {
             'skill': skill_dir.name,
             'pluginId': fields.get('haloPluginId') or skill_dir.name.removeprefix('halo-plugin-'),
@@ -233,8 +255,18 @@ def scan_plugin_compatibility(skills_root: Path, target_version: str) -> dict:
         if minimum is None:
             item.update(status='review', reason='requiresHalo is missing or not a supported semver range')
             reviews.append(item)
-        elif minimum > target:
+        elif target < minimum or (target == minimum and not parsed_requirement['minimumInclusive']):
             item.update(status='conflict', minimumHalo=format_version(minimum), reason='plugin requires a newer Halo core')
+            conflicts.append(item)
+        elif parsed_requirement['maximum'] is not None and (
+            target > parsed_requirement['maximum']
+            or (target == parsed_requirement['maximum'] and not parsed_requirement['maximumInclusive'])
+        ):
+            item.update(
+                status='conflict',
+                maximumHalo=format_version(parsed_requirement['maximum']),
+                reason='plugin excludes this Halo core version',
+            )
             conflicts.append(item)
         else:
             item.update(status='compatible', minimumHalo=format_version(minimum))
