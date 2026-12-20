@@ -2,19 +2,19 @@
 
 product: Halo
 edition: community
-version: 2.28.0
-latestVersion: 2.28.0
+version: 2.28.1
+latestVersion: 2.28.1
 sourceKind: github
 lifecycle: active
 policy: report-only
 auditScope: halo-core
 requiresHalo: not-applicable
 upstream: https://github.com/halo-dev/halo
-sourceRef: v2.28.0
-sourceCommit: e216b987583f78fc44eab0be174be8cdda9c3dd1
+sourceRef: v2.28.1
+sourceCommit: 800cb339e1eb33e954b2a083003460c35db25cc1
 releaseHistory: https://github.com/halo-dev/halo/releases
-releaseNotes: https://github.com/halo-dev/halo/releases/tag/v2.28.0
-releaseUrl: https://github.com/halo-dev/halo/releases/tag/v2.28.0
+releaseNotes: https://github.com/halo-dev/halo/releases/tag/v2.28.1
+releaseUrl: https://github.com/halo-dev/halo/releases/tag/v2.28.1
 officialReleasePage: https://releases.halo.run/
 documentation: https://docs.halo.run/guide/install
 requirementsEvidence: https://docs.halo.run/guide/prepare
@@ -29,9 +29,9 @@ officialToolsGuide: references/official-tools.md
 runtimeRequirements: JRE 21 for Halo 2.21 and newer
 supportedDeployments: docker-compose,docker,podman,helm,jar,systemd,1panel,bt-panel
 contractReference: references/contract.md
-lastChecked: 2026-12-20
-contentReviewedAt: 2026-12-20
-knowledgeRevision: 2026-12-20.1
-reviewScope: official release page, installation and upgrade documentation, plugin API changelog, official CLI command surface
-historyReference: none
-verificationBoundary: static-source-only; no live Halo instance, deployment, backup or rollback was executed
+lastChecked: 2026-12-21
+contentReviewedAt: 2026-12-21
+knowledgeRevision: 2026-12-21.1
+reviewScope: v2.28.1 release notes, v2.28.0..v2.28.1 source diff, official release page, installation/upgrade documentation and plugin API changelog
+historyReference: references/history/2.28.0/contract.md
+verificationBoundary: static-source-only; no live Halo core upgrade, deployment, backup or rollback was executed
