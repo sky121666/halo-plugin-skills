@@ -134,6 +134,7 @@ def build_webhook_payload(summary: dict, fmt: str) -> dict:
             'totalPlugins': summary['totalPlugins'],
             'updatesCount': summary['updatesCount'],
             'coreUpdatesCount': summary['coreUpdatesCount'],
+            'coreChecked': summary['coreChecked'],
             'errorCount': summary['errorCount'],
             'coreErrorCount': summary['coreErrorCount'],
             'storeErrorCount': summary['storeErrorCount'],
@@ -382,6 +383,7 @@ def main(argv=None) -> int:
         report.setdefault('coreUpdatesCount', 0)
         report.setdefault('coreErrorCount', 0)
         report.setdefault('pluginErrorCount', plugin_report.get('errorCount', 0))
+        report['coreChecked'] = args.core_edition != 'none'
         if args.core_edition != 'none':
             try:
                 core_detector = _load_bundled_module('check_halo_core_releases', BUNDLED_CORE_DETECTOR_PATH)

@@ -49,6 +49,15 @@ def _validate_report_lists(report: dict, label: str):
 def classify_report(report: dict) -> dict:
     """Validate and summarize plugin and optional Halo core JSON reports."""
     updates, errors = _validate_report_lists(report, 'plugin')
+    if 'coreChecked' in report:
+        if not isinstance(report['coreChecked'], bool):
+            raise ValueError('Combined report field `coreChecked` must be a boolean')
+        core_checked = report['coreChecked']
+    else:
+        core_checked = any(
+            field in report
+            for field in ('coreUpdates', 'coreErrors', 'coreUpdatesCount', 'coreErrorCount')
+        )
     core_updates = report.get('coreUpdates', [])
     core_errors = report.get('coreErrors', [])
     if not isinstance(core_updates, list) or not isinstance(core_errors, list):
@@ -72,20 +81,33 @@ def classify_report(report: dict) -> dict:
     else:
         status = 'up_to_date'
 
-    if has_updates and has_errors:
-        title = 'Halo Plugin Skills：发现核心／插件新版与探测异常'
-        subtitle = f'{len(core_updates)} 个核心更新 · {len(updates)} 个插件更新 · {len(total_errors)} 个异常'
+    if core_checked:
+        if has_updates and has_errors:
+            title = 'Halo Plugin Skills：发现核心／插件新版与探测异常'
+            subtitle = f'{len(core_updates)} 个核心更新 · {len(updates)} 个插件更新 · {len(total_errors)} 个异常'
+        elif has_updates:
+            title = 'Halo Plugin Skills：发现 Halo 核心／插件新版本'
+            subtitle = f'{len(core_updates)} 个核心更新 · {len(updates)} 个插件更新'
+        elif has_errors:
+            title = 'Halo Plugin Skills：商店页面／核心或插件探测异常' if store_errors and not other_errors else 'Halo Plugin Skills：上游巡检异常'
+            subtitle = f'{len(total_errors)} 项探测失败' + (f'（含 {len(store_errors)} 项商店解析）' if store_errors else '')
+        else:
+            title = 'Halo Plugin Skills：核心与插件巡检无更新'
+            count_label = f'{report.get("totalPlugins")} 个插件' if isinstance(report.get('totalPlugins'), int) else '全部插件'
+            subtitle = f'{count_label}与 Halo 核心均为最新'
+    elif has_updates and has_errors:
+        title = 'Halo Plugin Skills：发现插件新版与探测异常'
+        subtitle = f'{len(updates)} 个插件更新 · {len(total_errors)} 个异常'
     elif has_updates:
-        title = 'Halo Plugin Skills：发现 Halo 核心／插件新版本'
-        subtitle = f'{len(core_updates)} 个核心更新 · {len(updates)} 个插件更新'
+        title = 'Halo Plugin Skills：发现插件新版本'
+        subtitle = f'{len(updates)} 个插件更新'
     elif has_errors:
-        title = 'Halo Plugin Skills：商店页面／核心或插件探测异常' if store_errors and not other_errors else 'Halo Plugin Skills：上游巡检异常'
+        title = 'Halo Plugin Skills：商店页面／插件探测异常' if store_errors and not other_errors else 'Halo Plugin Skills：插件巡检异常'
         subtitle = f'{len(total_errors)} 项探测失败' + (f'（含 {len(store_errors)} 项商店解析）' if store_errors else '')
     else:
-        title = 'Halo Plugin Skills：核心与插件巡检无更新'
+        title = 'Halo Plugin Skills：插件巡检无更新'
         count_label = f'{report.get("totalPlugins")} 个插件' if isinstance(report.get('totalPlugins'), int) else '全部插件'
-        title_suffix = f'{count_label}与 Halo 核心均为最新'
-        subtitle = title_suffix
+        subtitle = f'{count_label}均无新版本'
 
     body_parts = []
     if core_updates:
@@ -123,7 +145,9 @@ def classify_report(report: dict) -> dict:
         meta_bits.append(f'检查时间：`{checked_at}`')
     if isinstance(report.get('totalPlugins'), int):
         meta_bits.append(f'已纳管插件：`{report["totalPlugins"]}`')
-    meta_bits += [f'核心更新：`{len(core_updates)}`', f'插件更新：`{len(updates)}`', f'异常：`{len(total_errors)}`']
+    if core_checked:
+        meta_bits.append(f'核心更新：`{len(core_updates)}`')
+    meta_bits += [f'插件更新：`{len(updates)}`', f'异常：`{len(total_errors)}`']
     md_lines.append(' | '.join(meta_bits))
     if core_updates:
         md_lines += ['', '**Halo 核心新版本**']
@@ -178,6 +202,7 @@ def classify_report(report: dict) -> dict:
         'coreUpdatesCount': len(core_updates),
         'errorCount': len(total_errors),
         'coreErrorCount': len(core_errors),
+        'coreChecked': core_checked,
         'storeErrorCount': len(store_errors),
         'checkedAt': checked_at,
         'totalPlugins': report.get('totalPlugins'),
