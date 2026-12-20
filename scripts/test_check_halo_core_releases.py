@@ -48,6 +48,23 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual((2, 30, 0), parsed['maximum'])
         self.assertFalse(parsed['maximumInclusive'])
 
+    def test_requires_halo_expands_caret_and_tilde_ranges(self):
+        caret = core.parse_halo_requirement('^2.28.0')
+        self.assertEqual((2, 28, 0), caret['minimum'])
+        self.assertEqual((3, 0, 0), caret['maximum'])
+        self.assertFalse(caret['maximumInclusive'])
+
+        tilde = core.parse_halo_requirement('~2.28.0')
+        self.assertEqual((2, 28, 0), tilde['minimum'])
+        self.assertEqual((2, 29, 0), tilde['maximum'])
+        self.assertFalse(tilde['maximumInclusive'])
+
+    def test_requires_halo_caret_handles_zero_major_versions(self):
+        minor = core.parse_halo_requirement('^0.2.3')
+        self.assertEqual((0, 3, 0), minor['maximum'])
+        patch = core.parse_halo_requirement('^0.0.3')
+        self.assertEqual((0, 0, 4), patch['maximum'])
+
     def test_core_baseline_requires_exact_stable_versions(self):
         for field, value in (
             ('version', '2.28.0-beta.1'),

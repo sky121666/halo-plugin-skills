@@ -209,6 +209,17 @@ def parse_halo_requirement(requirement: str):
         op = match.group('op') or '='
         if op in {'<', '<='}:
             upper_bounds.append((version, op == '<='))
+        elif op == '^':
+            lower_bounds.append((version, True))
+            if version[0] > 0:
+                upper_bounds.append(((version[0] + 1, 0, 0), False))
+            elif version[1] > 0:
+                upper_bounds.append(((0, version[1] + 1, 0), False))
+            else:
+                upper_bounds.append(((0, 0, version[2] + 1), False))
+        elif op == '~':
+            lower_bounds.append((version, True))
+            upper_bounds.append(((version[0], version[1] + 1, 0), False))
         else:
             lower_bounds.append((version, op != '>'))
     if not lower_bounds and not upper_bounds:
