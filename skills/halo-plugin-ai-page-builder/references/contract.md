@@ -1,6 +1,6 @@
 # ai-page-builder 契约
 
-版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录是静态源码审查，不代表站点安装或主题实测。
+版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录是静态源码审查，不代表站点安装或主题实测；上一版 `1.2.1`（Halo `>=2.26.0`）快照见 [history/1.2.1/contract.md](history/1.2.1/contract.md)。
 
 ## Baseline
 
@@ -8,11 +8,17 @@
 | --- | --- |
 | Plugin ID | `ai-page-builder` |
 | Aliases / Store App | `plugin-ai-page-builder`；应用市场 `app-gscuxwkq` |
-| Documentation baseline | `1.2.1` |
-| Baseline Halo requirement | `>=2.26.0` |
+| Documentation baseline | `1.3.0` |
+| Baseline Halo requirement | `>=2.28.0` |
 | Optional plugin dependencies | `ai-foundation?: ">=1.1.1 & <2.0.0"`、`mcp-server?: ">=1.3.0 & <2.0.0"` |
-| Evidence | Git tag `v1.2.1` / `e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37`；2026-12-08 核对 `plugin.yaml`、`PageRouter.java`、`PageRenderer.java`、`PagePaths.java`、`PageAccess.java`、`assets-proxy.yaml`、`templates/ai-page-builder*.html` 与 `README.md` |
+| Evidence | Git tag `v1.3.0` / `19e6eddcf3c1373d916dbb4905e3504a9ab0a800`；2026-12-20 核对 `plugin.yaml`、`v1.2.1...v1.3.0` 差异、`PageRouter.java`、`PageRenderer.java`、`PagePaths.java`、`PageAccess.java`、`assets-proxy.yaml`、`templates/ai-page-builder*.html` 与 `README.md` |
 | Skill policy | `report-only` |
+
+## 1.2.1 → 1.3.0 变更摘要
+
+- **最低 Halo 要求升至 `>=2.28.0`（#65）**：后端平台升级至 Halo 2.28 与 Jackson 3（`PublicApiSchemaResolver` 切换至 `tools.jackson.*`）；Halo 2.26 / 2.27 站点请保留 [1.2.1](history/1.2.1/contract.md)。
+- **控制台 UI 设计令牌与 CSS 层隔离（#66–#70）**：Console 编辑器切换为 Halo 2.28 组件、UnoCSS Wind4 与宿主设计令牌（支持浅色、深色及 Catppuccin 外观），样式收敛至 `@layer halo-plugins.ai-page-builder.*`，不改变前台已发布页面的 HTML/CSS 输出。
+- **前台主题契约保持稳定**：`PageRouter`、`PageRenderer`、`ai-page-builder.html` / `ai-page-builder-standalone.html` 模板签名、`PagePaths` 保留前缀、`PageAccess` 权限与超管脚本隔离、`PageCacheResponse` 缓存头均无破坏性变更。
 
 ## 主题接口
 
@@ -51,7 +57,7 @@
 
 ## 验证边界
 
-- **主题 `layout` 签名核查**：核查目标主题是否存在 `templates/layout.html` 且导出 `html(head, content)` 片段；若不一致，提供 `templates/ai-page-builder.html` 并保留 `th:id="${aiPageBuilder.rootId}"`、`aiPageBuilder.css` 与 `scriptBlocked` 提示。
+- **Halo 版本与主题 `layout` 签名核查**：确认站点满足 Halo `>=2.28.0`；核查目标主题是否存在 `templates/layout.html` 且导出 `html(head, content)` 片段；若不一致，提供 `templates/ai-page-builder.html` 并保留 `th:id="${aiPageBuilder.rootId}"`、`aiPageBuilder.css` 与 `scriptBlocked` 提示。
 - **两种布局模式与样式隔离**：分别检查 `themeLayout=true`（与主题页头/页尾/CSS reset 共存）和 `themeLayout=false`（独立 `modern-normalize`）在桌面/移动端及亮暗模式下的表现。
 - **脚本与 CSP**：`renderHtml` 通过内联 `<script>` + `atob()` 动态创建 `<script>` 执行页面 JS；严格 CSP 站点需注意内联脚本限制。
 - **权限与超管视角**：测试未登录访问受限页面返回 404；测试超级管理员访问含 JS 页面时出现 `scriptBlocked` 提示条，访客/无痕窗口正常执行脚本。
@@ -59,15 +65,10 @@
 
 ## 固定来源
 
-- [plugin.yaml（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/resources/plugin.yaml)
-- [ai-page-builder.html（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/resources/templates/ai-page-builder.html)
-- [ai-page-builder-standalone.html（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/resources/templates/ai-page-builder-standalone.html)
-- [PageRouter.java（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/java/run/halo/aipagebuilder/page/PageRouter.java)
-- [PageRenderer.java（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/java/run/halo/aipagebuilder/page/PageRenderer.java)
-- [PageCacheResponse.java（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/java/run/halo/aipagebuilder/page/PageCacheResponse.java)
-- [PagePaths.java（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/java/run/halo/aipagebuilder/page/PagePaths.java)
-- [PageAccess.java（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/java/run/halo/aipagebuilder/security/PageAccess.java)
-- [assets-proxy.yaml（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/src/main/resources/extensions/assets-proxy.yaml)
-- [README.md（`v1.2.1`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/e756fb1d2c6f8dce4a3a6106d4bbb3e3701bef37/README.md)
-- [v1.2.1 发行说明](https://github.com/halo-dev/plugin-ai-page-builder/releases/tag/v1.2.1)
+- [v1.3.0 发行说明](https://github.com/halo-dev/plugin-ai-page-builder/releases/tag/v1.3.0)、[v1.2.1...v1.3.0 源码对比](https://github.com/halo-dev/plugin-ai-page-builder/compare/v1.2.1...v1.3.0)
+- [plugin.yaml（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/resources/plugin.yaml)
+- [ai-page-builder.html（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/resources/templates/ai-page-builder.html)、[ai-page-builder-standalone.html（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/resources/templates/ai-page-builder-standalone.html)
+- [PageRouter.java（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/java/run/halo/aipagebuilder/page/PageRouter.java)、[PageRenderer.java（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/java/run/halo/aipagebuilder/page/PageRenderer.java)、[PageCacheResponse.java（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/java/run/halo/aipagebuilder/page/PageCacheResponse.java)
+- [PagePaths.java（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/java/run/halo/aipagebuilder/page/PagePaths.java)、[PageAccess.java（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/java/run/halo/aipagebuilder/security/PageAccess.java)
+- [assets-proxy.yaml（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/resources/extensions/assets-proxy.yaml)、[README.md（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/README.md)
 - 可变网页：[Halo 应用市场页（`app-gscuxwkq`）](https://www.halo.run/store/apps/app-gscuxwkq)

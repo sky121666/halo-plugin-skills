@@ -1,8 +1,8 @@
 # ai-foundation Source
 
 upstream: https://github.com/halo-dev/plugin-ai-foundation
-version: 1.4.0
-versionSource: upstream stable tag v1.4.0; fixed manifest and theme-facing source reviewed separately
+version: 1.5.0
+versionSource: upstream stable tag v1.5.0; fixed manifest and theme-facing source reviewed separately
 tagPattern: ^v?[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:[-+][0-9A-Za-z.-]+)?$
 policy: report-only
 auditScope: halo-plugin
@@ -11,22 +11,23 @@ haloPluginAliases: ai-foundation, plugin-ai-foundation
 surfaces: availability-guard, js-api, rest-api, permission, plugin-sdk
 sourceKind: github
 lifecycle: active
-sourceRef: v1.4.0
-sourceCommit: 1f671e3516d6ebbe2dc64d5196fbcd6947bb2a82
-documentation: https://github.com/halo-dev/plugin-ai-foundation/blob/1f671e3516d6ebbe2dc64d5196fbcd6947bb2a82/dev/zh-CN/README.md
+sourceRef: v1.5.0
+sourceCommit: 21979a1fc89124748d93ff8920a2248a4b446934
+documentation: https://github.com/halo-dev/plugin-ai-foundation/blob/21979a1fc89124748d93ff8920a2248a4b446934/dev/zh-CN/README.md
 releaseHistory: https://github.com/halo-dev/plugin-ai-foundation/releases
-releaseNotes: https://github.com/halo-dev/plugin-ai-foundation/releases/tag/v1.4.0
-lastChecked: 2026-12-08
+releaseNotes: https://github.com/halo-dev/plugin-ai-foundation/releases/tag/v1.5.0
+lastChecked: 2026-12-20
 contractReference: references/contract.md
-latestRequiresHalo: >=2.26.0
-requiresHalo: >=2.26.0
-requirementsEvidence: https://github.com/halo-dev/plugin-ai-foundation/blob/1f671e3516d6ebbe2dc64d5196fbcd6947bb2a82/app/src/main/resources/plugin.yaml
-pluginIdEvidence: https://github.com/halo-dev/plugin-ai-foundation/blob/1f671e3516d6ebbe2dc64d5196fbcd6947bb2a82/app/src/main/resources/plugin.yaml
+historyReference: references/history/1.4.0/contract.md
+latestRequiresHalo: >=2.28.0
+requiresHalo: >=2.28.0
+requirementsEvidence: https://github.com/halo-dev/plugin-ai-foundation/blob/21979a1fc89124748d93ff8920a2248a4b446934/app/src/main/resources/plugin.yaml
+pluginIdEvidence: https://github.com/halo-dev/plugin-ai-foundation/blob/21979a1fc89124748d93ff8920a2248a4b446934/app/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
-latestVersion: 1.4.0
-knowledgeRevision: 2026-12-08.1
-contentReviewedAt: 2026-12-08
-reviewScope: fixed manifest, release notes and theme-facing source; no runtime tests
+latestVersion: 1.5.0
+knowledgeRevision: 2026-12-20.1
+contentReviewedAt: 2026-12-20
+reviewScope: fixed manifest, v1.4.0..v1.5.0 source diff, Halo 2.28 Console design-token/CSS-layer isolation and release notes; no runtime tests
 applicability: exact-baseline-only
 
 `version` is the explanation baseline, not an installed version. Field meanings: [version model](../halo-plugin-adaptation-contract/references/version-model.md).
