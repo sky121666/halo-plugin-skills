@@ -178,7 +178,19 @@ def read_core_baseline(skills_root: Path) -> dict:
         raise RuntimeError(f'Core SOURCE.md has invalid version: {path}')
     if fields.get('auditScope') != 'halo-core':
         raise RuntimeError(f'Core SOURCE.md must declare auditScope: halo-core: {path}')
-    return {'path': str(path), 'fields': fields, 'version': format_version(baseline), 'versionTuple': baseline}
+    recorded_raw = str(fields.get('latestVersion') or '').strip()
+    recorded = parse_version(recorded_raw) if recorded_raw else None
+    high_water = max(baseline, recorded) if recorded else baseline
+    return {
+        'path': str(path),
+        'fields': fields,
+        'version': format_version(baseline),
+        'versionTuple': baseline,
+        'recordedLatestVersion': format_version(recorded) if recorded else None,
+        'recordedLatestVersionTuple': recorded,
+        'highWaterVersion': format_version(high_water),
+        'highWaterVersionTuple': high_water,
+    }
 
 
 def parse_min_halo_requirement(requirement: str):
@@ -251,8 +263,8 @@ def check_all(skills_root: Path, *, editions=('community', 'official-distributio
             release = fetch_community_release(timeout=timeout, git_runner=git_runner) if edition == 'community' else fetch_official_release(http_safe=http_safe, timeout=timeout)
             releases.append(release)
             upstream_version = parse_version(release['version'])
-            if upstream_version < baseline['versionTuple']:
-                errors.append(_error(edition, release['upstream'], f'Upstream version {release["version"]} is older than baseline {baseline["version"]}'))
+            if upstream_version < baseline['highWaterVersionTuple']:
+                errors.append(_error(edition, release['upstream'], f'Upstream version {release["version"]} is older than recorded version {baseline["highWaterVersion"]}'))
             elif upstream_version > baseline['versionTuple']:
                 update = {
                     'product': 'Halo',
