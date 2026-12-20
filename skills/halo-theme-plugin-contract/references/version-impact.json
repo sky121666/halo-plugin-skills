@@ -13,6 +13,14 @@
       {"interfaces":["application-form"],"verify":"只读检查申请入口和验证码失败恢复，审核及真实提交需要独立验收。"}
     ]
   },
+  "PluginContactForm@2.1.1..2.1.2": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["application-form"],"verify":"按已发布规则复核复选框组未选、数量上下限及越界后修正的提示，确认合规选择不会误报未选。"},
+      {"interfaces":["rest-api"],"verify":"对照生成的字段契约核对多选值类型，离线检查字段错误时保留输入、修订过期时重新读取定义。真实提交需另行授权。"},
+      {"interfaces":["script-injection"],"verify":"在嵌入页与其他页面间往返，核对脚本只加载一次，旧弹窗和字段错误提示不会串到其他表单。"}
+    ]
+  },
   "PluginPhotos@2.1.1..2.1.2": {
     "mode": "targeted",
     "checks": [
@@ -68,10 +76,78 @@
       {"interfaces":["js-api"],"verify":"播放器启动后跨页检查曲目及播放位置，整页交接与局部导航分别记录。"}
     ]
   },
+  "plugin-ncm@1.0.2..1.0.4": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","availability-guard","script-injection"],"verify":"分别关闭独立音乐页和小播放器，核对入口与控件降级。两者都开启时检查播放器资源只注入一次。"},
+      {"interfaces":["js-api","script-injection"],"verify":"经 Swup 连续进入新旧卡片页，确认新增卡片只加载一次。检查整单起播、后台追加、暂停换页、取消静默与失败重试。"},
+      {"interfaces":["css-vars","color-scheme"],"verify":"对照卡片默认样式与主题覆盖，检查明暗切换、窄屏曲目行、键盘焦点和重试入口。"},
+      {"interfaces":["finder"],"verify":"核对 musicFinder 的空值回退，以及多台 NAS 存在同名资源 ID 时完整引用的解析。"},
+      {"interfaces":["rest-api"],"verify":"核对云盘播放关闭时的降级。自定义同步客户端用离线样例验证修订号、清空代号与冲突后重新确认。"}
+    ]
+  },
+  "plugin-ncm@1.0.4..1.0.5": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","availability-guard","script-injection"],"verify":"核对独立页和播放器开关，保留资源版本参数。经 Swup 首次打开音乐页再返回，确认音频与队列延续，弱网启动失败可手动重试。"},
+      {"interfaces":["js-api"],"verify":"暂停时定位并刷新，确认预览保留进度、音量和循环值，按能力标志启用控件。准备队列后定位不自动播放，双标签同时起播仅一处出声。"},
+      {"interfaces":["css-vars","color-scheme"],"verify":"在明暗两种配色下开启减少动态效果，核对小播放器和新旧卡片无旋转或缩放，触屏按压与键盘焦点仍清晰可见。"},
+      {"interfaces":["finder"],"verify":"确认 musicFinder 模板调用与空值回退保持可用，歌单和曲目入口使用完整编码引用。"},
+      {"interfaces":["rest-api"],"verify":"核对逐行歌词的毫秒时间、增强 LRC 与 YRC 回退，空结果不误报纯音乐。自定义同步客户端检查离线草稿遇云端清空时暂停上传。"}
+    ]
+  },
   "plugin-ncm@0.1.1..1.0.2": {
     "mode": "review",
     "checks": [
       {"interfaces":["js-api","css-vars","color-scheme","availability-guard"],"verify":"复核旧播放器兼容桥、初始化顺序、歌词与明暗变量，核对跨主版本资源引用格式。"}
+    ]
+  },
+  "ai-foundation@1.4.0..1.5.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["availability-guard","js-api","rest-api","permission","plugin-sdk"],"verify":"验证站点 Halo ≥2.28.0；核对业务插件的前台能力探测与 UI Message 流式降级，下游插件确认 compileOnly API 1.5.0 及 Halo 2.28 控制台 aiModelSelector 亮暗样式无层冲突。"}
+    ]
+  },
+  "ai-page-builder@1.2.1..1.3.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","template","permission"],"verify":"验证站点 Halo ≥2.28.0；核对已发布页面在复用主题 layout 与独立页两种模式下的渲染、受限页未登录 404 及超管访问时的脚本禁用提示。"}
+    ]
+  },
+  "PluginCommentWidget@3.5.2..3.6.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["template-tag","permalink"],"verify":"验证站点 Halo ≥2.28.0；在各评论宿主检查评论列表、固定链接锚点、comment-page 分页同步与无刷新切页清理。"},
+      {"interfaces":["css-vars","color-scheme"],"verify":"核对 [data-theme=\"dark\"] 及主题自定义暗色属性下的评论区配色，检查正文 <mark> 高亮文本与 --halo-cw-mark-bg-color 在亮暗模式下的可读性。"}
+    ]
+  },
+  "plugin-docsme@1.10.3..1.11.0": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["route","template","fragment","finder","permission"],"verify":"闭源发行需在 Halo ≥2.28.0 手工复核主题覆盖模板、modules/* 片段参数与插件 CSS 层隔离后的样式优先级，检查 docsmeProjectsFinder 权限过滤、全站搜索可见性与三种未授权模式。"}
+    ]
+  },
+  "PluginLinks@2.5.0..2.6.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","template","finder"],"verify":"验证站点 Halo ≥2.28.0；核对主题 links.html 模板与内置默认页、分组及未分组展示与空状态。"},
+      {"interfaces":["rss-finder","rest-api"],"verify":"复核 RSS 公开开关、游标分页及 RSS SQLite 未就绪或非主流架构下的空数据回退。"},
+      {"interfaces":["application-form"],"verify":"只读核对访客友链申请入口与验证码刷新恢复，真实提交与后台备份恢复需独立授权验收。"}
+    ]
+  },
+  "plugin-ncm@1.0.5..1.0.6": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","availability-guard","script-injection"],"verify":"核对 /music SSR 无重复 meta description 及多语言精选页签；关闭独立音乐页时确认文章卡片保留外部 http(s) 链接并将站内标题降级为文本，不再跳转 404 /music。"},
+      {"interfaces":["js-api"],"verify":"检查并发切歌防重入、小播放器与双全局 API 就绪、Swup 进出音乐页续播及多标签播放权互斥。"},
+      {"interfaces":["css-vars","color-scheme"],"verify":"在亮暗模式（含 data-theme 与 data-ncm-site-color-scheme）下核对新格式文章卡片 data-music-card 的 color-mix 底色、阴影与自定义覆盖优先级。"},
+      {"interfaces":["finder","rest-api"],"verify":"确认 musicFinder 空值与 NAS 引用解析稳定；检查切歌与切平台时在线歌词候选隔离、大小写 Range 分段流媒体请求及用户禁用/撤权后的媒体流复核保护。"}
+    ]
+  },
+  "seo-tools@1.11.1..1.12.0": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["availability-guard","script-injection"],"verify":"闭源发行需在 Halo ≥2.28.0（软授权另需应用市场插件 ≥1.19.0）手工复核服务端 canonical、Open Graph、X 卡片与结构化数据输出，检查开启忽略大小写重定向后的无刷新切页同步，并在微信/QQ 客户端另验分享预览。"}
     ]
   }
 }

@@ -126,17 +126,21 @@ class ContractUpdaterTests(unittest.TestCase):
             shutil.copy2(REPO_ROOT / 'README.md', tmp_root / 'README.md')
             (tmp_root / 'LICENSE').write_text('MIT\n', encoding='utf-8')
 
+            cur_ver = checker.fields(tmp_root / 'skills/halo-plugin-docsme/SOURCE.md', [])['version']
+            major, minor, _ = updater._parse_semver(cur_ver)
+            next_ver = f'{major}.{minor + 1}.0'
+
             probe = {
                 'sourceKind': 'official-distribution',
                 'haloPluginId': 'plugin-docsme',
-                'version': '1.11.0',
-                'requiresHalo': '>=2.27.0',
+                'version': next_ver,
+                'requiresHalo': '>=2.28.0',
                 'requirementsEvidenceUrl': 'https://www.halo.run/store/apps/app-yffxw/releases/app-release-new123',
                 'releaseNotesUrl': 'https://www.halo.run/store/apps/app-yffxw/releases/app-release-new123',
                 'documentationUrl': 'https://www.halo.run/docs/docsme/develop/theme',
             }
             res = updater.prepare_contract_update(tmp_root / 'skills', 'halo-plugin-docsme', probe, date_str='2026-12-10')
-            self.assertEqual('1.11.0', res['version'])
+            self.assertEqual(next_ver, res['version'])
             chk = checker.inspect(tmp_root / 'skills')
             self.assertEqual(['halo-plugin-docsme: contract contains unfinished TODO placeholder'], chk['errors'])
 
