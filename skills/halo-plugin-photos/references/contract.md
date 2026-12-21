@@ -32,6 +32,12 @@
 
 核查 `/photos` 与真实 `/photos/{name}` 详情页渲染、空相册、缺封面、无 EXIF 字段、分组／标签筛选及缺失 `photo.html` 时的行为。本记录未执行站点实测。
 
+## 2026-12-18 源码复核
+
+详情的 `neighbors` 窗口最多 5 张，包含当前图片。窗口靠近首尾时会移动，不能用固定下标识别当前图片。列表和详情返回链接都保留分组与分页上下文。源码清单中的 `1.0.0` 不能代替发行标签 `v2.1.2` 判断部署版本。
+
+[PhotoRouter.java 51–81](https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/src/main/java/run/halo/photos/PhotoRouter.java#L51-L81)、[PhotoRouter.java 145–152](https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/src/main/java/run/halo/photos/PhotoRouter.java#L145-L152)、[PhotoRouter.java 186–202](https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/src/main/java/run/halo/photos/PhotoRouter.java#L186-L202)、[PhotoRouter.java 251–260](https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/src/main/java/run/halo/photos/PhotoRouter.java#L251-L260)、[plugin.yaml 4–12](https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/src/main/resources/plugin.yaml#L4-L12)。
+
 ## 固定来源
 
 - [主题 API（`v2.1.2`）](https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/dev/theme-api.md)、[OpenAPI（`v2.1.2`）](https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/api-docs/openapi/v3_0/photosApi.json)

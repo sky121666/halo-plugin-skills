@@ -25,8 +25,14 @@
 
 核查 `/friends` 空态、有数据与分页；检查缺失 Logo／作者链接、外链跳转与长标题；分别验证路由变量与 `friendFinder` 调用。本记录未执行站点实测。
 
+## 2026-12-18 源码复核
+
+路由按 `linkName` 筛选，`/friends/page/{page}` 从路径读页码。翻页地址由路径生成，未显式带回查询串。主题若提供持续筛选，应检查翻页链接保留了经编码的 `linkName`，清除筛选时再移除。
+
+[FriendRouter.java 62–90](https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/src/main/java/la/moony/friends/rest/FriendRouter.java#L62-L90)、[FriendPostQuery.java 37–84](https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/src/main/java/la/moony/friends/query/FriendPostQuery.java#L37-L84)。
+
 ## 固定来源
 
 - [主题与 Finder 指南（`1.4.6`）](https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D)、[`FriendFinder.java`（`1.4.6`）](https://github.com/chengzhongxue/plugin-friends/blob/1.4.6/src/main/java/la/moony/friends/finders/FriendFinder.java)
 - [OpenAPI（`1.4.6`）](https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/api-docs/openapi/v3_0/pluginFriendsApi.json)
-- [维护者文档（可变）](https://docs.kunkunyu.com/docs/plugin-friends)、[Git Tags](https://github.com/chengzhongxue/plugin-friends/tags)
+- [发行说明（1.4.6）](https://github.com/chengzhongxue/plugin-friends/releases/tag/1.4.6)、[Git Tags](https://github.com/chengzhongxue/plugin-friends/tags)

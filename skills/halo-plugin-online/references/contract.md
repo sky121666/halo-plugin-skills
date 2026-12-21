@@ -26,6 +26,12 @@
 
 核查脚本未注入、WebSocket 不可用与接口失败时的降级；检查阅读进度指示点与固定顶栏、侧栏及移动端安全区是否遮挡冲突。本记录未执行站点实测。
 
+## 2026-12-18 源码复核
+
+自定义组件可监听 `online-monitor:progress-updated`，用 `detail.progressList` 显示剔除自己的读者列表。`fullProgressList` 保留全量。服务端尚未绑定 token 时会忽略进度，首条消息为空不代表同页无其他读者。
+
+[PageOnlineHandler.java 110–128](https://github.com/Zyx-2012/plugin-online/blob/b8e9a1721716b7154280eb50199305e5c8207f74/src/main/java/cn/zyx2012/online/handler/PageOnlineHandler.java#L110-L128)、[PageOnlineHandler.java 146–156](https://github.com/Zyx-2012/plugin-online/blob/b8e9a1721716b7154280eb50199305e5c8207f74/src/main/java/cn/zyx2012/online/handler/PageOnlineHandler.java#L146-L156)、[client.js 313–330](https://github.com/Zyx-2012/plugin-online/blob/b8e9a1721716b7154280eb50199305e5c8207f74/src/main/resources/static/js/client.js#L313-L330)。
+
 ## 固定来源
 
 - [API 与主题示例（`1.0.5`）](https://github.com/Zyx-2012/plugin-online/blob/b8e9a1721716b7154280eb50199305e5c8207f74/README.md#api)、[Git Tags](https://github.com/Zyx-2012/plugin-online/tags)

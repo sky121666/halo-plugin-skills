@@ -16,16 +16,17 @@ sourceCommit: edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea
 documentation: https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D
 apiDocumentation: https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/api-docs/openapi/v3_0/pluginFriendsApi.json
 releaseHistory: https://github.com/chengzhongxue/plugin-friends/tags
-lastChecked: 2026-12-08
+releaseNotes: https://github.com/chengzhongxue/plugin-friends/releases/tag/1.4.6
+lastChecked: 2026-12-18
 contractReference: references/contract.md
 requiresHalo: >=2.22.0
 requirementsEvidence: https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/src/main/resources/plugin.yaml
 pluginIdEvidence: https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.4.6
-knowledgeRevision: 2026-12-12.1
-contentReviewedAt: 2026-09-22
-reviewScope: theme-facing contract and cited docs; selected manifest/source checks; no runtime tests
+knowledgeRevision: 2026-12-18.1
+contentReviewedAt: 2026-12-18
+reviewScope: pinned manifest, release notes, link filtering, pagination and Finder sort (source only, no runtime tests)
 applicability: exact-baseline-only
 
 `version` is the explanation baseline, not an installed version. Field meanings: [version model](../halo-plugin-adaptation-contract/references/version-model.md).

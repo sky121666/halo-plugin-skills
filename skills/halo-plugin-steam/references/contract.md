@@ -33,6 +33,12 @@
 
 核查正常配置、未配置、缓存为空与 Steam API 失败四种状态；检查空资料、空列表、缺封面、分页、热力图，并确保主题模板不泄露 Steam API Key 或后端异常堆栈。本记录未执行站点实测。
 
+## 2026-12-18 源码复核
+
+公开游戏列表通过 `OwnedGameVO` 返回数据。只有上游明确给出 `visible=false` 才据此显示不可用。缺封面、未返回游戏条目或请求失败时要单独处理，不能仅据缺图判定下架。
+
+[SteamController.java 95–110](https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/src/main/java/com/timxs/steam/controller/SteamController.java#L95-L110)、[OwnedGameVO.java 51–60](https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/src/main/java/com/timxs/steam/model/vo/OwnedGameVO.java#L51-L60)、[SteamServiceImpl.java 950–964](https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/src/main/java/com/timxs/steam/service/SteamServiceImpl.java#L950-L964)。
+
 ## 固定来源
 
 - [主题使用指南（`v1.0.0`）](https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/docs/usage-guide.md)、[Finder 与 REST 参考（`v1.0.0`）](https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/docs/steam-api-reference.md)

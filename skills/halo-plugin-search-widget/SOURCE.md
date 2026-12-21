@@ -14,16 +14,16 @@ sourceRef: v1.8.0
 sourceCommit: 064ffbd7f0bdb6142c7e8cb66b6fd5e2e9749fe2
 documentation: https://github.com/halo-dev/plugin-search-widget/blob/064ffbd7f0bdb6142c7e8cb66b6fd5e2e9749fe2/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D
 releaseHistory: https://github.com/halo-dev/plugin-search-widget/releases
-lastChecked: 2026-12-08
+lastChecked: 2026-12-18
 contractReference: references/contract.md
 requiresHalo: >=2.26.0
 requirementsEvidence: https://github.com/halo-dev/plugin-search-widget/blob/064ffbd7f0bdb6142c7e8cb66b6fd5e2e9749fe2/src/main/resources/plugin.yaml
 pluginIdEvidence: https://github.com/halo-dev/plugin-search-widget/blob/064ffbd7f0bdb6142c7e8cb66b6fd5e2e9749fe2/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.8.0
-knowledgeRevision: 2026-11-06.1
-contentReviewedAt: 2026-11-06
-reviewScope: fixed manifest, release changes and affected theme/API source; no runtime or credential tests
+knowledgeRevision: 2026-12-18.1
+contentReviewedAt: 2026-12-18
+reviewScope: pinned manifest, release notes, modal reuse, Shadow DOM focus, scrollbar compensation and close behavior (source only, no runtime tests)
 applicability: exact-baseline-only
 latestRequiresHalo: >=2.26.0
 historyReference: references/history/1.7.1/contract.md

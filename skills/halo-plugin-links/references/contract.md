@@ -38,6 +38,12 @@
 
 确认站点满足 Halo `>=2.28.0`；检查插件缺失／禁用、默认页与主题模板、分组与未分组、空数据、枚举及空状态、RSS 开关／隐藏条目／游标／SQLite 不可用时的空态回退、表单成功失败与验证码更新、评论来源。只有实际实现新接口才调整主题契约版本；MCP 安装和使用、数据库备份与恢复均需独立授权并记录。
 
+## 2026-12-21 源码复核
+
+RSS 公开开关同时控制列表和分组。即使模板传入隐藏状态，公开查询也会将 `hidden` 设为 `false`。自助申请入口另看 `linkApplicationEnabled`，不要用有无 RSS 数据推断能否申请。
+
+[LinkFeedFinderImpl.java 55–79](https://github.com/halo-sigs/plugin-links/blob/047c226b926cba032a83e05103e72faaa3e3ea6d/src/main/java/run/halo/links/finders/impl/LinkFeedFinderImpl.java#L55-L79)、[LinkFeedFinderImpl.java 141–152](https://github.com/halo-sigs/plugin-links/blob/047c226b926cba032a83e05103e72faaa3e3ea6d/src/main/java/run/halo/links/finders/impl/LinkFeedFinderImpl.java#L141-L152)、[LinkRouter.java 258–280](https://github.com/halo-sigs/plugin-links/blob/047c226b926cba032a83e05103e72faaa3e3ea6d/src/main/java/run/halo/links/route/LinkRouter.java#L258-L280)。
+
 ## 固定来源
 
 - [2.6.0 发布说明](https://github.com/halo-sigs/plugin-links/releases/tag/v2.6.0)、[2.5.0 → 2.6.0 源码对比](https://github.com/halo-sigs/plugin-links/compare/v2.5.0...v2.6.0)
