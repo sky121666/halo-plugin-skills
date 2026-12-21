@@ -97,7 +97,7 @@ halo-plugin-skills/
 
 | 产品 | 技能目录 | 当前文档基线 | 发行来源 | 升级边界 |
 | :--- | :--- | :--- | :--- | :--- |
-| `Halo`（community） | `skills/halo-core-adaptation-contract` | `2.28.0` | [Halo 版本发布页](https://releases.halo.run/) | 官方 Halo MCP/`@halo-dev/cli` 负责运行态站点操作，不提供核心服务升级命令；核心升级按部署方式执行并人工复核 |
+| `Halo`（community） | `skills/halo-core-adaptation-contract` | `2.28.1` | [Halo 版本发布页](https://releases.halo.run/) | 官方 Halo MCP/`@halo-dev/cli` 负责运行态站点操作，不提供核心服务升级命令；核心升级按部署方式执行并人工复核 |
 
 
 ### 插件契约基线（32 个）
