@@ -7,10 +7,17 @@
 | Field | Value |
 | --- | --- |
 | Plugin ID | `PluginContactForm` |
-| Documentation baseline | `2.1.2` |
+| Documentation baseline | `2.1.3` |
 | Baseline Halo requirement | `>=2.26.0` |
-| Evidence | 2026-12-16 核对 `2.1.2` 发行说明、商店附件元数据及表单设计、投放和 API 指南 |
+| Evidence | 2026-12-21 核对 `2.1.3` 发行说明、商店附件元数据（`plugin-contact-form-2.1.3.jar`，`requires >=2.26.0`）及表单设计、投放和 API 指南 |
 | Skill policy | `report-only` |
+
+## 从 [2.1.2](history/2.1.2/contract.md) 升级
+
+`2.1.3` 修复了单选选中时仍提示未选中的问题（延续 [2.1.2](history/2.1.2/contract.md) 对复选框组和选项字段数量校验的修复）。因属 Halo 应用市场闭源发行（无 `compareUrl` 与 `sourceCommit`），发行说明未披露修复覆盖哪些单选控件形态以及是否涉及服务端提交校验，需人工复核：
+
+- 在**嵌入表单**中，分别检查必填／可选单选字段的未选、选中、切换选项及错误提示消除。
+- 在**自定义页面** API 集成中，按当前已发布表单生成的字段契约核对单选标量值与多选数组值格式，并核对 `FORM_INVALID_SUBMISSION` 与 `FORM_STALE_REVISION` 处理。
 
 ## 从 [2.1.1](history/2.1.1/contract.md) 升级
 
@@ -35,7 +42,7 @@
 
 ## 来源与时效
 
-- [2.1.2 发行说明与 Halo 版本要求](https://www.halo.run/store/apps/app-gSebd/releases/app-release-lea7xpre)
+- [2.1.3 发行说明与 Halo 版本要求](https://www.halo.run/store/apps/app-gSebd/releases/app-release-rhyvw8ec)（历史基线见 [2.1.2](history/2.1.2/contract.md)、[2.1.1](history/2.1.1/contract.md)）
 - [商店应用元数据](https://www.halo.run/apis/api.store.halo.run/v1alpha1/applications/app-gSebd)。核对 `application.status.artifactIdentity.metadataName` 与发行附件 `latestRelease.assets[].spec.artifact.metadataName` 是否一致，再检查附件的 `version` 和 `requires`。该接口随上游更新，只有附件版本与本基线一致时才可作为本版证据。
 - [官方文档](https://www.halo.run/docs/plugin-contact-form)和下列指南随版本更新。无公开固定源码，升级前须复核实际注入条件、资源路径及切页行为。
 - [设计表单](https://www.halo.run/docs/plugin-contact-form/form-design)

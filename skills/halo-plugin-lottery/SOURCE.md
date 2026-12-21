@@ -1,8 +1,8 @@
 # lottery Source
 
 upstream: https://github.com/acanyo/plugin-lottery
-version: 1.0.2
-versionSource: upstream stable tag 1.0.2 and release JAR plugin.yaml; gradle.properties at the tag still declares 1.0.1-rc1
+version: 1.1.0
+versionSource: upstream stable tag 1.1.0, fixed plugin.yaml and gradle.properties reviewed
 tagPattern: ^v?[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:[-+][0-9A-Za-z.-]+)?$
 policy: report-only
 auditScope: halo-plugin
@@ -11,22 +11,23 @@ haloPluginAliases: lottery, plugin-lottery
 surfaces: script-injection, css-vars, color-scheme, rest-api
 sourceKind: github
 lifecycle: active
-sourceRef: 1.0.2
-sourceCommit: c4e5d29fc7fc82b8de48df1a54c9f74033165d91
-documentation: https://github.com/acanyo/plugin-lottery/blob/c4e5d29fc7fc82b8de48df1a54c9f74033165d91/README.md
+sourceRef: 1.1.0
+sourceCommit: 1ee85d8430b7631189f333f2e367e59effae422d
+documentation: https://github.com/acanyo/plugin-lottery/blob/1ee85d8430b7631189f333f2e367e59effae422d/README.md
 releaseHistory: https://github.com/acanyo/plugin-lottery/releases
-releaseNotes: https://github.com/acanyo/plugin-lottery/releases/tag/1.0.2
-lastChecked: 2026-12-13
+releaseNotes: https://github.com/acanyo/plugin-lottery/releases/tag/1.1.0
+lastChecked: 2026-12-21
 contractReference: references/contract.md
-latestRequiresHalo: >=2.22.0
-requiresHalo: >=2.22.0
-requirementsEvidence: https://github.com/acanyo/plugin-lottery/blob/c4e5d29fc7fc82b8de48df1a54c9f74033165d91/src/main/resources/plugin.yaml
-pluginIdEvidence: https://github.com/acanyo/plugin-lottery/blob/c4e5d29fc7fc82b8de48df1a54c9f74033165d91/src/main/resources/plugin.yaml
+historyReference: references/history/1.0.2/contract.md
+latestRequiresHalo: >=2.28.0
+requiresHalo: >=2.28.0
+requirementsEvidence: https://github.com/acanyo/plugin-lottery/blob/1ee85d8430b7631189f333f2e367e59effae422d/src/main/resources/plugin.yaml
+pluginIdEvidence: https://github.com/acanyo/plugin-lottery/blob/1ee85d8430b7631189f333f2e367e59effae422d/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
-latestVersion: 1.0.2
-knowledgeRevision: 2026-12-13.1
-contentReviewedAt: 2026-12-13
-reviewScope: release JAR manifest, fixed manifest, release notes and theme-facing source; no runtime tests
+latestVersion: 1.1.0
+knowledgeRevision: 2026-12-21.1
+contentReviewedAt: 2026-12-21
+reviewScope: fixed manifest, 1.0.2..1.1.0 diff, Halo 2.28 ESM/CSS-layer console adaptation and theme-facing source; no runtime tests
 applicability: exact-baseline-only
 
 `version` is the explanation baseline, not an installed version. Field meanings: [version model](../halo-plugin-adaptation-contract/references/version-model.md).

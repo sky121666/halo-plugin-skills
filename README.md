@@ -110,7 +110,7 @@ halo-plugin-skills/
 | `auth-passkey` | `skills/halo-plugin-auth-passkey` | `2.0.0` | `>=2.26.0` | `login-template, auth-flow, rest-api` |
 | `plugin-bilibili-bangumi` | `skills/halo-plugin-bilibili-bangumi` | `1.4.1` | `>=2.21.0` | `route, template, finder` |
 | `PluginCommentWidget` | `skills/halo-plugin-comment-widget` | `3.6.0` | `>=2.28.0` | `template-tag, css-vars, permalink, color-scheme` |
-| `PluginContactForm` | `skills/halo-plugin-contact-form` | `2.1.2` | `>=2.26.0` | `script-injection, rest-api, application-form` |
+| `PluginContactForm` | `skills/halo-plugin-contact-form` | `2.1.3` | `>=2.26.0` | `script-injection, rest-api, application-form` |
 | `plugin-docsme` | `skills/halo-plugin-docsme` | `1.11.0` | `>=2.28.0` | `route, template, fragment, finder, permission` |
 | `plugin-douban` | `skills/halo-plugin-douban` | `1.2.7` | `>=2.26.0` | `route, template, finder, rest-api` |
 | `editor-hyperlink-card` | `skills/halo-plugin-editor-hyperlink-card` | `1.9.2` | `>=2.22.0` | `script-injection, css-vars, color-scheme, rest-api` |
@@ -122,9 +122,9 @@ halo-plugin-skills/
 | `PluginLightGallery` | `skills/halo-plugin-lightgallery` | `1.2.1` | `>=2.10.0` | `dom-selector, script-injection` |
 | `link-submit` | `skills/halo-plugin-link-submit` | `1.0.7` | `>=2.22.1` | `availability-guard, js-api, css-vars, rest-api` |
 | `PluginLinks` | `skills/halo-plugin-links` | `2.6.0` | `>=2.28.0` | `route, template, finder, rss-finder, rest-api, application-form` |
-| `lottery` | `skills/halo-plugin-lottery` | `1.0.2` | `>=2.22.0` | `script-injection, css-vars, color-scheme, rest-api` |
+| `lottery` | `skills/halo-plugin-lottery` | `1.1.0` | `>=2.28.0` | `script-injection, css-vars, color-scheme, rest-api` |
 | `PluginMoments` | `skills/halo-plugin-moments` | `1.19.0` | `>=2.26.0` | `route, template, finder, rest-api, rss-feed` |
-| `plugin-ncm` | `skills/halo-plugin-ncm` | `1.0.6` | `>=2.27.0` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
+| `plugin-ncm` | `skills/halo-plugin-ncm` | `1.0.7` | `>=2.28.1` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
 | `online` | `skills/halo-plugin-online` | `1.0.5` | `>=2.23.0` | `script-injection, websocket, rest-api, reading-progress` |
 | `PluginPhotos` | `skills/halo-plugin-photos` | `2.1.2` | `>=2.22.0` | `route, template, finder, rest-api` |
 | `restricted-reading` | `skills/halo-plugin-restricted-reading` | `1.9.4` | `>=2.26.0` | `script-injection, permission` |

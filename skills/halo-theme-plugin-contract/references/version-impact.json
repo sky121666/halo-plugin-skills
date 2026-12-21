@@ -149,5 +149,27 @@
     "checks": [
       {"interfaces":["availability-guard","script-injection"],"verify":"闭源发行需在 Halo ≥2.28.0（软授权另需应用市场插件 ≥1.19.0）手工复核服务端 canonical、Open Graph、X 卡片与结构化数据输出，检查开启忽略大小写重定向后的无刷新切页同步，并在微信/QQ 客户端另验分享预览。"}
     ]
+  },
+  "PluginContactForm@2.1.2..2.1.3": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["application-form"],"verify":"闭源发行需人工复核必填／可选单选字段在未选、选中、切换选项时不会误报未选中，并核对错误提示消除。"},
+      {"interfaces":["rest-api"],"verify":"对照已发布表单字段契约核对单选标量值与多选数组值，离线检查 FORM_INVALID_SUBMISSION 与 FORM_STALE_REVISION 处理。"},
+      {"interfaces":["script-injection"],"verify":"在嵌入页与其他页面间往返，核对脚本仅加载一次且旧弹窗和错误提示不串表。"}
+    ]
+  },
+  "lottery@1.0.2..1.1.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["script-injection","css-vars","color-scheme","rest-api"],"verify":"验证站点 Halo ≥2.28.0；核对 lottery-card.js/css 注入、<lottery-card> 属性、--lottery-bg/--lottery-text 亮暗配色及详情读取端点保持可用。"}
+    ]
+  },
+  "plugin-ncm@1.0.6..1.0.7": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","availability-guard","script-injection"],"verify":"验证站点 Halo ≥2.28.1（规避 2.28.0 编辑器自定义节点清空回归）；核对 /music 开关降级与文章卡片资源注入。"},
+      {"interfaces":["js-api","css-vars","color-scheme"],"verify":"核对双全局播放器 API 就绪、Swup 续播与新旧文章卡片亮暗配色无回归。"},
+      {"interfaces":["finder","rest-api"],"verify":"确认 musicFinder 空值与 NAS 引用解析稳定，且前台 /music/v1/** 读取接口正常。"}
+    ]
   }
 }
