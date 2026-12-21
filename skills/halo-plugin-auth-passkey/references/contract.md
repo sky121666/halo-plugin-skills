@@ -45,6 +45,12 @@
 
 旧基线见 [1.0.4 快照](history/1.0.4/contract.md)。当前固定标签解析是来源依据；缓存的发布页短提交号不能替代 tag object 解析或实际制品哈希。
 
+## 2026-12-18 源码复核
+
+登录链接将链接元素和事件一起传入认证函数，独立页按钮则直接注册该函数。两条路径需分开验收。应先确认登录过滤器注入了脚本，再检查点击与回跳。
+
+[PasskeyLoginContextWebFilter.java 26–38](https://github.com/iLay1678/halo-plugin-auth-passkey/blob/7f4acb5a9329bc3666dadad77c4f9ccfe8f24abf/src/main/java/top/ilay/authpasskey/PasskeyLoginContextWebFilter.java#L26-L38)、[login-context.js 199–222](https://github.com/iLay1678/halo-plugin-auth-passkey/blob/7f4acb5a9329bc3666dadad77c4f9ccfe8f24abf/src/main/resources/static/login-context.js#L199-L222)、[PasskeyEndpoint.java 44–51](https://github.com/iLay1678/halo-plugin-auth-passkey/blob/7f4acb5a9329bc3666dadad77c4f9ccfe8f24abf/src/main/java/top/ilay/authpasskey/PasskeyEndpoint.java#L44-L51)。
+
 ## 固定来源
 
 - [2.0.0 发布说明](https://github.com/iLay1678/halo-plugin-auth-passkey/releases/tag/v2.0.0)

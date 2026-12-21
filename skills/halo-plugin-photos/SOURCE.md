@@ -16,7 +16,7 @@ sourceCommit: 64e3b2faf38e265e52666d76b96452254dbfa5a0
 documentation: https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/dev/theme-api.md
 apiDocumentation: https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/api-docs/openapi/v3_0/photosApi.json
 releaseNotes: https://github.com/halo-sigs/plugin-photos/releases/tag/v2.1.2
-lastChecked: 2026-12-08
+lastChecked: 2026-12-18
 latestRequiresHalo: >=2.22.0
 contractReference: references/contract.md
 requiresHalo: >=2.22.0
@@ -24,9 +24,9 @@ requirementsEvidence: https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf3
 pluginIdEvidence: https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 2.1.2
-knowledgeRevision: 2026-12-12.1
-contentReviewedAt: 2026-09-22
-reviewScope: theme-facing contract and cited docs; selected manifest/source checks; no runtime tests
+knowledgeRevision: 2026-12-18.1
+contentReviewedAt: 2026-12-18
+reviewScope: pinned manifest, release notes, list title resolution, group redirects and neighbor window (source only, no runtime tests)
 applicability: exact-baseline-only
 
 `version` is the explanation baseline, not an installed version. Field meanings: [version model](../halo-plugin-adaptation-contract/references/version-model.md).

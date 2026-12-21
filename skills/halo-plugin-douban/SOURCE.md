@@ -14,7 +14,7 @@ repository: https://github.com/chengzhongxue/plugin-douban
 documentationRef: git tag 1.2.7 at fixed source commit
 documentation: https://github.com/chengzhongxue/plugin-douban/blob/a147403228d562e667d56abe4b496200990858e1/src/main/java/la/moony/douban/finders/DoubanFinder.java
 releaseHistory: https://github.com/chengzhongxue/plugin-douban/releases
-lastChecked: 2026-12-08
+lastChecked: 2026-12-18
 contractReference: references/contract.md
 latestRequiresHalo: >=2.26.0
 requiresHalo: >=2.26.0
@@ -22,9 +22,9 @@ requirementsEvidence: https://github.com/chengzhongxue/plugin-douban/blob/a14740
 pluginIdEvidence: https://github.com/chengzhongxue/plugin-douban/blob/a147403228d562e667d56abe4b496200990858e1/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.2.7
-knowledgeRevision: 2026-11-06.1
-contentReviewedAt: 2026-11-06
-reviewScope: fixed manifest, release changes and affected theme/API source; no runtime or credential tests
+knowledgeRevision: 2026-12-18.1
+contentReviewedAt: 2026-12-18
+reviewScope: pinned manifest, release notes, path paging, query defaults and typed Finder inputs (source only, no runtime tests)
 applicability: exact-baseline-only
 historicalDocumentationCommit: a23caa804619eee190ef49ca03176468a37e0cd9
 historyReference: references/history/1.2.6/contract.md

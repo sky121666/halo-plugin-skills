@@ -36,6 +36,12 @@
 
 检查缺失／禁用、默认页／定制页、path 分页与过滤保持、电影／书／音乐等类型、genre 参数、空数据、封面代理、长名称和外链；验证扁平数据形状后才修改主题契约。源码阅读不证明 SQLite 迁移成功、抓取可用或某个主题已兼容。
 
+## 2026-12-18 源码复核
+
+路由默认筛选 `done`，分页链接保留类型、状态、数据类型和流派。直接调用 Map 版 Finder 时，数字字符串不会覆盖页码和页大小的默认值。筛选与翻页需分别验证。
+
+[DoubanRouter.java 77–126](https://github.com/chengzhongxue/plugin-douban/blob/a147403228d562e667d56abe4b496200990858e1/src/main/java/la/moony/douban/DoubanRouter.java#L77-L126)、[DoubanFinderImpl.java 142–175](https://github.com/chengzhongxue/plugin-douban/blob/a147403228d562e667d56abe4b496200990858e1/src/main/java/la/moony/douban/finders/impl/DoubanFinderImpl.java#L142-L175)、[DoubanFinder.java 13–23](https://github.com/chengzhongxue/plugin-douban/blob/a147403228d562e667d56abe4b496200990858e1/src/main/java/la/moony/douban/finders/DoubanFinder.java#L13-L23)。
+
 ## 固定来源
 
 - [1.2.7 发布](https://github.com/chengzhongxue/plugin-douban/releases/tag/1.2.7)、[Store 发行](https://www.halo.run/store/apps/app-srBOL/releases/app-release-eajqkmpj)

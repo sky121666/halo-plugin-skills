@@ -14,7 +14,7 @@
 | `plugin-docsme` | [halo-plugin-docsme](../../halo-plugin-docsme/SOURCE.md) | [主文档](https://www.halo.run/docs/docsme/develop/theme) · [1.11.0 发行说明](https://www.halo.run/store/apps/app-yffxw/releases/app-release-yq4ynxs5) |
 | `plugin-douban` | [halo-plugin-douban](../../halo-plugin-douban/SOURCE.md) | [主文档](https://github.com/chengzhongxue/plugin-douban/blob/a147403228d562e667d56abe4b496200990858e1/src/main/java/la/moony/douban/finders/DoubanFinder.java) |
 | `editor-hyperlink-card` | [halo-plugin-editor-hyperlink-card](../../halo-plugin-editor-hyperlink-card/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-editor-hyperlink-card/blob/dbec29e91fb22863b6baee03db8ae5509eded8e0/README.md) |
-| `equipment` | [halo-plugin-equipment](../../halo-plugin-equipment/SOURCE.md) | [主文档](https://docs.kunkunyu.com/docs/equipment) |
+| `equipment` | [halo-plugin-equipment](../../halo-plugin-equipment/SOURCE.md) | [主文档](https://github.com/chengzhongxue/plugin-equipment/blob/cd2043cc3c7d299ca78e3021ee78a87a00d1fdd9/src/main/java/com/kunkunyu/equipment/EquipmentRouter.java) |
 | `PluginFeed` | [halo-plugin-feed](../../halo-plugin-feed/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-feed/blob/24131f1bc7d1c6bffcdf2a192127af886d0ac0bb/README.md) |
 | `plugin-friends` | [halo-plugin-friends](../../halo-plugin-friends/SOURCE.md) | [主文档](https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
 | `PluginHighlightJS` | [halo-plugin-highlightjs](../../halo-plugin-highlightjs/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-highlightjs/blob/ccfa480d6da12b36736f349d16f278488bfe47f8/README.md) |

@@ -14,16 +14,16 @@ sourceRef: v2.0.0
 sourceCommit: 7f4acb5a9329bc3666dadad77c4f9ccfe8f24abf
 documentation: https://github.com/iLay1678/halo-plugin-auth-passkey/blob/7f4acb5a9329bc3666dadad77c4f9ccfe8f24abf/README.md#api-%E6%96%87%E6%A1%A3
 releaseHistory: https://github.com/iLay1678/halo-plugin-auth-passkey/releases
-lastChecked: 2026-12-08
+lastChecked: 2026-12-18
 contractReference: references/contract.md
 requiresHalo: >=2.26.0
 requirementsEvidence: https://github.com/iLay1678/halo-plugin-auth-passkey/blob/7f4acb5a9329bc3666dadad77c4f9ccfe8f24abf/src/main/resources/plugin.yaml
 pluginIdEvidence: https://github.com/iLay1678/halo-plugin-auth-passkey/blob/7f4acb5a9329bc3666dadad77c4f9ccfe8f24abf/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 2.0.0
-knowledgeRevision: 2026-11-06.1
-contentReviewedAt: 2026-11-06
-reviewScope: fixed manifest, release changes and affected theme/API source; no runtime or credential tests
+knowledgeRevision: 2026-12-18.1
+contentReviewedAt: 2026-12-18
+reviewScope: pinned manifest, release notes, login HTML injection, picker event bindings and WebAuthn request routes (source only, no runtime tests)
 applicability: exact-baseline-only
 latestRequiresHalo: >=2.26.0
 historyReference: references/history/1.0.4/contract.md

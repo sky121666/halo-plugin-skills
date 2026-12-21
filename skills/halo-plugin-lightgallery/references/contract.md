@@ -22,6 +22,12 @@
 
 核查配置选择器下的文章／独立页正文图片、图集、懒加载图片、带超链接的图片、图注与移动端手势缩放；确认主题 CSS 与 `z-index` 未遮挡灯箱控件或破坏固定浮层。本记录未执行站点实测。
 
+## 2026-12-18 源码复核
+
+内容选择器作用于 `post` 和 `page`，自定义路由规则另行匹配，规则的空选择器回退到 `body`。初始化时会把当前 `img.src` 写入 `data-src`，懒加载主题应检查灯箱拿到的是原图还是占位图。
+
+[LightGalleryHeadProcessor.java 42–54](https://github.com/halo-sigs/plugin-lightgallery/blob/d0fb02e0b78124bf3ddacf2f5958f34b3966c879/src/main/java/run/halo/lightgallery/LightGalleryHeadProcessor.java#L42-L54)、[LightGalleryHeadProcessor.java 81–94](https://github.com/halo-sigs/plugin-lightgallery/blob/d0fb02e0b78124bf3ddacf2f5958f34b3966c879/src/main/java/run/halo/lightgallery/LightGalleryHeadProcessor.java#L81-L94)、[LightGalleryHeadProcessor.java 101–118](https://github.com/halo-sigs/plugin-lightgallery/blob/d0fb02e0b78124bf3ddacf2f5958f34b3966c879/src/main/java/run/halo/lightgallery/LightGalleryHeadProcessor.java#L101-L118)。
+
 ## 固定来源
 
 - [主题行为指南（`v1.2.1`）](https://github.com/halo-sigs/plugin-lightgallery/blob/d0fb02e0b78124bf3ddacf2f5958f34b3966c879/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D)

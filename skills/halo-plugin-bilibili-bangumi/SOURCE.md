@@ -15,16 +15,16 @@ sourceRef: 1.4.1
 sourceCommit: 87bcd652b6947b5bfd33035191ae5777e113ed01
 documentation: https://github.com/Roozenlz/plugin-bilibili-bangumi/blob/87bcd652b6947b5bfd33035191ae5777e113ed01/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D
 releaseNotes: https://github.com/Roozenlz/plugin-bilibili-bangumi/releases/tag/1.4.1
-lastChecked: 2026-12-08
+lastChecked: 2026-12-18
 contractReference: references/contract.md
 requiresHalo: >=2.21.0
 requirementsEvidence: https://github.com/Roozenlz/plugin-bilibili-bangumi/blob/87bcd652b6947b5bfd33035191ae5777e113ed01/src/main/resources/plugin.yaml
 pluginIdEvidence: https://github.com/Roozenlz/plugin-bilibili-bangumi/blob/87bcd652b6947b5bfd33035191ae5777e113ed01/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.4.1
-knowledgeRevision: 2026-12-12.1
-contentReviewedAt: 2026-09-22
-reviewScope: theme-facing contract and cited docs; selected manifest/source checks; no runtime tests
+knowledgeRevision: 2026-12-18.1
+contentReviewedAt: 2026-12-18
+reviewScope: pinned manifest, release notes, page parsing, Finder bounds and HTTP 404 paths (source only, no runtime tests)
 applicability: exact-baseline-only
 
 `version` is the explanation baseline, not an installed version. Field meanings: [version model](../halo-plugin-adaptation-contract/references/version-model.md).

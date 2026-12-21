@@ -27,6 +27,12 @@
 
 旧版本参见 [1.7.1 快照](history/1.7.1/contract.md)。
 
+## 2026-12-18 源码复核
+
+入口复用同一弹层。打开时沿 Shadow DOM 查找实际焦点，关闭时仅在原元素仍连接文档时调用 `focus({preventScroll: true})`。若主题在弹层打开期间重建按钮，应另测键盘焦点去向。
+
+[index.ts 7–16](https://github.com/halo-dev/plugin-search-widget/blob/064ffbd7f0bdb6142c7e8cb66b6fd5e2e9749fe2/packages/widget/src/index.ts#L7-L16)、[search-modal.ts 47–80](https://github.com/halo-dev/plugin-search-widget/blob/064ffbd7f0bdb6142c7e8cb66b6fd5e2e9749fe2/packages/search-widget/src/search-modal.ts#L47-L80)。
+
 ## 固定来源
 
 - [发布说明](https://github.com/halo-dev/plugin-search-widget/releases/tag/v1.8.0)

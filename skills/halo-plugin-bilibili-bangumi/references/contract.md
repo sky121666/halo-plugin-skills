@@ -23,12 +23,18 @@
 
 ## 1.4.0 → 1.4.1 变化
 
-- 非法路由或 API 请求参数现已校验并返回 `404`，不再带着无效参数继续执行。
+- Finder 的 `list` 在参数转换后校验数值范围，越界返回 `404`。
 - 合法路由变量与 Finder 方法签名未变；主题自定义页面不得假定任意畸形查询都能返回可渲染列表。
 
 ## 验证边界
 
 核查 `/bangumis`、`page`、`typeNum`、`status` 与自定义 `size` 组合；验证非法参数返回 `404` 时的主题呈现；检查空列表、长标题、缺封面图与分页链接。本记录未执行站点实测。
+
+## 2026-12-18 源码复核
+
+查询串先转换为整数。例如 `page=abc` 回退到第 1 页，`page=0` 则会触发 404。`typeNum` 只取 1 或 2，`status` 仅取 0 至 3，`page` 和 `size` 均须为正整数。
+
+[BangumiPluginConfig.java 60–75](https://github.com/Roozenlz/plugin-bilibili-bangumi/blob/87bcd652b6947b5bfd33035191ae5777e113ed01/src/main/java/top/roozen/bangumi/config/BangumiPluginConfig.java#L60-L75)、[BangumiFinder.java 306–343](https://github.com/Roozenlz/plugin-bilibili-bangumi/blob/87bcd652b6947b5bfd33035191ae5777e113ed01/src/main/java/top/roozen/bangumi/finder/BangumiFinder.java#L306-L343)、[BangumiFinder.java 388–395](https://github.com/Roozenlz/plugin-bilibili-bangumi/blob/87bcd652b6947b5bfd33035191ae5777e113ed01/src/main/java/top/roozen/bangumi/finder/BangumiFinder.java#L388-L395)。
 
 ## 固定来源
 
