@@ -29,9 +29,9 @@ officialToolsGuide: references/official-tools.md
 runtimeRequirements: JRE 21 for Halo 2.21 and newer
 supportedDeployments: docker-compose,docker,podman,helm,jar,systemd,1panel,bt-panel
 contractReference: references/contract.md
-lastChecked: 2026-12-21
-contentReviewedAt: 2026-12-21
-knowledgeRevision: 2026-12-21.1
+lastChecked: 2026-12-20
+contentReviewedAt: 2026-12-20
+knowledgeRevision: 2026-12-20.2
 reviewScope: v2.28.1 release notes, v2.28.0..v2.28.1 source diff, official release page, installation/upgrade documentation and plugin API changelog
 historyReference: references/history/2.28.0/contract.md
 verificationBoundary: static-source-only; no live Halo core upgrade, deployment, backup or rollback was executed
