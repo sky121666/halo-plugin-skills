@@ -144,6 +144,22 @@
       {"interfaces":["finder","rest-api"],"verify":"确认 musicFinder 空值与 NAS 引用解析稳定；检查切歌与切平台时在线歌词候选隔离、大小写 Range 分段流媒体请求及用户禁用/撤权后的媒体流复核保护。"}
     ]
   },
+  "plugin-ncm@1.0.6..1.0.9": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","availability-guard","script-injection"],"verify":"验证站点 Halo ≥2.28.1（规避 Halo 2.28.0 富文本编辑器预览弹窗清空自定义 NodeView 回归；Halo 2.27.x 站点保留 v1.0.6）；核对 /music 独立页与文章卡片资源注入及开关降级。"},
+      {"interfaces":["js-api","css-vars","color-scheme"],"verify":"核对双全局播放器 API 就绪、Swup 续播及新旧文章卡片亮暗配色与自定义覆盖优先级无回归。"},
+      {"interfaces":["finder","rest-api"],"verify":"确认 musicFinder 空值与 NAS 引用解析稳定，核对 /music/v1/providers 绑定状态元数据（bindingStatus/authFlowId/verifiedAt）及不可续期绑定失效后的单次 REBIND_REQUIRED 降级不影响游客与 Showcase 只读访问。"}
+    ]
+  },
+  "plugin-ncm@1.0.7..1.0.9": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","availability-guard","script-injection"],"verify":"确认站点已满足 Halo ≥2.28.1，核对 /music 开关降级与文章卡片资源注入无回归。"},
+      {"interfaces":["js-api","css-vars","color-scheme"],"verify":"核对双全局播放器 API 就绪、Swup 续播及亮暗配色无回归。"},
+      {"interfaces":["finder","rest-api"],"verify":"确认 musicFinder 只读查询与游客/Showcase 范围稳定；核对 /music/v1/providers 新增绑定状态元数据及个人身份遇到 REBIND_REQUIRED 时的通知去重语义。"}
+    ]
+  },
   "seo-tools@1.11.1..1.12.0": {
     "mode": "review",
     "checks": [
