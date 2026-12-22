@@ -124,7 +124,7 @@ halo-plugin-skills/
 | `PluginLinks` | `skills/halo-plugin-links` | `2.6.0` | `>=2.28.0` | `route, template, finder, rss-finder, rest-api, application-form` |
 | `lottery` | `skills/halo-plugin-lottery` | `1.0.2` | `>=2.22.0` | `script-injection, css-vars, color-scheme, rest-api` |
 | `PluginMoments` | `skills/halo-plugin-moments` | `1.19.0` | `>=2.26.0` | `route, template, finder, rest-api, rss-feed` |
-| `plugin-ncm` | `skills/halo-plugin-ncm` | `1.0.6` | `>=2.27.0` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
+| `plugin-ncm` | `skills/halo-plugin-ncm` | `1.0.9` | `>=2.28.1` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
 | `online` | `skills/halo-plugin-online` | `1.0.5` | `>=2.23.0` | `script-injection, websocket, rest-api, reading-progress` |
 | `PluginPhotos` | `skills/halo-plugin-photos` | `2.1.2` | `>=2.22.0` | `route, template, finder, rest-api` |
 | `restricted-reading` | `skills/halo-plugin-restricted-reading` | `1.9.4` | `>=2.26.0` | `script-injection, permission` |

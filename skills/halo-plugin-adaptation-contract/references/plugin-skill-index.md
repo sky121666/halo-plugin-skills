@@ -24,7 +24,7 @@
 | `PluginLinks` | [halo-plugin-links](../../halo-plugin-links/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-links/blob/047c226b926cba032a83e05103e72faaa3e3ea6d/dev/theme-api.md) |
 | `lottery` | [halo-plugin-lottery](../../halo-plugin-lottery/SOURCE.md) | [主文档](https://github.com/acanyo/plugin-lottery/blob/c4e5d29fc7fc82b8de48df1a54c9f74033165d91/README.md) |
 | `PluginMoments` | [halo-plugin-moments](../../halo-plugin-moments/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-moments/blob/0f631c3f6ab9526c656b4210cb00014ff41bf9c6/dev/theme-api.md) |
-| `plugin-ncm` | [halo-plugin-ncm](../../halo-plugin-ncm/SOURCE.md) | [主文档](https://github.com/sky121666/halo-plugin-ncm/blob/a3a86577c72a0b0f1f940745e58fdd77a528f377/docs/%E5%BC%80%E5%8F%91%E4%B8%8E%E6%8E%A5%E5%8F%A3.md) |
+| `plugin-ncm` | [halo-plugin-ncm](../../halo-plugin-ncm/SOURCE.md) | [主文档](https://github.com/sky121666/halo-plugin-ncm/blob/f390f0e09fe73a92f452baf660da78cfa802b31e/docs/%E5%BC%80%E5%8F%91%E4%B8%8E%E6%8E%A5%E5%8F%A3.md) |
 | `online` | [halo-plugin-online](../../halo-plugin-online/SOURCE.md) | [主文档](https://github.com/Zyx-2012/plugin-online/blob/b8e9a1721716b7154280eb50199305e5c8207f74/README.md#api) |
 | `PluginPhotos` | [halo-plugin-photos](../../halo-plugin-photos/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/dev/theme-api.md) |
 | `restricted-reading` | [halo-plugin-restricted-reading](../../halo-plugin-restricted-reading/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-restricted-reading) |
