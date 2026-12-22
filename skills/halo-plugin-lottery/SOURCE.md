@@ -16,7 +16,7 @@ sourceCommit: 1ee85d8430b7631189f333f2e367e59effae422d
 documentation: https://github.com/acanyo/plugin-lottery/blob/1ee85d8430b7631189f333f2e367e59effae422d/README.md
 releaseHistory: https://github.com/acanyo/plugin-lottery/releases
 releaseNotes: https://github.com/acanyo/plugin-lottery/releases/tag/1.1.0
-lastChecked: 2026-12-21
+lastChecked: 2026-12-22
 contractReference: references/contract.md
 historyReference: references/history/1.0.2/contract.md
 latestRequiresHalo: >=2.28.0
@@ -25,8 +25,8 @@ requirementsEvidence: https://github.com/acanyo/plugin-lottery/blob/1ee85d8430b7
 pluginIdEvidence: https://github.com/acanyo/plugin-lottery/blob/1ee85d8430b7631189f333f2e367e59effae422d/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.1.0
-knowledgeRevision: 2026-12-21.1
-contentReviewedAt: 2026-12-21
+knowledgeRevision: 2026-12-22.1
+contentReviewedAt: 2026-12-22
 reviewScope: fixed manifest, 1.0.2..1.1.0 diff, Halo 2.28 ESM/CSS-layer console adaptation and theme-facing source; no runtime tests
 applicability: exact-baseline-only
 

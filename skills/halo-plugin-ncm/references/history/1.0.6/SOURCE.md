@@ -18,9 +18,16 @@ releaseHistory: https://github.com/sky121666/halo-plugin-ncm/releases
 releaseNotes: https://github.com/sky121666/halo-plugin-ncm/releases/tag/v1.0.6
 lastChecked: 2026-12-20
 contractReference: contract.md
+historyReference: ../1.0.5/contract.md
 latestRequiresHalo: >=2.27.0
 requiresHalo: >=2.27.0
 requirementsEvidence: https://github.com/sky121666/halo-plugin-ncm/blob/a3a86577c72a0b0f1f940745e58fdd77a528f377/src/main/resources/plugin.yaml
 pluginIdEvidence: https://github.com/sky121666/halo-plugin-ncm/blob/a3a86577c72a0b0f1f940745e58fdd77a528f377/src/main/resources/plugin.yaml
+sourceSchemaVersion: 2
+latestVersion: 1.0.6
+knowledgeRevision: 2026-12-20.1
+contentReviewedAt: 2026-12-20
+reviewScope: static review of fixed manifest, v1.0.5..v1.0.6 release and diff, article card disabled-page fallback, dark-mode CSS parity, SSR meta dedup, live stream auth refresh and multi-provider stability
+applicability: exact-baseline-only
 
-Historical source snapshot archived on 2026-12-21 when preparing update to 1.0.7. `lastChecked` preserves the prior source-check date.
+`version` is the explanation baseline, not an installed version. Field meanings: [version model](../../../../halo-plugin-adaptation-contract/references/version-model.md).

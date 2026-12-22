@@ -9,7 +9,7 @@
 | Plugin ID | `lottery` |
 | Documentation baseline | `1.1.0` |
 | Baseline Halo requirement | `>=2.28.0` |
-| Evidence | `1.1.0` / `1ee85d8430b7631189f333f2e367e59effae422d`；2026-12-21 核对 `plugin.yaml`、`1.0.2...1.1.0` 源码差异与主题侧接口 |
+| Evidence | `1.1.0` / `1ee85d8430b7631189f333f2e367e59effae422d`；2026-12-22 核对 `plugin.yaml`、`1.0.2...1.1.0` 源码差异与主题侧接口 |
 | Skill policy | `report-only` |
 
 ## 从 [1.0.2](history/1.0.2/contract.md) 升级

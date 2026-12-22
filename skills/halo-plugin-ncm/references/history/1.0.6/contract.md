@@ -1,6 +1,6 @@
 # plugin-ncm Contract
 
-版本、来源与适用范围见 [SOURCE.md](SOURCE.md)。本文覆盖 `v1.0.6`，上一份契约见 [v1.0.5](history/1.0.5/contract.md)。
+版本、来源与适用范围见 [SOURCE.md](SOURCE.md)。本文覆盖 `v1.0.6`，上一份契约见 [v1.0.5](../1.0.5/contract.md)。
 
 ## Baseline
 
@@ -22,7 +22,7 @@ Canonical runtime plugin ID 为 `plugin-ncm`；仓库名 `halo-plugin-ncm` 与�
   - `card.css` 为新格式文章卡片（`.ncm-card[data-music-card]`）补齐与旧卡片一致的 `@supports (color: color-mix(...))` 自适应底色／边框／阴影、`box-sizing: inherit`、原始加载链接样式，以及 `@media (prefers-color-scheme: dark)` 与 `html.dark`、`html[data-theme='dark']`、`html[data-color-scheme='dark']`、`html[data-ncm-site-color-scheme='dark']`、`body.dark`（及对应 `light`）明暗选择器。主题若有覆盖 `.ncm-card` 的自定义样式，需复核暗色对比度与选择器优先级。
 - **`/music` 前台与播放稳定性**：当配置非空 `pageSubtitle` 时，`MusicFrontstageRouter` 自动剥离壳模板原有的 `<meta name="description">`，避免 SSR 输出重复描述标签；补齐 `zh-CN` / `zh-TW` / `en` / `in` / `vi` 精选页签本地化；对齐 Folia 并发起播保护与跨平台／切歌在线歌词候选隔离，修复移动端速记簿长按与按键提示框闪烁。
 - **媒体代理与多音源协议加固**：音频长流每 15 秒轮询与可撤销封面二次复核通过 `RequestGuard.refreshCaller` 实时回查 Halo 用户存在性、代次（`ownerKey`）、禁用状态与最新角色权限（保留 PAT 角色交集与超时／空信号保护）；`Range` 与 `Content-Range` 的 `bytes` 单位改为大小写不敏感匹配，避免合法分段请求被误拒 `416` / `502`；五家音源同步修复密钥缓存、尾页补读、错误码分类与编辑器卡片搜索／还原。
-- **升级前备份** Halo 数据库，保留原插件和加密密钥。多实例需停止旧版写入并统一升级，再刷新各设备打开的音乐页和文章页。更早版本的暂停预览定位、逐行歌词与资料库迁移见 [v1.0.5](history/1.0.5/contract.md) 与 [v1.0.4](history/1.0.4/contract.md)，回退说明见[构建与发布](https://github.com/sky121666/halo-plugin-ncm/blob/a3a86577c72a0b0f1f940745e58fdd77a528f377/docs/%E6%9E%84%E5%BB%BA%E4%B8%8E%E5%8F%91%E5%B8%83.md)。
+- **升级前备份** Halo 数据库，保留原插件和加密密钥。多实例需停止旧版写入并统一升级，再刷新各设备打开的音乐页和文章页。更早版本的暂停预览定位、逐行歌词与资料库迁移见 [v1.0.5](../1.0.5/contract.md) 与 [v1.0.4](../1.0.4/contract.md)，回退说明见[构建与发布](https://github.com/sky121666/halo-plugin-ncm/blob/a3a86577c72a0b0f1f940745e58fdd77a528f377/docs/%E6%9E%84%E5%BB%BA%E4%B8%8E%E5%8F%91%E5%B8%83.md)。
 
 ## 升级破坏性变化（从 `v0.1.x` 升级）
 

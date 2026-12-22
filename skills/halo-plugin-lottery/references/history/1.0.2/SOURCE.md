@@ -22,5 +22,13 @@ latestRequiresHalo: >=2.22.0
 requiresHalo: >=2.22.0
 requirementsEvidence: https://github.com/acanyo/plugin-lottery/blob/c4e5d29fc7fc82b8de48df1a54c9f74033165d91/src/main/resources/plugin.yaml
 pluginIdEvidence: https://github.com/acanyo/plugin-lottery/blob/c4e5d29fc7fc82b8de48df1a54c9f74033165d91/src/main/resources/plugin.yaml
+sourceSchemaVersion: 2
+latestVersion: 1.0.2
+knowledgeRevision: 2026-12-13.1
+contentReviewedAt: 2026-12-13
+reviewScope: release JAR manifest, fixed manifest, release notes and theme-facing source; no runtime tests
+applicability: exact-baseline-only
+
+`version` is the explanation baseline, not an installed version. Field meanings: [version model](../../../../halo-plugin-adaptation-contract/references/version-model.md).
 
 Historical source snapshot archived on 2026-12-21 when preparing update to 1.1.0. `lastChecked` preserves the prior source-check date.

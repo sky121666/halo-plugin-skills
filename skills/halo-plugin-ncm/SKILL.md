@@ -22,4 +22,4 @@ description: "Halo 网抑云（plugin-ncm）插件契约：/music 多音源路�
 - v1.0.4 起独立音乐页与小播放器都开启时才注入播放器。自绘控件需检查全局 API 是否就绪，并区分播放命令的成功、取消和失败。Swup 替换文章后确保 `document` 收到 `swup:page:view`，让卡片脚本扫描新节点。
 - v1.0.5 起，暂停预览可以显示音量、循环模式和进度。自绘控件按 `NcmThemePlayer` 的 `canSeek`、`canSetVolume`、`canSetLoopMode` 启用操作。队列就绪后，暂停时调用 `seek(seconds)` 会保持暂停。逐行歌词的 `lines[].t` 使用毫秒。
 - v1.0.6 起，新格式文章卡片（`data-music-card`）同步明暗模式与 `color-mix` 变量；站点关闭音乐页（`frontstage.pageEnabled=false`）时 `card.js` 保留外部 `http(s)` 链接并将站内标题降级为文本，不再跳转 `404 /music`。
-- v1.0.7 起最低 Halo 要求提升至 `>=2.28.1`（规避 Halo `2.28.0` 宿主编辑器自定义节点清空回归），前台路由、`musicFinder`、小播放器与文章卡片切面保持不变；Halo `2.27.x` 站点继续使用 `v1.0.6`。
+- v1.0.7 起最低 Halo 要求提升至 `>=2.28.1`（规避 Halo `2.28.0` 富文本编辑器预览弹窗清空自定义 `NodeView` 的回归，Halo `2.27.x` 站点请保留 `v1.0.6`）；v1.0.8–v1.0.9 新增网易云 Cookie 导入与免解绑更新、五音源失效 Halo 原生通知（`plugin-ncm-binding-expired`）及 `/music/v1/providers` 绑定状态元数据扩展，前台主题路由、Finder、小播放器与文章卡片协议保持不变。

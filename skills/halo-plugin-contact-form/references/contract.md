@@ -9,7 +9,7 @@
 | Plugin ID | `PluginContactForm` |
 | Documentation baseline | `2.1.3` |
 | Baseline Halo requirement | `>=2.26.0` |
-| Evidence | 2026-12-21 核对 `2.1.3` 发行说明、商店附件元数据（`plugin-contact-form-2.1.3.jar`，`requires >=2.26.0`）及表单设计、投放和 API 指南 |
+| Evidence | 2026-12-22 核对 `2.1.3` 发行说明、商店附件元数据（`plugin-contact-form-2.1.3.jar`，`requires >=2.26.0`）及表单设计、投放和 API 指南 |
 | Skill policy | `report-only` |
 
 ## 从 [2.1.2](history/2.1.2/contract.md) 升级
