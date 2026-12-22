@@ -1,0 +1,43 @@
+# PluginContactForm Contract
+
+版本、来源和适用范围见 [SOURCE.md](SOURCE.md)。本记录依据官方发行说明、商店元数据和当前文档，未在目标站点实测。
+
+## Baseline
+
+| Field | Value |
+| --- | --- |
+| Plugin ID | `PluginContactForm` |
+| Documentation baseline | `2.1.2` |
+| Baseline Halo requirement | `>=2.26.0` |
+| Evidence | 2026-12-16 核对 `2.1.2` 发行说明、商店附件元数据及表单设计、投放和 API 指南 |
+| Skill policy | `report-only` |
+
+## 从 [2.1.1](../2.1.1/contract.md) 升级
+
+`2.1.2` 修复了复选框组在满足提交条件时仍提示未选择的问题，也修正了选项字段的数量校验。收件箱新增了复制提交者 ID 的操作，发行说明未提及公开提交回执新增字段。
+
+- 在**嵌入表单**中，按已发布字段的必填设置和数量限制分别检查未选、恰好达到下限、恰好达到上限及越界的情况。合规选择应通过该字段校验，越界时应提示修正，改回有效数量后提示应解除。
+- 在**自定义页面**中，按已发布字段契约构造 `values`。多选答案若声明为数组，即使只选一项也保留数组。遇到 `FORM_INVALID_SUBMISSION` 时保留输入并展示字段错误，遇到 `FORM_STALE_REVISION` 时重新读取表单并请访客核对答案。
+
+## 主题接口
+
+- 嵌入时每个页面只保留一份完整加载脚本。仅复制表单元素、手动弹窗或悬浮按钮时，先确认页面已加载对应脚本。站内使用相对地址，换页时复用加载器。
+- 自动展示按路径和展示方式判断。分别检查精确路径 `/contact` 和包含子路径的 `/products/**`。同一位置、同一展示方式有多个候选时，优先级数值较小的排在前面。
+- 表单的稳定标识 `name` 与链接路径 `slug` 用途不同。读取已发布表单用 `GET /apis/api.forms.halo.run/v1alpha1/forms/{name}/by-name` 或 `GET /apis/api.forms.halo.run/v1alpha1/forms/{slug}`。字段变更重新发布后，重新获取接入示例。
+- 自定义页面按稳定标识读取后，使用返回的最新 `slug` 和当前 `revisionHash` 提交到 `POST /apis/api.forms.halo.run/v1alpha1/forms/{slug}/submissions`。同一次提交因网络异常重试时复用原请求和 `Idempotency-Key`，修改答案后再创建新的提交尝试。
+- 跟踪和自动展示配置的缓存机制见 [2.1.1 发行说明](https://www.halo.run/store/apps/app-gSebd/releases/app-release-tubjbpho)。主题不要长期保存首次响应中的显示配置。
+
+## 验证边界
+
+发行说明未列出公开路由或请求结构变更，也未说明哪些控件共用数量校验、校验发生在何处或具体错误响应。升级时对照当前表单生成的字段契约与示例，分别人工复核组件提示和服务端返回。不要将单个控件的表现套用到所有选择字段。
+
+从匹配路径切至不匹配路径再返回，核对脚本数量、展示位置和旧弹窗清理。用未发布、下线或删除的表单验证空态。提交、附件上传和验证码需单独授权与验证。
+
+## 来源与时效
+
+- [2.1.2 发行说明与 Halo 版本要求](https://www.halo.run/store/apps/app-gSebd/releases/app-release-lea7xpre)
+- [商店应用元数据](https://www.halo.run/apis/api.store.halo.run/v1alpha1/applications/app-gSebd)。核对 `application.status.artifactIdentity.metadataName` 与发行附件 `latestRelease.assets[].spec.artifact.metadataName` 是否一致，再检查附件的 `version` 和 `requires`。该接口随上游更新，只有附件版本与本基线一致时才可作为本版证据。
+- [官方文档](https://www.halo.run/docs/plugin-contact-form)和下列指南随版本更新。无公开固定源码，升级前须复核实际注入条件、资源路径及切页行为。
+- [设计表单](https://www.halo.run/docs/plugin-contact-form/form-design)
+- [投放与分享](https://www.halo.run/docs/plugin-contact-form/publish-and-share)
+- [API 集成](https://www.halo.run/docs/plugin-contact-form/api-integration)

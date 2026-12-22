@@ -7,12 +7,16 @@
 | Field | Value |
 | --- | --- |
 | Plugin ID | `lottery` |
-| Documentation baseline | `1.0.2` |
-| Baseline Halo requirement | `>=2.22.0` |
-| Evidence | `1.0.2` / `c4e5d29fc7fc82b8de48df1a54c9f74033165d91`；2026-12-13 核对 manifest、文档与主题侧接口 |
+| Documentation baseline | `1.1.0` |
+| Baseline Halo requirement | `>=2.28.0` |
+| Evidence | `1.1.0` / `1ee85d8430b7631189f333f2e367e59effae422d`；2026-12-22 核对 `plugin.yaml`、`1.0.2...1.1.0` 源码差异与主题侧接口 |
 | Skill policy | `report-only` |
 
-发行标签为 `1.0.2`，发行说明正文提到 `1.0.2-rc1`，[固定提交的构建配置](https://github.com/acanyo/plugin-lottery/blob/c4e5d29fc7fc82b8de48df1a54c9f74033165d91/gradle.properties)仍写着 `1.0.1-rc1`。已按 GitHub 公开的 SHA-256 核对发行附件 `plugin-lottery-1.0.2.jar`，包内 `plugin.yaml` 确认插件 ID 为 `lottery`、版本为 `1.0.2`、Halo 要求为 `>=2.22.0`。下列接口按标签对应的源码核对。
+## 从 [1.0.2](history/1.0.2/contract.md) 升级
+
+- **最低 Halo 版本提升至 `>=2.28.0`**：Halo `<2.28.0` 站点请继续使用 [1.0.2 快照](history/1.0.2/contract.md)。`gradle.properties` 已与标签对齐为 `1.1.0`。
+- **前台主题接口零变更**：`LotteryHeadProcessor.java`、`LotteryCard.svelte`、`packages/lottery-card/src/lottery-card.css` 与 `LotteryPublicEndpoint.java` 在 `1.0.2...1.1.0` 中均无改动，`<lottery-card>` 属性、`--lottery-bg` / `--lottery-text` 明暗变量及公开读取端点保持不变。
+- **管理端与编辑器适配 Halo 2.28**：UI 迁移至 `@halo-dev/*@2.28.0` ESM 输出（`resources/main/ui`）、`@layer halo-plugins.*` 样式隔离与 Jackson 3（`tools.jackson.*`）；编辑器构建通过 `lottery:scope-card-css` 将预览用 `lottery-card.css` 的 `:root` / `.dark` 收敛至 `.lottery-card-editor-wrapper` 并为 `@keyframes` 加前缀，不影响前台静态资源。
 
 ## 主题接口
 
@@ -27,10 +31,10 @@
 
 ## 固定来源
 
-- [主契约与主题文档](https://github.com/acanyo/plugin-lottery/blob/c4e5d29fc7fc82b8de48df1a54c9f74033165d91/README.md)
-- [版本要求与插件清单证据](https://github.com/acanyo/plugin-lottery/blob/c4e5d29fc7fc82b8de48df1a54c9f74033165d91/src/main/resources/plugin.yaml)
-- [1.0.2 发行说明](https://github.com/acanyo/plugin-lottery/releases/tag/1.0.2)
-- [资源注入](https://github.com/acanyo/plugin-lottery/blob/c4e5d29fc7fc82b8de48df1a54c9f74033165d91/src/main/java/com/xhhao/lottery/LotteryHeadProcessor.java)
-- [卡片与请求](https://github.com/acanyo/plugin-lottery/blob/c4e5d29fc7fc82b8de48df1a54c9f74033165d91/packages/lottery-card/src/LotteryCard.svelte)
-- [样式变量](https://github.com/acanyo/plugin-lottery/blob/c4e5d29fc7fc82b8de48df1a54c9f74033165d91/packages/lottery-card/src/lottery-card.css)
-- [公共端点](https://github.com/acanyo/plugin-lottery/blob/c4e5d29fc7fc82b8de48df1a54c9f74033165d91/src/main/java/com/xhhao/lottery/endpoint/LotteryPublicEndpoint.java)
+- [主契约与主题文档](https://github.com/acanyo/plugin-lottery/blob/1ee85d8430b7631189f333f2e367e59effae422d/README.md)
+- [版本要求与插件清单证据](https://github.com/acanyo/plugin-lottery/blob/1ee85d8430b7631189f333f2e367e59effae422d/src/main/resources/plugin.yaml)
+- [1.1.0 发行说明](https://github.com/acanyo/plugin-lottery/releases/tag/1.1.0)、[1.0.2...1.1.0 源码对比](https://github.com/acanyo/plugin-lottery/compare/1.0.2...1.1.0)
+- [资源注入](https://github.com/acanyo/plugin-lottery/blob/1ee85d8430b7631189f333f2e367e59effae422d/src/main/java/com/xhhao/lottery/LotteryHeadProcessor.java)
+- [卡片与请求](https://github.com/acanyo/plugin-lottery/blob/1ee85d8430b7631189f333f2e367e59effae422d/packages/lottery-card/src/LotteryCard.svelte)
+- [样式变量](https://github.com/acanyo/plugin-lottery/blob/1ee85d8430b7631189f333f2e367e59effae422d/packages/lottery-card/src/lottery-card.css)
+- [公共端点](https://github.com/acanyo/plugin-lottery/blob/1ee85d8430b7631189f333f2e367e59effae422d/src/main/java/com/xhhao/lottery/endpoint/LotteryPublicEndpoint.java)
