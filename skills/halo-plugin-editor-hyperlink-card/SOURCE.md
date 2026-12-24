@@ -1,8 +1,8 @@
 # editor-hyperlink-card Source
 
 upstream: https://github.com/halo-sigs/plugin-editor-hyperlink-card
-version: 1.9.2
-versionSource: upstream stable tag v1.9.2; fixed manifest and theme-facing source reviewed separately
+version: 1.10.0
+versionSource: upstream stable release v1.10.0, fixed manifest, release notes and v1.9.2..v1.10.0 diff reviewed
 tagPattern: ^v?[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:[-+][0-9A-Za-z.-]+)?$
 policy: report-only
 auditScope: halo-plugin
@@ -11,22 +11,23 @@ haloPluginAliases: editor-hyperlink-card, plugin-editor-hyperlink-card
 surfaces: script-injection, css-vars, color-scheme, rest-api
 sourceKind: github
 lifecycle: active
-sourceRef: v1.9.2
-sourceCommit: dbec29e91fb22863b6baee03db8ae5509eded8e0
-documentation: https://github.com/halo-sigs/plugin-editor-hyperlink-card/blob/dbec29e91fb22863b6baee03db8ae5509eded8e0/README.md
+sourceRef: v1.10.0
+sourceCommit: d3b99d4d672a3ee9445e710920d623076b68edf0
+documentation: https://github.com/halo-sigs/plugin-editor-hyperlink-card/blob/d3b99d4d672a3ee9445e710920d623076b68edf0/README.md
 releaseHistory: https://github.com/halo-sigs/plugin-editor-hyperlink-card/releases
-releaseNotes: https://github.com/halo-sigs/plugin-editor-hyperlink-card/releases/tag/v1.9.2
-lastChecked: 2026-12-08
+releaseNotes: https://github.com/halo-sigs/plugin-editor-hyperlink-card/releases/tag/v1.10.0
+lastChecked: 2026-12-24
 contractReference: references/contract.md
-latestRequiresHalo: >=2.22.0
-requiresHalo: >=2.22.0
-requirementsEvidence: https://github.com/halo-sigs/plugin-editor-hyperlink-card/blob/dbec29e91fb22863b6baee03db8ae5509eded8e0/src/main/resources/plugin.yaml
-pluginIdEvidence: https://github.com/halo-sigs/plugin-editor-hyperlink-card/blob/dbec29e91fb22863b6baee03db8ae5509eded8e0/src/main/resources/plugin.yaml
+historyReference: references/history/1.9.2/contract.md
+latestRequiresHalo: >=2.28.0
+requiresHalo: >=2.28.0
+requirementsEvidence: https://github.com/halo-sigs/plugin-editor-hyperlink-card/blob/d3b99d4d672a3ee9445e710920d623076b68edf0/src/main/resources/plugin.yaml
+pluginIdEvidence: https://github.com/halo-sigs/plugin-editor-hyperlink-card/blob/d3b99d4d672a3ee9445e710920d623076b68edf0/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
-latestVersion: 1.9.2
-knowledgeRevision: 2026-12-08.1
-contentReviewedAt: 2026-12-08
-reviewScope: fixed manifest, release notes and theme-facing source; no runtime tests
+latestVersion: 1.10.0
+knowledgeRevision: 2026-12-24.1
+contentReviewedAt: 2026-12-24
+reviewScope: static review of fixed manifest, v1.9.2..v1.10.0 diff, Halo >=2.28.0 baseline, custom-icon attribute, encodeURIComponent link-detail query, @layer halo-plugins.editor-hyperlink-card and [data-theme="dark"] selector
 applicability: exact-baseline-only
 
 `version` is the explanation baseline, not an installed version. Field meanings: [version model](../halo-plugin-adaptation-contract/references/version-model.md).

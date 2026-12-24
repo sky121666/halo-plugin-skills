@@ -113,7 +113,7 @@ halo-plugin-skills/
 | `PluginContactForm` | `skills/halo-plugin-contact-form` | `2.1.3` | `>=2.26.0` | `script-injection, rest-api, application-form` |
 | `plugin-docsme` | `skills/halo-plugin-docsme` | `1.11.0` | `>=2.28.0` | `route, template, fragment, finder, permission` |
 | `plugin-douban` | `skills/halo-plugin-douban` | `1.2.7` | `>=2.26.0` | `route, template, finder, rest-api` |
-| `editor-hyperlink-card` | `skills/halo-plugin-editor-hyperlink-card` | `1.9.2` | `>=2.22.0` | `script-injection, css-vars, color-scheme, rest-api` |
+| `editor-hyperlink-card` | `skills/halo-plugin-editor-hyperlink-card` | `1.10.0` | `>=2.28.0` | `script-injection, css-vars, color-scheme, rest-api` |
 | `equipment` | `skills/halo-plugin-equipment` | `1.1.1` | `>=2.22.0` | `route, template, fragment, finder, rest-api` |
 | `PluginFeed` | `skills/halo-plugin-feed` | `1.5.0` | `>=2.21.0` | `route, rss-feed, rest-api, plugin-sdk` |
 | `plugin-friends` | `skills/halo-plugin-friends` | `1.4.6` | `>=2.22.0` | `route, template, finder, rest-api, rss-feed` |
