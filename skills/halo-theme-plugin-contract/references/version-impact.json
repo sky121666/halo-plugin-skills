@@ -179,5 +179,12 @@
     "checks": [
       {"interfaces":["script-injection","css-vars","color-scheme","rest-api"],"verify":"验证站点 Halo ≥2.28.0；核对 lottery-card.js/css 注入、<lottery-card> 属性、--lottery-bg/--lottery-text 亮暗配色及详情读取端点保持可用。"}
     ]
+  },
+  "editor-hyperlink-card@1.9.2..1.10.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["script-injection","rest-api"],"verify":"验证站点 Halo ≥2.28.0；核对全局 index.iife.js/index.css 注入、custom-icon 独立图标覆盖（含跳过远端抓取条件）、含特殊字符 URL 的 encodeURIComponent link-detail 查询及常规卡片描述截断（line-clamp）与骨架屏 min-h-0。"},
+      {"interfaces":["css-vars","color-scheme"],"verify":"核对 @layer halo-plugins.editor-hyperlink-card 与主题未分层覆写的层级优先级，以及 [data-theme=\"dark\"] 与 .dark / [data-color-scheme=\"dark\"] 下 11 个 --halo-hyperlink-card-* 变量（含 skeleton-color）的亮暗配色。"}
+    ]
   }
 }
