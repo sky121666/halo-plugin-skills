@@ -7,9 +7,9 @@
 | Field | Value |
 | --- | --- |
 | Plugin ID | `plugin-docsme` |
-| Documentation baseline | `1.11.0` |
+| Documentation baseline | `1.12.0` |
 | Baseline Halo requirement | `>=2.28.0` |
-| Evidence | 2026-12-20 核对官方发行 `1.11.0`（`app-release-yq4ynxs5`）、商店附件元数据与当前主题指南；无公开固定源码与 `compareUrl` |
+| Evidence | 2026-12-25 核对官方发行 `1.12.0`（`app-release-9yea3vsk`、`plugin-docsme-1.12.0.jar`）、商店附件元数据与当前主题指南；无公开固定源码与 `compareUrl` |
 | Skill policy | `report-only` |
 
 ## 主题接口
@@ -17,7 +17,15 @@
 - 提供文档项目、多语言和多版本管理，包含可独立使用的默认模板。主题可提供 `docs.html`、`doc.html`、`doc-catalog.html`，优先组合插件 `plugin:plugin-docsme:modules/*` 片段以继续获得插件修复。
 - `docsmeProjectsFinder.listAll()` 与 `list(page, pageSize)` 从 1.4.0 提供；使用前判断 `pluginFinder.available('plugin-docsme')`。项目结果按用户权限过滤，`authorizeRequired`、404／登录提示／登录跳转模式不能被主题公开外壳绕过。
 - 文档片段评论对象为 `group="doc.halo.run"`、`kind="DocTree"` 和当前文档树名称。可选脚本片段包含受可用性控制的 SearchWidget、text-diagram、KaTeX 集成。
-- 官方主题页面仍含早期版本的介绍文字；以当前目标版本发行制品及实际模板验证为最终依据，不能因网页重新抓取就宣称所有示例均与 `1.11.0` 固定一致。
+- 官方主题页面仍含早期版本的介绍文字；以当前目标版本发行制品及实际模板验证为最终依据，不能因网页重新抓取就宣称所有示例均与 `1.12.0` 固定一致。
+
+## 1.11.0 → 1.12.0（含闭源人工复核项）
+
+- **新增站点地图来源**：商店发行版 `1.12.0`（`plugin-docsme-1.12.0.jar`，`requires: >=2.28.0`）新增站点地图来源，可将发布后的 Docsme 文档页面接入站点地图（通常配合站点地图插件使用）。
+- **需人工复核的前台接口细节（闭源发行无 `compareUrl`）**：官方发行说明与可变主题指南未声明前台路由、模板、`modules/*` 片段签名或 `docsmeProjectsFinder` 变更；但因无公开源码对比，升级至 `1.12.0` 时须人工复核：
+  1. 核对已发布公开文档正确进入站点地图，且 `authorizeRequired` 受限文档与未发布草稿不泄漏到公开 sitemap XML；
+  2. 核对多语言／多版本文档的站点地图规范 URL 与站点路由一致；
+  3. 复核 `docs.html` / `doc.html` / `doc-catalog.html`、`plugin:plugin-docsme:modules/*` 片段参数、CSS 层优先级及 `docsmeProjectsFinder` 过滤行为与 [1.11.0 快照](history/1.11.0/contract.md) 一致（Halo 2.26 / 2.27 站点参见 [1.10.3 快照](history/1.10.3/contract.md)）。
 
 ## 1.10.3 → 1.11.0（含闭源人工复核项）
 
@@ -36,7 +44,7 @@
 
 ## 来源
 
-- [1.11.0 发行](https://www.halo.run/store/apps/app-yffxw/releases/app-release-yq4ynxs5)、[1.10.3 发行](https://www.halo.run/store/apps/app-yffxw/releases/app-release-oifw0srd)
-- [商店应用元数据](https://www.halo.run/apis/api.store.halo.run/v1alpha1/applications/app-yffxw)（随上游更新，仅当 `latestRelease.release.spec.version` 为 `1.11.0` 时作为本版附件元数据证据）
+- [1.12.0 发行](https://www.halo.run/store/apps/app-yffxw/releases/app-release-9yea3vsk)、[1.11.0 发行](https://www.halo.run/store/apps/app-yffxw/releases/app-release-yq4ynxs5)、[1.10.3 发行](https://www.halo.run/store/apps/app-yffxw/releases/app-release-oifw0srd)
+- [商店应用元数据](https://www.halo.run/apis/api.store.halo.run/v1alpha1/applications/app-yffxw)（随上游更新，仅当 `latestRelease.release.spec.version` 为 `1.12.0` 时作为本版附件元数据证据）
 - [官方主题与 Finder 指南（可变）](https://www.halo.run/docs/docsme/develop/theme)
 - [发行历史](https://www.halo.run/store/apps/app-yffxw/releases)

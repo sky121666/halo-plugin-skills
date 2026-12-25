@@ -186,5 +186,36 @@
       {"interfaces":["script-injection","rest-api"],"verify":"验证站点 Halo ≥2.28.0；核对全局 index.iife.js/index.css 注入、custom-icon 独立图标覆盖（含跳过远端抓取条件）、含特殊字符 URL 的 encodeURIComponent link-detail 查询及常规卡片描述截断（line-clamp）与骨架屏 min-h-0。"},
       {"interfaces":["css-vars","color-scheme"],"verify":"核对 @layer halo-plugins.editor-hyperlink-card 与主题未分层覆写的层级优先级，以及 [data-theme=\"dark\"] 与 .dark / [data-color-scheme=\"dark\"] 下 11 个 --halo-hyperlink-card-* 变量（含 skeleton-color）的亮暗配色。"}
     ]
+  },
+  "ai-page-builder@1.3.0..1.4.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","template","permission"],"verify":"验证站点 Halo ≥2.28.0；若安装 PluginSitemap ≥1.4.0，核对仅已发布且公开可访问、slug 合法的 AI 页面进入站点地图，受限页（authorizeRequired）、草稿、删除中及保留前缀路径不会泄漏；前台布局与超管脚本禁用保持不变。"}
+    ]
+  },
+  "plugin-docsme@1.11.0..1.12.0": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["route","template","fragment","finder","permission"],"verify":"闭源发行需在 Halo ≥2.28.0 人工复核新增站点地图来源仅收录已发布公开文档且不泄漏受限文档/草稿，核对多语言与多版本文档 URL 与路由一致，并复核主题覆盖模板、modules/* 片段参数、CSS 层优先级及 docsmeProjectsFinder 过滤无回归。"}
+    ]
+  },
+  "plugin-katex@3.0.0..3.1.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["dom-selector","script-injection"],"verify":"验证站点 Halo ≥2.28.0（Halo 2.22–2.27 站点保留 3.0.0）；核对默认编辑器新保存的 span.katex-inline（margin: 0 0.05em）与 div.katex-block（text-align: center; display: block; margin: 1em 0）内联 style 与主题自定义公式样式的优先级，以及历史未重保存文章兼容；若开启客户端渲染，确认已修正 settings.yaml inline_selector 默认值尾引号缺陷。"}
+    ]
+  },
+  "plugin-ncm@1.0.9..1.0.10": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["script-injection","css-vars","color-scheme"],"verify":"验证站点 Halo ≥2.28.1；核对 card.css 统一选择器 :is(.ncm-card, .music-card)[data-music-card] 在水合前消除 CLS 且主题自定义覆盖优先级无误（旧 .ncm-pc__* 规则已移除）；检查小播放器在旧 Safari 偏好刷新、.panel > .status 可见状态/错误提示、暗色站点图标（site.darkLogo / darkIcon）及 Folia bfcache 恢复后的 BroadcastChannel 重连。"},
+      {"interfaces":["finder","rest-api","js-api","route","availability-guard"],"verify":"确认 musicFinder.searchTracks 在 frontstage.publicSearchAudience 非 ALL 时对游客返回空；核对历史兼容路由 /music/lyric/{id} 与 /music/card/{type}/{id} 公开限流、/branding 返回可选 darkIcon 及 Folia 动态登录态 AI 能力判定。"}
+    ]
+  },
+  "restricted-reading@1.9.4..1.10.0": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["script-injection","permission"],"verify":"闭源发行需在 Halo ≥2.28.0（Halo 2.26/2.27 站点保留 1.9.4）运行态复核前台组件（content-restrict-widget.iife.js / var.css）是否仍仅识别 .color-scheme-dark 类或已支持 data-color-scheme/data-theme，复核局部导航/PJAX 离页时 7 个 body > content-restrict-* 宿主清理与重挂载，并确认分隔标记及首页/列表引用受限文章不白屏。"}
+    ]
   }
 }
