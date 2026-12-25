@@ -75,14 +75,14 @@ halo-plugin-skills/
 │   ├── halo-plugin-adaptation-contract/ # 插件总路由、版本模型与契约一致性校验
 │   ├── halo-theme-plugin-contract/      # 主题兼容矩阵与 @halo-contract 印章扫描器
 │   ├── halo-plugin-skill-creator/       # 粘贴链接自动生成新插件技能的元技能
-│   └── halo-plugin-*/                   # 40 个已验证插件契约技能（静态核查，含 history/* 历史快照）
+│   └── halo-plugin-*/                   # 41 个已验证插件契约技能（静态核查，含 history/* 历史快照）
 ├── CONTRIBUTING.md
 └── LICENSE
 ```
 
 ---
 
-## 技能目录（44 个）
+## 技能目录（45 个）
 
 ### 核心、路由、生成与主题契约（4 个）
 
@@ -100,7 +100,7 @@ halo-plugin-skills/
 | `Halo`（community） | `skills/halo-core-adaptation-contract` | `2.28.1` | [Halo 版本发布页](https://releases.halo.run/) | 官方 Halo MCP/`@halo-dev/cli` 负责运行态站点操作，不提供核心服务升级命令；核心升级按部署方式执行并人工复核 |
 
 
-### 插件契约基线（40 个）
+### 插件契约基线（41 个）
 
 | Canonical Plugin ID | 技能目录 | 当前文档基线 | Halo 约束 | 适配切面 (`surfaces`) |
 | --- | --- | --- | --- | --- |
@@ -128,6 +128,7 @@ halo-plugin-skills/
 | `lottery` | `skills/halo-plugin-lottery` | `1.1.0` | `>=2.28.0` | `script-injection, css-vars, color-scheme, rest-api` |
 | `maintenance` | `skills/halo-plugin-maintenance` | `1.1.0` | `>=2.22.10` | `route, template` |
 | `PluginMoments` | `skills/halo-plugin-moments` | `1.19.0` | `>=2.26.0` | `route, template, finder, rest-api, rss-feed` |
+| `multilingual` | `skills/halo-plugin-multilingual` | `1.1.0` | `>=2.28.0` | `route, finder, availability-guard, script-injection, permission, plugin-sdk` |
 | `plugin-ncm` | `skills/halo-plugin-ncm` | `1.0.10` | `>=2.28.1` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
 | `plugin-oauth2` | `skills/halo-plugin-oauth2` | `1.7.2` | `>=2.20.0` | `login-template, auth-flow` |
 | `online` | `skills/halo-plugin-online` | `1.0.5` | `>=2.23.0` | `script-injection, websocket, rest-api, reading-progress` |
