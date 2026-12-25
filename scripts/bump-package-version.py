@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect or bump synchronized X.Y.Z versions across .claude-plugin and .codex-plugin manifests."""
+"""Inspect or bump synchronized X.Y.Z versions across root plugin.json, .claude-plugin, .codex-plugin and .antigravity-plugin manifests."""
 import argparse
 import json
 from pathlib import Path
@@ -9,6 +9,7 @@ import sys
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SEMVER_RE = re.compile(r'^(\d+)\.(\d+)\.(\d+)$')
 PLUGIN_MANIFEST_PATHS = (
+    'plugin.json',
     '.claude-plugin/plugin.json',
     '.codex-plugin/plugin.json',
     '.antigravity-plugin/plugin.json',
@@ -142,6 +143,12 @@ def update_package_versions(
         for _, path, text in pending_writes:
             path.write_text(text, encoding='utf-8')
 
+    add_targets = []
+    for rel, _, _ in pending_writes:
+        top = rel.split('/', 1)[0]
+        if top not in add_targets:
+            add_targets.append(top)
+
     return {
         'status': 'dry-run' if dry_run else 'updated',
         'previousVersion': prev_ver,
@@ -149,7 +156,7 @@ def update_package_versions(
         'dryRun': dry_run,
         'updatedFiles': [rel for rel, _, _ in pending_writes],
         'suggestedCommands': [
-            'git add .claude-plugin .codex-plugin',
+            f'git add {" ".join(add_targets) if add_targets else ".claude-plugin .codex-plugin"}',
             f'git commit -m "chore(packaging): 发布 v{target}"',
             f'git tag -a v{target} -m "v{target}"',
         ],

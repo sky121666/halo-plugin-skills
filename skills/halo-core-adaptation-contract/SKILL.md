@@ -10,7 +10,8 @@ description: "Halo 核心版本适配契约：核对官方稳定发行、部署�
 ## 任务分流
 
 - **核心发行巡检**：运行仓库根目录的 `scripts/check-halo-core-releases.py`，读取 `SOURCE.md` 基线并输出稳定版更新、来源异常与插件 `requiresHalo` 影响。
-- **单个插件或主题适配**：继续使用 `halo-plugin-adaptation-contract` 和 `halo-theme-plugin-contract`。核心版本扫描只提供影响清单，不替代插件源码审查、主题矩阵或浏览器/API 实测。
+- **单个插件或主题适配**：继续使用 `halo-plugin-adaptation-contract` 和 `halo-theme-plugin-contract`。核心版本扫描只提供影响清单，不替代插件源码审查、主题矩阵或浏览器/API 实测；Halo `2.27 → 2.28.1` 主题与插件增量细节见 [references/halo-2.28-source-delta.md](references/halo-2.28-source-delta.md)。
+- **Halo Commerce Edition（2.28.1）商城店面适配**：商城版前台（商品目录／详情、Finder、预设购物组件、购物车／结算／支付与订单路由）属于商业闭源发行能力，不属于普通博客插件 ID；以官方 [商城主题开发文档](https://docs.halo.run/developer-guide/shop/theme/) 与官方模板仓 [`lxware-dev/shop-templates`](https://github.com/lxware-dev/shop-templates) 为入口，并分流至专用商城主题适配契约技能（`halo-theme-commerce-contract`），不借用社区版 `sourceCommit`。
 - **站点运维检查**：需要读取站点状态、备份、插件／主题列表或执行站点内容操作时，优先使用官方 [Halo MCP Server](https://github.com/halo-dev/plugin-mcp-server) 或 `@halo-dev/cli`。MCP 适合受控的网站内容与工具调用，CLI 适合备份、文件上传和批量脚本。MCP 需要在 Halo 控制台安装官方插件并使用访问密钥。不要在本仓库创建或复制 CLI/MCP 技能，也不要重复封装 Halo REST/MCP 客户端。
 - **核心升级**：官方 CLI 当前提供认证、内容、插件、主题、附件、备份、评论和通知等命令，没有通用的 Halo 核心升级命令。核心升级必须按实际部署方式使用官方升级文档或平台流程，并在执行前确认备份、回滚和维护窗口。
 

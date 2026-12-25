@@ -7,7 +7,7 @@ tagPattern: ^v?[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:[-+][0-9A-Za-z.-]+)?$
 policy: report-only
 auditScope: halo-plugin
 haloPluginId: PluginLightGallery
-haloPluginAliases: PluginLightGallery
+haloPluginAliases: PluginLightGallery, plugin-lightgallery
 surfaces: dom-selector, script-injection
 sourceKind: github
 lifecycle: active
@@ -23,8 +23,8 @@ requirementsEvidence: https://github.com/halo-sigs/plugin-lightgallery/blob/d0fb
 pluginIdEvidence: https://github.com/halo-sigs/plugin-lightgallery/blob/d0fb02e0b78124bf3ddacf2f5958f34b3966c879/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.2.1
-knowledgeRevision: 2026-12-18.1
-contentReviewedAt: 2026-12-18
+knowledgeRevision: 2026-12-25.1
+contentReviewedAt: 2026-12-25
 reviewScope: pinned manifest, release notes, post and page selectors, route patterns and lazy image source (source only, no runtime tests)
 applicability: exact-baseline-only
 

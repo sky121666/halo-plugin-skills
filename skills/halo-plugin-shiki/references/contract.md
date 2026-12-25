@@ -19,8 +19,10 @@
 
 - 核心行为：无需主题主动集成即可为文章／页面代码块提供 Shiki 高亮；按配置可扩展至瞬间、Docsme 文档或其他路径。
 - 影响主题兼容的设置项：主题侧渲染开关、额外渲染路径规则、排除语言列表、Simple／Mac 样式、亮／暗色主题。
-- 排除语言约束：被排除的语言保留原始 `pre > code` DOM 结构，供其他 JS 库／插件（如 Mermaid、图表）接管。
+- 排除语言约束（`code-dom`）：被排除的语言保留原始 `pre > code` DOM 结构，供其他 JS 库／插件（如 Mermaid、图表）接管。
 - 行标记注释语法：`[!code highlight]`、`[!code highlight:n]`、`[!code warning]`、`[!code error]`、`[!code focus]`、`[!code focus:n]`、`[!code --]`、`[!code ++]`、`[!code fold:start]` / `[!code fold:end]` 须写在对应语言的原生注释中，渲染后自动剥离。
+- 脚本动态加载与 Swup 重扫约束（`script-injection`）：前端高亮组件脚本位于 `/plugins/shiki/assets/static/shiki-code.js`。在 Swup／PJAX 软路由下，若用户从不触发插件注入的页面首次导航至文章页，该脚本可能尚未载入；主题须按需动态加载 `/plugins/shiki/assets/static/shiki-code.js`（避免重复插入脚本标签），并在容器替换完成后对新挂载的代码块触发重扫。
+- 站内往返 `<shiki-code>` 重复嵌套缺陷与解包策略（`code-dom`）：Swup／PJAX 站内往返或重扫时，若对已包装的 `<shiki-code>` 节点或缓存 DOM 再次执行包装逻辑，会出现 `<shiki-code><shiki-code>...</shiki-code></shiki-code>` 重复嵌套，造成样式错乱、双层工具栏或复制异常。主题在重扫前应检测并解包多层嵌套的 `<shiki-code>`（保留单层有效节点或还原原始 `pre > code` 后再挂载），并对已正常渲染的单层 `<shiki-code>` 做好防重入跳过。
 
 ## 1.5.1 → 1.5.2 变化
 
@@ -30,7 +32,7 @@
 
 ## 验证边界
 
-核查常规代码块、未知语言、排除语言、超长行滚动、行高亮／警告／错误／聚焦／Diff／折叠标记、复制按钮及 Simple／Mac 在浅色与深色模式下的显示。本记录未执行站点实测。
+核查常规代码块、未知语言、排除语言、超长行滚动、行高亮／警告／错误／聚焦／Diff／折叠标记、复制按钮及 Simple／Mac 在浅色与深色模式下的显示；若主题启用 Swup／PJAX，另须验证从非文章页首次进入文章页时的脚本动态加载，以及站内往返切换后无 `<shiki-code><shiki-code>` 重复嵌套。本记录未执行站点实测。
 
 ## 固定来源
 

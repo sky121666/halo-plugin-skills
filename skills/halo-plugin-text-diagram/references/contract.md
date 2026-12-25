@@ -29,7 +29,7 @@
 - 设置项（`group: basic`，均在 `settings.yaml` 定义）：
   - `dark_class_selector`：默认值 `html[class~=dark]`（兼容 `theme-earth`）；支持逗号分隔多选择器（如 `html[class~=dark],html[data-color-scheme=dark]`）。
   - `mermaid_selector`：`settings.yaml` 默认值为 `text-diagram[data-type=mermaid]`（README 示例写作 `text-diagram[data-type="mermaid"]`）。
-- 配色切换限制：暗黑模式仅在 `DOMContentLoaded` 时一次性判定；若用户在不刷新页面的情况下动态切换主题明暗，Mermaid 图表**不会**自动重绘。
+- 配色切换限制与动态重绘避坑：暗黑模式仅在 `DOMContentLoaded` 时一次性判定；若用户在不刷新页面的情况下动态切换主题明暗，Mermaid 图表**不会**自动重绘。主题若自行实现明暗动态重绘，须在首次渲染前用 `WeakMap` 缓存每个图表节点的原始 Mermaid 源码文本（渲染完成后节点内原文本已被替换为 SVG）；切色重绘时依次从 `WeakMap` 恢复原始文本、移除 `data-processed` 属性，并将 `mermaid.initialize(...)` 与 `mermaid.run(...)` 串行化执行（避免并发重绘引发 Mermaid 内部状态竞争或渲染错乱）。
 
 ### 3. 已核实的上游 `v1.5.2` 源码边界与缺陷
 
@@ -43,7 +43,7 @@
 ## 验证边界
 
 - **文章 vs 独立页**：核查文章页 `text-diagram[data-type=mermaid]` SVG 渲染与移动端横向溢出；若独立页也需要 Mermaid，核实 `DefaultSinglePageContentHandler` 缺失带来的影响。
-- **暗黑模式与动态切换**：确认 `dark_class_selector` 与主题暗黑标记匹配（不含单引号 `'`），并评估无刷新切换明暗后 SVG 对比度。
+- **暗黑模式与动态切换**：确认 `dark_class_selector` 与主题暗黑标记匹配（不含单引号 `'`），并评估无刷新切换明暗后 SVG 对比度；若主题实现动态重绘，验证连续快速切换明暗时 `WeakMap` 原始文本恢复、`data-processed` 清理及串行化渲染无竞态错误。
 - **PJAX/Swup 换页与 CSP**：软路由切换后 `DOMContentLoaded` 不会再次触发；若站点开启严格 CSP，注意内联 `<script>` 与正文前置脚本（同时检查 RSS 摘要/全文输出是否意外夹带前置 `<script>`）。
 - 本记录未执行站点运行时实测。
 

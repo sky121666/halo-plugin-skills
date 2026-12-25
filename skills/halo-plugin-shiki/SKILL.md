@@ -17,4 +17,4 @@ description: "Halo Shiki（shiki）插件契约：代码高亮、行标记与折
 ## 插件专属边界
 
 - 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。
-- 插件通常无需主题额外代码即可生效，但主题正文 CSS 或 pre/code 结构仍可能影响渲染。
+- 插件通常无需主题额外代码即可生效，但主题正文 CSS 或 pre/code 结构仍可能影响渲染；Swup/PJAX 软路由场景下须防范站内往返导致的 `<shiki-code>` 重复嵌套，并在从非代码页进入时确保 `/plugins/shiki/assets/static/shiki-code.js` 已加载与重扫。

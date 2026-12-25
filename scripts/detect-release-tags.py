@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Detect and optionally create `<haloPluginId>@<version>` or `Halo@<version>` tags for merged main commits."""
+"""Detect and optionally create `<haloPluginId>@<version>`, `Halo@<version>`, and optional `v<X.Y.Z>` package tags for merged main commits."""
 import argparse
 import json
 from pathlib import Path
@@ -13,6 +13,13 @@ NON_PLUGIN_SKILLS = frozenset({
 })
 SOURCE_PATH_RE = re.compile(r'^skills/(halo-plugin-[^/]+)/SOURCE\.md$')
 CORE_SOURCE_PATH = 'skills/halo-core-adaptation-contract/SOURCE.md'
+PLUGIN_MANIFEST_PATHS = (
+    'plugin.json',
+    '.claude-plugin/plugin.json',
+    '.codex-plugin/plugin.json',
+    '.antigravity-plugin/plugin.json',
+)
+MARKETPLACE_PATH = '.claude-plugin/marketplace.json'
 SAFE_GIT_REF_RE = re.compile(r'^[A-Za-z0-9._/^~@{}-]{1,128}$')
 PID_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 SEMVER_RE = re.compile(r'^\d+\.\d+\.\d+$')
@@ -57,7 +64,65 @@ def _resolve_base_ref(repo_root: Path, before: str, after: str):
     return proc.stdout.strip() if proc.returncode == 0 and proc.stdout.strip() else None
 
 
-def detect_release_tags(repo_root: Path, *, before: str = '', after: str = 'HEAD', apply: bool = False) -> dict:
+def _inspect_package_version_at_ref(repo_root: Path, ref: str):
+    """Read and validate synchronized X.Y.Z package version across plugin manifests at a Git ref."""
+    slots = {}
+    errors = []
+    for rel in PLUGIN_MANIFEST_PATHS:
+        raw = _git_show(repo_root, ref, rel)
+        if raw is None:
+            continue
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            errors.append(f'{rel}: invalid JSON ({exc.msg})')
+            continue
+        ver = data.get('version') if isinstance(data, dict) else None
+        slots[f'{rel}#version'] = ver
+        if not isinstance(ver, str) or not SEMVER_RE.fullmatch(ver):
+            errors.append(f'{rel}: invalid version {ver!r}')
+
+    raw_mkt = _git_show(repo_root, ref, MARKETPLACE_PATH)
+    if raw_mkt is not None:
+        try:
+            mkt = json.loads(raw_mkt)
+        except json.JSONDecodeError as exc:
+            errors.append(f'{MARKETPLACE_PATH}: invalid JSON ({exc.msg})')
+            mkt = None
+        if isinstance(mkt, dict):
+            meta = mkt.get('metadata')
+            if isinstance(meta, dict) and 'version' in meta:
+                mv = meta.get('version')
+                slots[f'{MARKETPLACE_PATH}#metadata.version'] = mv
+                if not isinstance(mv, str) or not SEMVER_RE.fullmatch(mv):
+                    errors.append(f'{MARKETPLACE_PATH}: invalid metadata.version {mv!r}')
+            plugins = mkt.get('plugins')
+            if isinstance(plugins, list):
+                for idx, entry in enumerate(plugins):
+                    if isinstance(entry, dict) and 'version' in entry:
+                        ev = entry.get('version')
+                        slots[f'{MARKETPLACE_PATH}#plugins[{idx}].version'] = ev
+                        if not isinstance(ev, str) or not SEMVER_RE.fullmatch(ev):
+                            errors.append(f'{MARKETPLACE_PATH}: invalid plugins[{idx}].version {ev!r}')
+
+    if not slots and not errors:
+        return None, []
+    unique = set(slots.values())
+    if len(unique) > 1:
+        errors.append(f'Manifest versions disagree at {ref}: {slots}')
+    if errors:
+        return None, errors
+    return next(iter(unique)), []
+
+
+def detect_release_tags(
+    repo_root: Path,
+    *,
+    before: str = '',
+    after: str = 'HEAD',
+    apply: bool = False,
+    include_package_tag: bool = False,
+) -> dict:
     root = repo_root.resolve()
     after_ref = _validate_ref(after, 'after')
     base_ref = _resolve_base_ref(root, before, after_ref)
@@ -132,6 +197,33 @@ def detect_release_tags(repo_root: Path, *, before: str = '', after: str = 'HEAD
             record['edition'] = new_fields.get('edition', '')
         candidates.append(record)
 
+    if include_package_tag:
+        pkg_ver, pkg_errors = _inspect_package_version_at_ref(root, after_ref)
+        if pkg_errors:
+            raise ValueError('; '.join(pkg_errors))
+        if pkg_ver:
+            old_pkg_ver = None
+            if base_ref:
+                old_pkg_ver, _ = _inspect_package_version_at_ref(root, base_ref)
+            pkg_tag = f'v{pkg_ver}'
+            existing_pkg = subprocess.check_output(
+                ['git', 'tag', '-l', '--', pkg_tag],
+                cwd=root,
+                text=True,
+                timeout=15,
+            ).strip()
+            pkg_exists = bool(existing_pkg)
+            if not pkg_exists or old_pkg_ver != pkg_ver:
+                candidates.append({
+                    'kind': 'package',
+                    'skill': 'halo-plugin-skills',
+                    'pluginId': 'halo-plugin-skills',
+                    'oldVersion': old_pkg_ver,
+                    'version': pkg_ver,
+                    'tag': pkg_tag,
+                    'alreadyExists': pkg_exists,
+                })
+
     created = []
     if apply:
         for cand in candidates:
@@ -160,10 +252,17 @@ def main(argv=None) -> int:
     parser.add_argument('--before', default='', help='Base commit SHA before push (defaults to <after>~1)')
     parser.add_argument('--after', default='HEAD', help='Target commit ref (default: HEAD)')
     parser.add_argument('--apply', action='store_true', help='Create missing annotated Git tags locally')
+    parser.add_argument('--include-package-tag', action='store_true', help='Also detect/create synchronized vX.Y.Z package tag from plugin manifests')
     parser.add_argument('--output-file', type=Path, help='Optional file path to save JSON report')
     args = parser.parse_args(argv)
 
-    result = detect_release_tags(args.repo_root, before=args.before, after=args.after, apply=args.apply)
+    result = detect_release_tags(
+        args.repo_root,
+        before=args.before,
+        after=args.after,
+        apply=args.apply,
+        include_package_tag=args.include_package_tag,
+    )
     payload = json.dumps(result, ensure_ascii=False, indent=2)
     if args.output_file:
         args.output_file.write_text(payload + '\n', encoding='utf-8')

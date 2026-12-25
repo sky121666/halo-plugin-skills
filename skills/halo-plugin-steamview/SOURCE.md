@@ -15,7 +15,7 @@ sourceAvailability: official-docs-and-distribution
 documentation: https://www.halo.run/store/apps/app-hq8t1vfs
 releaseHistory: https://www.halo.run/store/apps/app-hq8t1vfs/releases
 releaseNotes: https://www.halo.run/store/apps/app-hq8t1vfs/releases/app-release-dnhldbdi
-lastChecked: 2026-12-08
+lastChecked: 2026-12-25
 contractReference: references/contract.md
 latestRequiresHalo: >=2.27.0
 requiresHalo: >=2.27.0
@@ -24,7 +24,7 @@ pluginIdEvidence: https://github.com/sailtrack410/plugin-steamview/blob/6b5a88c2
 sourceSchemaVersion: 2
 latestVersion: 1.2.0
 knowledgeRevision: 2026-12-08.1
-contentReviewedAt: 2026-12-08
+contentReviewedAt: 2026-12-25
 reviewScope: official Halo Store 1.2.0 release notes plus reference GitHub 1.1.1 source (6b5a88c235f6); no fixed 1.2.0 source or runtime tests
 applicability: exact-baseline-only
 

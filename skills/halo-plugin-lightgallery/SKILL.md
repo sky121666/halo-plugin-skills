@@ -17,4 +17,4 @@ description: "Halo LightGallery（PluginLightGallery）插件契约：图片缩�
 ## 插件专属边界
 
 - 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。
-- 插件通常自动生效，但主题 DOM 结构、图片包裹层或 CSS 层级仍可能阻断灯箱绑定。
+- 插件通常自动生效，但主题 DOM 结构、图片包裹层或 CSS 层级仍可能阻断灯箱绑定；Swup/PJAX 场景重建灯箱时须处理 `lg-uid` / `window.lgData[uid]`、规避 `destroy(true)` 引发的页面滚动跳变并清理重复 CSS。

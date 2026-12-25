@@ -2,7 +2,8 @@
 import json
 import re
 
-SKIP_DIRS = frozenset({'.git', '__pycache__', '.pytest_cache'})
+SKIP_DIRS = frozenset({'.git', '__pycache__', '.pytest_cache', '.magpie-plugin'})
+SKIP_FILES = frozenset({'.magpie-plugin'})
 TOOL_SKILLS = frozenset({
     'halo-plugin-adaptation-contract',
     'halo-theme-plugin-contract',

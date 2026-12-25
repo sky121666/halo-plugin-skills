@@ -76,6 +76,7 @@ Canonical runtime plugin ID 为 `plugin-ncm`；仓库名 `halo-plugin-ncm` 与�
   - `v1.0.4` 起内置 `MusicPlayer.playTrack`、`playQueue`、`playPlaylist` 从 `Promise<void>` 改为 `Promise<'success' | 'cancelled' | 'error'>`。`success` 表示命令完成，实际出声还取决于音频加载和浏览器策略。`cancelled` 静默处理。`error` 时可读 `getState().failureReason`（`auth-required`、`unavailable`、`rate-limited`、`network` 或 `unknown`）。旧主题实现可能返回 `void`，不要据此判为失败。
   - `playPlaylist(ref, startIndex)` 的起始索引从 0 开始。歌单分页使用 `GET /music/v1/catalog/{ref}`。读到目标曲目就起播，按 `nextOffset` 在后台追加后续页（最多 101 页，偏移量上限 10,000）。通过 `subscribe` 观察队列增长，按位置区分重复曲目。手动改队列会停止追加，后续页失败时保留已加载的曲目。
 - **Swup 4 共用音频引擎与多标签页协同**：
+  - **`SwupHeadPlugin` `persistTags` 约束**：使用 `SwupHeadPlugin` 管理 `<head>` 标签切换时，必须将 `mini-player/theme.css` 及首次加载的 `appearance.js`、`mini-player/index.js`、`card.js` 纳入 `persistTags`；否则软路由切页时插件样式可能被误移除、或模块脚本被卸载重跑导致小播放器样式丢失、明暗同步中断或文章卡片无法扫描。
   - 主题初始化 Swup 后派发 `document.dispatchEvent(new CustomEvent('ncm:swup-ready', { detail: swup }))`，并监听 `ncm:request-swup` 重发；同时 `index.ts` 监听 `swup:page:view` 重新同步主题接管槽位。
   - 宿主页与新建的同源播放帧可在 5 秒内复用一次 `/music/v1/providers` 响应。过期或身份不匹配时重新请求。主题无需自行缓存音源列表。
   - 隐藏的同源播放帧先启动音频，首次打开音乐弹窗时才挂载完整界面。`setExpanded` 只同步展开标记，打开音乐页请导航到 `/music`。首次等待播放帧最多 25 秒，加载失败后可手动重试。界面模块失败时保留音频和队列，避免重新创建播放器。

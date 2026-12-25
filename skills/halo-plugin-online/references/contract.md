@@ -20,11 +20,12 @@
 - 注入方式：插件通过 `TemplateFooterProcessor` 向页面注入前端脚本。
 - 实时连接与阅读进度：前端建立 WebSocket 上报当前页面路径与滚动进度，并可展示同页其他匿名读者位置。
 - 公开 REST 基础路径：`/apis/online-user.zyx2012.cn/v1alpha1`，涵盖 `/stats`、`/stats/summary` 与 `/stats/reading-progress?uri=...`；主题可选拉取 `/stats/summary` 展示总在线人数。
+- **Swup／PJAX 离页请求取消约束（`rest-api`）**：在 Swup／PJAX 软路由中主动请求 `/apis/online-user.zyx2012.cn/v1alpha1/stats`（含 `/stats/summary` 等统计端点）时，必须通过 `AbortController` 传入 `AbortSignal`，并在 Swup 离页钩子中调用 `abort()` 取消未完成的在途请求，避免慢响应在切页后回写至新页面 DOM 或引发连续切页时的无效请求堆积。
 - 隐私边界：匿名标识不得当作真实用户身份，主题输出禁止暴露 IP、真实身份或原始会话 ID。
 
 ## 验证边界
 
-核查脚本未注入、WebSocket 不可用与接口失败时的降级；检查阅读进度指示点与固定顶栏、侧栏及移动端安全区是否遮挡冲突。本记录未执行站点实测。
+核查脚本未注入、WebSocket 不可用与接口失败时的降级；检查阅读进度指示点与固定顶栏、侧栏及移动端安全区是否遮挡冲突；启用 Swup／PJAX 时，核查快速切页后 `/v1alpha1/stats` 在途请求能经 `AbortSignal` 取消且不回写旧页状态。本记录未执行站点实测。
 
 ## 2026-12-18 源码复核
 

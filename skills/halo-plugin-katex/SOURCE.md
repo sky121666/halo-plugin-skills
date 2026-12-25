@@ -16,7 +16,7 @@ sourceCommit: 07c18d120c43dd680390aebe112bd7c6a9565278
 documentation: https://github.com/halo-sigs/plugin-katex/blob/07c18d120c43dd680390aebe112bd7c6a9565278/README.md
 releaseHistory: https://github.com/halo-sigs/plugin-katex/releases
 releaseNotes: https://github.com/halo-sigs/plugin-katex/releases/tag/v3.0.0
-lastChecked: 2026-12-08
+lastChecked: 2026-12-25
 contractReference: references/contract.md
 latestRequiresHalo: >=2.22.2
 requiresHalo: >=2.22.2
@@ -25,7 +25,7 @@ pluginIdEvidence: https://github.com/halo-sigs/plugin-katex/blob/07c18d120c43dd6
 sourceSchemaVersion: 2
 latestVersion: 3.0.0
 knowledgeRevision: 2026-12-12.1
-contentReviewedAt: 2026-12-08
+contentReviewedAt: 2026-12-25
 reviewScope: fixed manifest, release notes and theme-facing source; no runtime tests
 applicability: exact-baseline-only
 
