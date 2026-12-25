@@ -13,6 +13,60 @@ NON_PLUGIN_SKILLS = {
     'halo-plugin-dev',
     'halo-plugin-skill-creator',
 }
+CORE_SKILL = 'halo-core-adaptation-contract'
+URL_RE = re.compile(r'https?://\S+')
+SURFACE_EVIDENCE_PATTERNS = {
+    'route': re.compile(r"(?:路由|\broutes?\b|(?:^|[\s`\"'(])/[a-z][a-z0-9_{}.*-]*(?:/[a-z0-9_{}.*-]+)*)", re.I | re.M),
+    'template': re.compile(r'(?:模板|\btemplates?\b|\.html\b|thymeleaf|\bth:)', re.I),
+    'fragment': re.compile(r'(?:片段|\bfragments?\b|th:fragment|th:replace|th:insert)', re.I),
+    'finder': re.compile(r'(?:\bfinder\b|[a-z]+Finder\.)', re.I),
+    'rest-api': re.compile(r'(?:\brest\b|/apis?/[a-z0-9._-]+|/v1alpha\d/|/proxy/|\b(?:GET|POST|PUT|DELETE|PATCH)\s+/|\bendpoints?\b|接口)', re.I),
+    'js-api': re.compile(r'(?:\bjs[- ]?api\b|window\.[a-zA-Z_$]|globalThis\.|\bJavaScript\b|\bSDK\b|脚本|全局|CustomEvent|dispatchEvent|方法|调用)', re.I),
+    'css-vars': re.compile(r'(?:(?<![-<!])--[a-z][a-z0-9-]+|css\s*变量|\bcss-vars?\b|自定义属性|样式变量)', re.I),
+    'color-scheme': re.compile(r'(?:color-scheme|暗色|深色|浅色|明暗|夜间|暗黑|dark\s*mode|prefers-color-scheme|主题色)', re.I),
+    'script-injection': re.compile(r'(?:注入|TemplateHeadProcessor|<script|\.js\b|自定义元素|<[a-z]+-[a-z-]+|web\s*component|pjax|swup|script-injection|assets/static|静态资源)', re.I),
+    'head-injection': re.compile(r'(?:注入|TemplateHeadProcessor|<head|<meta|<link|<script|head-injection|静态资源)', re.I),
+    'availability-guard': re.compile(r'(?:pluginFinder\.available|可用性|未安装|未启用|停用|判空|降级|回退|守卫|availability-guard|可选插件)', re.I),
+    'permission': re.compile(r'(?:权限|鉴权|授权|登录|角色|会员|付费|加密|密码|受限|\bpermissions?\b|\brbac\b|access)', re.I),
+    'application-form': re.compile(r'(?:表单|申请|提交|\bform\b|submit)', re.I),
+    'auth-flow': re.compile(r'(?:认证|登录|注册|鉴权|凭证|\bauth\b|\blogin\b|\boauth\b|\bpasskey\b|\bwebauthn\b|\bldap\b)', re.I),
+    'login-template': re.compile(r'(?:登录|login\.html|gateway_fragments|\.halo-form|登录模板|登录页)', re.I),
+    'code-dom': re.compile(r'(?:代码块|<pre|<code|shiki-code|highlight|hljs|语法高亮)', re.I),
+    'dom-selector': re.compile(r'(?:选择器|\bselector\b|\bdom\b|data-[a-z-]+|容器|节点|元素)', re.I),
+    'permalink': re.compile(r'(?:permalink|固定链接|锚点|#comment)', re.I),
+    'plugin-sdk': re.compile(r'(?:\bsdk\b|扩展点|\bextension\b|\bmaven\b|\bgradle\b|\bspi\b|plugin-sdk)', re.I),
+    'reading-progress': re.compile(r'(?:阅读进度|reading[- ]?progress|滚动|scroll)', re.I),
+    'rss-feed': re.compile(r'(?:\brss\b|\batom\b|\bfeed\b|\.xml\b|订阅)', re.I),
+    'rss-finder': re.compile(r'(?:\brss\b|\bfeed\b|\bfinder\b|订阅)', re.I),
+    'sitemap': re.compile(r'(?:sitemap|\.xml\b|站点地图)', re.I),
+    'settings': re.compile(r'(?:设置|\bsettings?\b|配置项|\bconfig\b)', re.I),
+    'widget': re.compile(r'(?:\bwidget\b|小组件|挂件|组件)', re.I),
+    'template-tag': re.compile(r'(?:<halo:|自定义标签|template-tag|comment-widget)', re.I),
+    'websocket': re.compile(r'(?:websocket|\bws://|\bwss://|长连接)', re.I),
+}
+
+
+def _contract_covers_surface(surface: str, stripped_contract: str) -> bool:
+    pat = SURFACE_EVIDENCE_PATTERNS.get(surface)
+    if pat is not None:
+        return bool(pat.search(stripped_contract))
+    low = stripped_contract.lower()
+    if surface in low or surface.replace('-', ' ') in low:
+        return True
+    parts = [p for p in surface.split('-') if len(p) >= 3]
+    return bool(parts) and all(p in low for p in parts)
+
+
+def _is_repo_layout(root: Path) -> bool:
+    resolved_root = root.resolve()
+    repo_dir = resolved_root.parent
+    has_repo_markers = (
+        (repo_dir / '.github').is_dir()
+        or (repo_dir / 'CONTRIBUTING.md').is_file()
+        or (repo_dir / 'LICENSE').is_file()
+        or (repo_dir / 'README.md').exists()
+    )
+    return resolved_root.name == 'skills' and has_repo_markers
 
 
 def fields(path, errors):
@@ -163,14 +217,7 @@ def check_readme_table(root, records, errors):
     resolved_root = root.resolve()
     repo_dir = resolved_root.parent
     readme_path = repo_dir / 'README.md'
-    has_repo_markers = (
-        (repo_dir / '.github').is_dir()
-        or (repo_dir / 'CONTRIBUTING.md').is_file()
-        or (repo_dir / 'LICENSE').is_file()
-        or readme_path.exists()
-    )
-    is_repo_layout = resolved_root.name == 'skills' and has_repo_markers
-    if not is_repo_layout:
+    if not _is_repo_layout(root):
         return
     if not readme_path.is_file():
         errors.append('README.md: missing required repository README.md')
@@ -258,7 +305,7 @@ def revision_errors(root, base):
         ref = git('rev-parse', '--verify', base + '^{commit}').strip()
         paths = git('diff', '--name-only', '--no-renames', ref, '--', 'skills/').splitlines()
         changes = {path.split('/')[1] for path in paths
-                   if re.fullmatch(r'skills/halo-plugin-[\w-]+/(SOURCE|references/contract)\.md', path)}
+                   if re.fullmatch(r'skills/(?:halo-plugin-[\w-]+|halo-core-adaptation-contract)/(SOURCE|references/contract)\.md', path)}
         for skill in sorted(changes - NON_PLUGIN_SKILLS):
             src = root / skill / 'SOURCE.md'
             rel = f'skills/{skill}/SOURCE.md'
@@ -279,6 +326,100 @@ def revision_errors(root, base):
     except (OSError, UnicodeError, subprocess.SubprocessError) as exc:
         errors.append(f'cannot check knowledgeRevision against {base}: {exc}')
     return errors
+
+
+def check_core_contract(root, errors, warnings, stale_notices):
+    """Validate skills/halo-core-adaptation-contract when present or in repository layout."""
+    base = root / CORE_SKILL
+    if not base.is_dir():
+        if _is_repo_layout(root):
+            errors.append(f'{CORE_SKILL}: missing required core contract skill directory')
+        return None
+    if not (base / 'SKILL.md').is_file():
+        errors.append(f'{CORE_SKILL}: missing SKILL.md')
+    d = fields(base / 'SOURCE.md', errors)
+    required = ['product', 'edition', 'version', 'latestVersion', 'sourceKind', 'lifecycle',
+                'policy', 'auditScope', 'upstream', 'documentation', 'requirementsEvidence',
+                'contractReference', 'lastChecked', 'contentReviewedAt', 'knowledgeRevision',
+                'reviewScope']
+    for key in required:
+        if not d.get(key):
+            errors.append(f'{CORE_SKILL}: missing {key}')
+    if d.get('policy') != 'report-only' or d.get('auditScope') != 'halo-core' or d.get('lifecycle') != 'active':
+        errors.append(f'{CORE_SKILL}: unexpected source maintenance policy/scope/lifecycle')
+    for key in ['version', 'latestVersion']:
+        if not re.fullmatch(r'\d+\.\d+\.\d+', d.get(key, '')):
+            errors.append(f'{CORE_SKILL}: {key} is not an exact stable release')
+    if d.get('version') != d.get('latestVersion'):
+        warnings.append(f'{CORE_SKILL}: core baseline differs from observed latest; inspect release evidence')
+    for key in ['lastChecked', 'contentReviewedAt']:
+        try:
+            day = dt.date.fromisoformat(d.get(key, ''))
+            age = (dt.datetime.now(dt.timezone.utc).date() - day).days
+            if age > 14:
+                stale_notices.append(f'{CORE_SKILL}: {key} is {age} days old; not proof of version drift')
+        except ValueError:
+            errors.append(f'{CORE_SKILL}: invalid {key}')
+    if not revision_number(d.get('knowledgeRevision', '')):
+        errors.append(f'{CORE_SKILL}: invalid knowledgeRevision')
+    for key in ['upstream', 'documentation', 'requirementsEvidence']:
+        if not d.get(key, '').startswith('https://'):
+            errors.append(f'{CORE_SKILL}: {key} lacks an HTTPS evidence URL')
+    for opt_url in ['officialReleasePage', 'releaseNotes', 'releaseUrl', 'apiChangelog', 'commerceDocumentation']:
+        if d.get(opt_url) and not d[opt_url].startswith('https://'):
+            errors.append(f'{CORE_SKILL}: {opt_url} lacks an HTTPS evidence URL')
+    if d.get('sourceKind') == 'github':
+        if not GITHUB_UPSTREAM_REPO_RE.fullmatch(d.get('upstream', '').strip()):
+            errors.append(f'{CORE_SKILL}: github sourceKind requires `https://github.com/<owner>/<repo>` upstream')
+        if not re.fullmatch(r'[0-9a-f]{40}', d.get('sourceCommit', '')):
+            errors.append(f'{CORE_SKILL}: invalid sourceCommit')
+        if d.get('sourceRef', '').removeprefix('v') != d.get('version'):
+            errors.append(f'{CORE_SKILL}: sourceRef differs from baseline')
+    for opt_ref in ['officialToolsGuide', 'sourceDeltaReference']:
+        if d.get(opt_ref):
+            local_ref(base, d[opt_ref], errors)
+    contract_path = local_ref(base, d.get('contractReference', 'references/contract.md'), errors)
+    if contract_path is not None:
+        try:
+            c = contract_path.read_text(encoding='utf-8')
+        except (OSError, UnicodeError) as exc:
+            errors.append(f'{CORE_SKILL}: unreadable contract: {exc}')
+            c = ''
+        if d.get('version') and f'`{d.get("version")}`' not in c:
+            errors.append(f'{CORE_SKILL}: contract baseline differs from SOURCE.md')
+        if 'TODO:' in c:
+            errors.append(f'{CORE_SKILL}: contract contains unfinished TODO placeholder')
+    history_targets = []
+    if d.get('historyReference') and d['historyReference'] != 'none':
+        href_main = local_ref(base, d['historyReference'], errors)
+        if href_main is not None:
+            history_targets.append(href_main)
+    hist_root = base / 'references/history'
+    if hist_root.is_dir():
+        for hdir in sorted(p for p in hist_root.iterdir() if p.is_dir()):
+            href = local_ref(base, f'references/history/{hdir.name}/contract.md', errors)
+            if href is not None and href not in history_targets:
+                history_targets.append(href)
+    for history in history_targets:
+        h_src = local_ref(base, history.parent.relative_to(base.resolve()) / 'SOURCE.md', errors)
+        if h_src is None:
+            continue
+        h = fields(h_src, errors)
+        if h.get('version') != history.parent.name:
+            errors.append(f'{CORE_SKILL}: historical folder/version mismatch')
+        if h.get('version') == d.get('version'):
+            errors.append(f'{CORE_SKILL}: history duplicates current version')
+        if h.get('contractReference') != 'contract.md':
+            errors.append(f'{CORE_SKILL}: historical source does not resolve its contract')
+    return {
+        'skill': CORE_SKILL,
+        'product': d.get('product'),
+        'edition': d.get('edition'),
+        'documentationBaseline': d.get('version'),
+        'observedLatest': d.get('latestVersion'),
+        'checkedAt': d.get('lastChecked'),
+        'knowledgeRevision': d.get('knowledgeRevision'),
+    }
 
 
 def inspect(root, diff_base=''):
@@ -369,6 +510,11 @@ def inspect(root, diff_base=''):
                 errors.append(f'{name}: contract plugin ID differs from SOURCE.md')
             if 'TODO:' in c:
                 errors.append(f'{name}: contract contains unfinished TODO placeholder')
+            if c and raw_surfaces:
+                stripped_c = URL_RE.sub('', c)
+                uncovered = [s for s in raw_surfaces if not _contract_covers_surface(s, stripped_c)]
+                if uncovered:
+                    errors.append(f'{name}: contract does not cover declared surface(s): {", ".join(uncovered)}')
         history_targets = []
         if d.get('historyReference'):
             href_main = local_ref(base, d['historyReference'], errors)
@@ -400,12 +546,16 @@ def inspect(root, diff_base=''):
                         'observedLatest': d.get('latestVersion'), 'checkedAt': d.get('lastChecked'),
                         'knowledgeRevision': d.get('knowledgeRevision'), 'requiresHalo': d.get('requiresHalo'),
                         'surfaces': raw_surfaces})
+    core_record = check_core_contract(root, errors, warnings, stale_notices)
     check_readme_table(root, records, errors)
     if diff_base:
         errors.extend(revision_errors(root.resolve(), diff_base))
-    return {'status': 'blocked' if errors else 'warning' if warnings else 'passed',
-            'scope': 'offline source/index/contract consistency only; upstream freshness and runtime untested',
-            'errors': errors, 'warnings': warnings, 'staleNotices': stale_notices, 'records': records}
+    result = {'status': 'blocked' if errors else 'warning' if warnings else 'passed',
+              'scope': 'offline source/index/contract consistency only; upstream freshness and runtime untested',
+              'errors': errors, 'warnings': warnings, 'staleNotices': stale_notices, 'records': records}
+    if core_record is not None:
+        result['coreRecord'] = core_record
+    return result
 
 
 def main():

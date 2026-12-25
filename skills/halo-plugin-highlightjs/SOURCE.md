@@ -16,7 +16,7 @@ sourceCommit: ccfa480d6da12b36736f349d16f278488bfe47f8
 documentation: https://github.com/halo-sigs/plugin-highlightjs/blob/ccfa480d6da12b36736f349d16f278488bfe47f8/README.md
 releaseHistory: https://github.com/halo-sigs/plugin-highlightjs/releases
 releaseNotes: https://github.com/halo-sigs/plugin-highlightjs/releases/tag/v1.4.0
-lastChecked: 2026-12-08
+lastChecked: 2026-12-25
 contractReference: references/contract.md
 latestRequiresHalo: >=2.27.0
 requiresHalo: >=2.27.0
@@ -25,7 +25,7 @@ pluginIdEvidence: https://github.com/halo-sigs/plugin-highlightjs/blob/ccfa480d6
 sourceSchemaVersion: 2
 latestVersion: 1.4.0
 knowledgeRevision: 2026-12-08.1
-contentReviewedAt: 2026-12-08
+contentReviewedAt: 2026-12-25
 reviewScope: fixed manifest, release notes and theme-facing source; no runtime tests
 applicability: exact-baseline-only
 

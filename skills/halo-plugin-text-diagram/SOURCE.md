@@ -16,7 +16,7 @@ sourceCommit: cf6f63354bf1a8b9e49b12ed1bf8772bcfcfd0e9
 documentation: https://github.com/halo-sigs/plugin-text-diagram/blob/cf6f63354bf1a8b9e49b12ed1bf8772bcfcfd0e9/README.md
 releaseHistory: https://github.com/halo-sigs/plugin-text-diagram/releases
 releaseNotes: https://github.com/halo-sigs/plugin-text-diagram/releases/tag/v1.5.2
-lastChecked: 2026-12-08
+lastChecked: 2026-12-25
 contractReference: references/contract.md
 latestRequiresHalo: >=2.11.0
 requiresHalo: >=2.11.0
@@ -24,8 +24,8 @@ requirementsEvidence: https://github.com/halo-sigs/plugin-text-diagram/blob/cf6f
 pluginIdEvidence: https://github.com/halo-sigs/plugin-text-diagram/blob/cf6f63354bf1a8b9e49b12ed1bf8772bcfcfd0e9/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.5.2
-knowledgeRevision: 2026-12-08.1
-contentReviewedAt: 2026-12-08
+knowledgeRevision: 2026-12-25.1
+contentReviewedAt: 2026-12-25
 reviewScope: fixed manifest, release notes and theme-facing source; no runtime tests
 applicability: exact-baseline-only
 

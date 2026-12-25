@@ -36,7 +36,9 @@ description: "Halo 主题与插件兼容契约管理：匹配 Halo 核心、已�
 
 修改矩阵或写入印章前阅读 [matrix-schema.md](references/matrix-schema.md)。**新建或更新主题中与插件相关的开发源码时**，自动在模板（`<!--/* @halo-contract plugin=<PluginId> surface=<s1,s2> contract=<X.Y.Z> */-->`）和样式／脚本源码（`/* @halo-contract ... */`）写入精确采用基线 `X.Y.Z`，并与主题矩阵的 `Contract version` 保持一致。
 
-构建成功不等于浏览器／API 实测，源码审查不能推进 `testedVersion`。核心升级、最低版本决策或最终验收请参阅 [compatibility-acceptance.md](references/compatibility-acceptance.md)；Halo 2.26 → 2.27 核心与插件变化参阅 [halo-2.27-source-delta.md](references/halo-2.27-source-delta.md)。
+构建成功不等于浏览器／API 实测，源码审查不能推进 `testedVersion`。核心升级、最低版本决策或最终验收请参阅 [compatibility-acceptance.md](references/compatibility-acceptance.md)；Halo 2.26 → 2.27 核心与插件变化参阅 [halo-2.27-source-delta.md](references/halo-2.27-source-delta.md)，Halo 2.27 → 2.28.1 增量变化（设置数组 DOM 变更、注册页 `agreementPages` 与 ALTCHA 3.2.3、`@halo-dev/ui-plugin-bundler-kit 2.28.0` 及 `site.darkLogo`）参阅 [halo-2.28-source-delta.md](../halo-core-adaptation-contract/references/halo-2.28-source-delta.md)。
+
+**Halo Commerce Edition（2.28.1）店面契约入口**：商城版前台（商品目录／详情、Finder、预设购物组件、购物车／结算／支付与订单路由）属于商业发行能力而非普通博客插件；涉及商城主题适配时，按官方 [Halo 商城主题开发文档](https://docs.halo.run/developer-guide/shop/theme/) 与专用商城主题适配契约技能（`halo-theme-commerce-contract`）独立核对，并在目标主题矩阵中作为独立组件章节记录，不添加虚构插件 ID。
 
 ## 3. 输出要求
 

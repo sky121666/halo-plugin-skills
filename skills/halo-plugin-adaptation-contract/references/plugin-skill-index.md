@@ -12,25 +12,33 @@
 | `PluginCommentWidget` | [halo-plugin-comment-widget](../../halo-plugin-comment-widget/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-comment-widget/blob/daa4fcfd11b518c27c59bb30dea9cac00da452da/dev/theme-integration.md) |
 | `PluginContactForm` | [halo-plugin-contact-form](../../halo-plugin-contact-form/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-contact-form) · [2.1.3 发行说明](https://www.halo.run/store/apps/app-gSebd/releases/app-release-rhyvw8ec) |
 | `plugin-docsme` | [halo-plugin-docsme](../../halo-plugin-docsme/SOURCE.md) | [主文档](https://www.halo.run/docs/docsme/develop/theme) · [1.11.0 发行说明](https://www.halo.run/store/apps/app-yffxw/releases/app-release-yq4ynxs5) |
+| `dishes` | [halo-plugin-dishes](../../halo-plugin-dishes/SOURCE.md) | [主文档](https://github.com/Avrinbai/halo-plugin-dishes/blob/9640471e5f05ebd1f80f2d338b02a251e21d42d5/README.md) |
 | `plugin-douban` | [halo-plugin-douban](../../halo-plugin-douban/SOURCE.md) | [主文档](https://github.com/chengzhongxue/plugin-douban/blob/a147403228d562e667d56abe4b496200990858e1/src/main/java/la/moony/douban/finders/DoubanFinder.java) |
-| `editor-hyperlink-card` | [halo-plugin-editor-hyperlink-card](../../halo-plugin-editor-hyperlink-card/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-editor-hyperlink-card/blob/dbec29e91fb22863b6baee03db8ae5509eded8e0/README.md) |
+| `editor-hyperlink-card` | [halo-plugin-editor-hyperlink-card](../../halo-plugin-editor-hyperlink-card/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-editor-hyperlink-card/blob/d3b99d4d672a3ee9445e710920d623076b68edf0/README.md) |
 | `equipment` | [halo-plugin-equipment](../../halo-plugin-equipment/SOURCE.md) | [主文档](https://github.com/chengzhongxue/plugin-equipment/blob/cd2043cc3c7d299ca78e3021ee78a87a00d1fdd9/src/main/java/com/kunkunyu/equipment/EquipmentRouter.java) |
 | `PluginFeed` | [halo-plugin-feed](../../halo-plugin-feed/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-feed/blob/24131f1bc7d1c6bffcdf2a192127af886d0ac0bb/README.md) |
 | `plugin-friends` | [halo-plugin-friends](../../halo-plugin-friends/SOURCE.md) | [主文档](https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
 | `PluginHighlightJS` | [halo-plugin-highlightjs](../../halo-plugin-highlightjs/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-highlightjs/blob/ccfa480d6da12b36736f349d16f278488bfe47f8/README.md) |
 | `plugin-katex` | [halo-plugin-katex](../../halo-plugin-katex/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-katex/blob/07c18d120c43dd680390aebe112bd7c6a9565278/README.md) |
+| `plugin-ldap-login` | [halo-plugin-ldap-login](../../halo-plugin-ldap-login/SOURCE.md) | [主文档](https://www.halo.run/store/apps/app-vrSqF) · [1.3.0 发行说明](https://www.halo.run/store/apps/app-vrSqF/releases/app-release-wf3uzfck) |
 | `PluginLightGallery` | [halo-plugin-lightgallery](../../halo-plugin-lightgallery/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-lightgallery/blob/d0fb02e0b78124bf3ddacf2f5958f34b3966c879/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
 | `link-submit` | [halo-plugin-link-submit](../../halo-plugin-link-submit/SOURCE.md) | [主文档](https://github.com/chengzhongxue/link-submit/blob/3a630b91323dbe0a4d3cd96802f6705c178df232/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
 | `PluginLinks` | [halo-plugin-links](../../halo-plugin-links/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-links/blob/047c226b926cba032a83e05103e72faaa3e3ea6d/dev/theme-api.md) |
+| `PluginLive2d` | [halo-plugin-live2d](../../halo-plugin-live2d/SOURCE.md) | [主文档](https://github.com/LIlGG/plugin-live2d/blob/0d76ce917abcdc26592cc1d09acf288b23cca11a/README.md) |
 | `lottery` | [halo-plugin-lottery](../../halo-plugin-lottery/SOURCE.md) | [主文档](https://github.com/acanyo/plugin-lottery/blob/1ee85d8430b7631189f333f2e367e59effae422d/README.md) |
+| `maintenance` | [halo-plugin-maintenance](../../halo-plugin-maintenance/SOURCE.md) | [主文档](https://github.com/chengzhongxue/plugin-maintenance/blob/38ceb3af4ff07348c075f555490074ded2f43cd8/README.md) |
 | `PluginMoments` | [halo-plugin-moments](../../halo-plugin-moments/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-moments/blob/0f631c3f6ab9526c656b4210cb00014ff41bf9c6/dev/theme-api.md) |
 | `plugin-ncm` | [halo-plugin-ncm](../../halo-plugin-ncm/SOURCE.md) | [主文档](https://github.com/sky121666/halo-plugin-ncm/blob/f390f0e09fe73a92f452baf660da78cfa802b31e/docs/%E5%BC%80%E5%8F%91%E4%B8%8E%E6%8E%A5%E5%8F%A3.md) |
+| `plugin-oauth2` | [halo-plugin-oauth2](../../halo-plugin-oauth2/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-oauth2/blob/4e3443f2bf0711ea55a79f3327c9a0b173231a96/README.md) |
 | `online` | [halo-plugin-online](../../halo-plugin-online/SOURCE.md) | [主文档](https://github.com/Zyx-2012/plugin-online/blob/b8e9a1721716b7154280eb50199305e5c8207f74/README.md#api) |
 | `PluginPhotos` | [halo-plugin-photos](../../halo-plugin-photos/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-photos/blob/64e3b2faf38e265e52666d76b96452254dbfa5a0/dev/theme-api.md) |
 | `restricted-reading` | [halo-plugin-restricted-reading](../../halo-plugin-restricted-reading/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-restricted-reading) |
+| `schedule-calendar` | [halo-plugin-schedule-calendar](../../halo-plugin-schedule-calendar/SOURCE.md) | [主文档](https://github.com/hyrchen/halo-plugin-schedule-calendar/blob/b0c16eea53fd852cc1da20a11ae17b9775491f74/README.md) |
 | `PluginSearchWidget` | [halo-plugin-search-widget](../../halo-plugin-search-widget/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-search-widget/blob/064ffbd7f0bdb6142c7e8cb66b6fd5e2e9749fe2/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
 | `seo-tools` | [halo-plugin-seo-tools](../../halo-plugin-seo-tools/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-seo-tools) · [1.12.0 发行说明](https://www.halo.run/store/apps/app-FNGbT/releases/app-release-63iqzv7w) |
 | `shiki` | [halo-plugin-shiki](../../halo-plugin-shiki/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-shiki/blob/e55db72bf60c97338c97704dcf704cb4200f116f/README.md) |
+| `PluginSitemap` | [halo-plugin-sitemap](../../halo-plugin-sitemap/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-sitemap/blob/0d2a67e6f61a5c98a8dbae19af544481c3ab40c0/docs/developer.md) |
+| `plugin-social-login` | [halo-plugin-social-login](../../halo-plugin-social-login/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-social-login) · [1.7.0 发行说明](https://www.halo.run/store/apps/app-IXZkJ/releases/app-release-dbseugob) |
 | `steam` | [halo-plugin-steam](../../halo-plugin-steam/SOURCE.md) | [主文档](https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/docs/usage-guide.md#%E4%B8%BB%E9%A2%98%E9%9B%86%E6%88%90) |
 | `steamview` | [halo-plugin-steamview](../../halo-plugin-steamview/SOURCE.md) | [主文档](https://www.halo.run/store/apps/app-hq8t1vfs) |
 | `text-diagram` | [halo-plugin-text-diagram](../../halo-plugin-text-diagram/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-text-diagram/blob/cf6f63354bf1a8b9e49b12ed1bf8772bcfcfd0e9/README.md) |
@@ -41,4 +49,4 @@
 
 ## 补充发行变化
 
-[2026-11 额外插件变化](additional-plugin-release-deltas-2026-11.md) 覆盖 `PluginBytemd`、`content-tools`、`data-studio`、`dishes`、`mcp-server`、`restricted-reading`、`seo-tools` 的指定版本区间。`restricted-reading` 和 `seo-tools` 的当前基线见上表各自的专属技能。历史说明不单独计数。
+[2026-11 额外插件变化](additional-plugin-release-deltas-2026-11.md) 覆盖 `PluginBytemd`、`content-tools`、`data-studio`、`dishes`、`mcp-server`、`restricted-reading`、`seo-tools` 的指定版本区间。`dishes`、`restricted-reading` 和 `seo-tools` 的当前基线见上表各自的专属技能。历史说明不单独计数。

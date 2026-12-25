@@ -21,8 +21,8 @@ requirementsEvidence: https://github.com/iLay1678/halo-plugin-auth-passkey/blob/
 pluginIdEvidence: https://github.com/iLay1678/halo-plugin-auth-passkey/blob/7f4acb5a9329bc3666dadad77c4f9ccfe8f24abf/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 2.0.0
-knowledgeRevision: 2026-12-18.1
-contentReviewedAt: 2026-12-18
+knowledgeRevision: 2026-12-25.1
+contentReviewedAt: 2026-12-25
 reviewScope: pinned manifest, release notes, login HTML injection, picker event bindings and WebAuthn request routes (source only, no runtime tests)
 applicability: exact-baseline-only
 latestRequiresHalo: >=2.26.0

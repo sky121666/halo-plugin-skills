@@ -15,7 +15,7 @@ sourceAvailability: official-docs-and-distribution
 documentation: https://www.halo.run/docs/ai-assistant
 releaseHistory: https://www.halo.run/store/apps/app-riNgb/releases
 releaseNotes: https://www.halo.run/store/apps/app-riNgb/releases/app-release-6orwsoce
-lastChecked: 2026-12-13
+lastChecked: 2026-12-25
 contractReference: references/contract.md
 latestRequiresHalo: >=2.26.0
 requiresHalo: >=2.26.0
@@ -23,9 +23,9 @@ requirementsEvidence: https://www.halo.run/store/apps/app-riNgb/releases/app-rel
 pluginIdEvidence: https://www.halo.run/apis/api.store.halo.run/v1alpha1/applications/app-riNgb
 sourceSchemaVersion: 2
 latestVersion: 3.1.0
-knowledgeRevision: 2026-12-13.1
-contentReviewedAt: 2026-12-13
-reviewScope: official release metadata and current documentation; no public fixed source or runtime tests
+knowledgeRevision: 2026-12-25.1
+contentReviewedAt: 2026-12-25
+reviewScope: official 3.1.0 release metadata, distribution/runtime observations (rag-ui, ai-summary-widget, --halo-asw-* vars, Halo 2.28.1 + ai-foundation 1.5.0 startup blocker) and current documentation without fixed public source
 applicability: exact-baseline-only
 
 `version` is the explanation baseline, not an installed version. Field meanings: [version model](../halo-plugin-adaptation-contract/references/version-model.md).

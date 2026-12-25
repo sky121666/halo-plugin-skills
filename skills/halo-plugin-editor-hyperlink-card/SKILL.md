@@ -16,6 +16,6 @@ description: "Halo 编辑器超链接卡片 (editor-hyperlink-card) 适配契约
 
 ## 插件专属边界
 
-- `HyperLinkHeadProcessor` 无条件向所有页面注入 `<hyperlink-card>` / `<hyperlink-inline-card>` Web Component 资产；源码 `var.css` 实际包含 11 个 `--halo-hyperlink-card-*` 变量（含 README 未列出的 `--halo-hyperlink-card-skeleton-color`）。
-- 内置暗黑选择器为 `.dark` / `.color-scheme-dark` / `[data-color-scheme="dark"]` 及 `auto` 媒体查询；`GET /apis/api.hyperlink.halo.run/v1alpha1/link-detail?url=...` 对匿名访客开放。
+- `HyperLinkHeadProcessor` 无条件向所有页面注入 `<hyperlink-card>` / `<hyperlink-inline-card>` Web Component 资产（`1.10.0` 要求 Halo `>=2.28.0`，新增独立 `custom-icon` 属性并对 `/link-detail?url=` 执行 `encodeURIComponent`）；源码 `var.css` 实际包含 11 个 `--halo-hyperlink-card-*` 变量（含 README 未列出的 `--halo-hyperlink-card-skeleton-color`）。
+- `1.10.0` 起内置暗黑规则包裹于 `@layer halo-plugins.editor-hyperlink-card`，选择器覆盖 `.dark` / `.color-scheme-dark` / `[data-color-scheme="dark"]` / `[data-theme="dark"]` 及 `auto` 媒体查询；`GET /apis/api.hyperlink.halo.run/v1alpha1/link-detail?url=...` 对匿名访客开放。
 - 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。

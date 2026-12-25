@@ -17,3 +17,4 @@ description: "核对 Halo 文章限制阅读 Pro 的正文分隔标记、受限�
 ## 插件专属边界
 
 - 服务端决定可见内容。列表、摘要、前端缓存和二次渲染都只能复用当前访问者获准读取的片段。
+- 局部导航离页时须清理挂在 `body` 下的 7 个 `content-restrict-*` 弹窗、加载与提示宿主；暗色模式适配须注意插件不识别 `html[data-color-scheme="dark"]`，需同步 `.color-scheme-dark` 类。

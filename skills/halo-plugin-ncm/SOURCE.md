@@ -25,8 +25,8 @@ requirementsEvidence: https://github.com/sky121666/halo-plugin-ncm/blob/f390f0e0
 pluginIdEvidence: https://github.com/sky121666/halo-plugin-ncm/blob/f390f0e09fe73a92f452baf660da78cfa802b31e/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.0.9
-knowledgeRevision: 2026-12-22.1
-contentReviewedAt: 2026-12-22
+knowledgeRevision: 2026-12-25.1
+contentReviewedAt: 2026-12-25
 reviewScope: static review of fixed manifest, v1.0.6..v1.0.9 releases and diff, Halo >=2.28.1 baseline, NetEase Cookie import and in-place rebind, Halo native binding-expiry notification, and frontstage/theme parity
 applicability: exact-baseline-only
 

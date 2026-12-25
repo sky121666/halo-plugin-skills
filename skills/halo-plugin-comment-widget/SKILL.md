@@ -17,4 +17,4 @@ description: "Halo 评论组件（PluginCommentWidget）插件契约：版本匹
 ## 插件专属边界
 
 - 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。
-- 插件不会自动在内容页插入评论区，主题必须显式挂载并保留评论开关判断。
+- 插件不会自动在内容页插入评论区，主题必须显式挂载并保留评论开关判断；Swup/PJAX 场景须注意原生初始化器依赖 `IntersectionObserver` 且忽略 `?comment-page=`，手动挂载 `<comment-widget>` 时须传齐 `{ group, kind, name, version: "v1alpha1" }`。
