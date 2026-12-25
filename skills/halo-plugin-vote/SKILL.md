@@ -17,3 +17,4 @@ description: "核对 Halo 投票插件 vote 的 vote-block 元素、详情请求
 ## 插件专属边界
 
 - 正文元素的 id 是投票标识，主题生成锚点时须保留。详情成功只证明读取正常，投票提交需单独验证。
+- 局部换页（Swup/PJAX）离页时，须清理挂在 `body` 下的全局宿主（`body > vote-user-modal` 与 `body > vote-toast-container`），避免跨页残留弹窗或提示。

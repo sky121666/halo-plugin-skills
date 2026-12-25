@@ -16,7 +16,7 @@ sourceCommit: 196a36de74da490436fec7e09edef65f47d6f4d2
 documentation: https://github.com/halo-sigs/plugin-umami/blob/196a36de74da490436fec7e09edef65f47d6f4d2/README.md
 releaseHistory: https://github.com/halo-sigs/plugin-umami/releases
 releaseNotes: https://github.com/halo-sigs/plugin-umami/releases/tag/v1.5.0
-lastChecked: 2026-12-08
+lastChecked: 2026-12-25
 contractReference: references/contract.md
 latestRequiresHalo: >=2.20.11
 requiresHalo: >=2.20.11
@@ -25,7 +25,7 @@ pluginIdEvidence: https://github.com/halo-sigs/plugin-umami/blob/196a36de74da490
 sourceSchemaVersion: 2
 latestVersion: 1.5.0
 knowledgeRevision: 2026-12-12.1
-contentReviewedAt: 2026-12-08
+contentReviewedAt: 2026-12-25
 reviewScope: fixed manifest, release notes and theme-facing source; no runtime tests
 applicability: exact-baseline-only
 

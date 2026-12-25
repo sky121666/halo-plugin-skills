@@ -17,5 +17,5 @@ description: "Halo 文本绘图 (text-diagram) 插件适配契约：Mermaid 正�
 ## 插件专属边界
 
 - 仅在文章正文 HTML **开头**前置 `mermaid.min.js` 与 `DOMContentLoaded` 内联脚本（无 `data-pjax`）；`extensions.yaml` 虽声明了 `DefaultSinglePageContentHandler`，但 `v1.5.2` 源码树中**不存在**该类，不可假定独立页自动生效。
-- `dark_class_selector` 与 `mermaid_selector` 直接拼入 JS 单引号字符串（禁止含 `'`），且暗黑模式仅在首次 `DOMContentLoaded` 时一次性判定。
+- `dark_class_selector` 与 `mermaid_selector` 直接拼入 JS 单引号字符串（禁止含 `'`），且暗黑模式仅在首次 `DOMContentLoaded` 时一次性判定；主题若需动态切换明暗重绘 Mermaid，须先用 `WeakMap` 缓存原始文本、移除 `data-processed` 并串行化 `mermaid.initialize` + `mermaid.run`。
 - 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。

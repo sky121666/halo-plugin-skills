@@ -1,4 +1,4 @@
-# editor-hyperlink-card 契约
+# editor-hyperlink-card 契约（1.9.2 历史快照）
 
 版本、来源和适用范围见 [SOURCE.md](SOURCE.md)。本记录是静态源码审查，不代表站点安装或主题实测。
 

@@ -1,6 +1,7 @@
 """Offline unit tests for automation upgrades: compare diff, update prep, auto-tag, community queue, and package bump."""
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -313,6 +314,58 @@ class DetectReleaseTagsTests(unittest.TestCase):
             self.assertEqual([], again['created'])
             self.assertTrue(all(c['alreadyExists'] for c in again['candidates']))
 
+    def test_include_package_tag_creates_once_skips_existing_and_blocks_drift(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            self._git(repo, 'init')
+            self._git(repo, 'config', 'user.name', 'Tester')
+            self._git(repo, 'config', 'user.email', 'tester@example.org')
+            (repo / '.claude-plugin').mkdir()
+            (repo / '.codex-plugin').mkdir()
+            (repo / 'README.md').write_text('# demo\n', encoding='utf-8')
+            for rel, ver in (
+                ('.claude-plugin/plugin.json', '1.0.0'),
+                ('.codex-plugin/plugin.json', '1.0.0'),
+            ):
+                (repo / rel).write_text(json.dumps({'name': 'halo-plugin-skills', 'version': ver}) + '\n', encoding='utf-8')
+            self._git(repo, 'add', '.')
+            self._git(repo, 'commit', '-m', 'v1.0.0')
+            c1 = self._git(repo, 'rev-parse', 'HEAD')
+
+            # 1. Initial release creates v1.0.0
+            first = tagger.detect_release_tags(repo, before='0' * 40, after=c1, apply=True, include_package_tag=True)
+            self.assertEqual(['v1.0.0'], first['created'])
+            self.assertEqual('package', first['candidates'][0]['kind'])
+
+            # 2. Doc-only commit with existing v1.0.0 silently skips
+            (repo / 'README.md').write_text('# demo updated\n', encoding='utf-8')
+            self._git(repo, 'add', '.')
+            self._git(repo, 'commit', '-m', 'docs only')
+            c2 = self._git(repo, 'rev-parse', 'HEAD')
+            noop = tagger.detect_release_tags(repo, before=c1, after=c2, apply=True, include_package_tag=True)
+            self.assertEqual([], noop['candidates'])
+            self.assertEqual([], noop['created'])
+
+            # 3. Version bump to 1.1.0 creates v1.1.0 once, second run skips existing
+            for rel in ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json'):
+                (repo / rel).write_text(json.dumps({'name': 'halo-plugin-skills', 'version': '1.1.0'}) + '\n', encoding='utf-8')
+            self._git(repo, 'add', '.')
+            self._git(repo, 'commit', '-m', 'bump 1.1.0')
+            c3 = self._git(repo, 'rev-parse', 'HEAD')
+            bumped = tagger.detect_release_tags(repo, before=c2, after=c3, apply=True, include_package_tag=True)
+            self.assertEqual(['v1.1.0'], bumped['created'])
+            again = tagger.detect_release_tags(repo, before=c2, after=c3, apply=True, include_package_tag=True)
+            self.assertEqual([], again['created'])
+            self.assertTrue(again['candidates'][0]['alreadyExists'])
+
+            # 4. Manifest version drift blocks with ValueError
+            (repo / '.codex-plugin/plugin.json').write_text(json.dumps({'name': 'halo-plugin-skills', 'version': '1.2.0'}) + '\n', encoding='utf-8')
+            self._git(repo, 'add', '.')
+            self._git(repo, 'commit', '-m', 'drifted manifests')
+            c4 = self._git(repo, 'rev-parse', 'HEAD')
+            with self.assertRaises(ValueError):
+                tagger.detect_release_tags(repo, before=c3, after=c4, apply=False, include_package_tag=True)
+
 
 class CommunityQueueAndPackageVersionTests(unittest.TestCase):
     def test_infer_repo_and_classify_community_queue(self):
@@ -355,7 +408,8 @@ class CommunityQueueAndPackageVersionTests(unittest.TestCase):
             shutil.copytree(REPO_ROOT / '.claude-plugin', root / '.claude-plugin')
             shutil.copytree(REPO_ROOT / '.codex-plugin', root / '.codex-plugin')
 
-            dry = bumper.update_package_versions(root, '1.0.2', dry_run=True)
+            next_patch = bumper.compute_next_version(check_now['currentVersion'], 'patch')
+            dry = bumper.update_package_versions(root, next_patch, dry_run=True)
             self.assertEqual('dry-run', dry['status'])
             self.assertEqual(check_now['currentVersion'], bumper.inspect_package_versions(root)['currentVersion'])
 
@@ -367,6 +421,73 @@ class CommunityQueueAndPackageVersionTests(unittest.TestCase):
             # Ensure updated manifests satisfy security-and-quality-audit manifest checks
             report = audit.audit_repo(root)
             self.assertEqual([], report['errors'])
+
+    def test_package_version_syncs_root_plugin_json_when_present(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(REPO_ROOT / '.claude-plugin', root / '.claude-plugin')
+            shutil.copytree(REPO_ROOT / '.codex-plugin', root / '.codex-plugin')
+            cur = bumper.inspect_package_versions(root)['currentVersion']
+            (root / 'plugin.json').write_text(
+                json.dumps({'name': 'halo-plugin-skills', 'version': '0.9.0'}, indent=2) + '\n',
+                encoding='utf-8',
+            )
+            drifted = bumper.inspect_package_versions(root)
+            self.assertFalse(drifted['consistent'])
+            self.assertIn('plugin.json#version', drifted['slots'])
+
+            (root / 'plugin.json').write_text(
+                json.dumps({'name': 'halo-plugin-skills', 'version': cur}, indent=2) + '\n',
+                encoding='utf-8',
+            )
+            self.assertTrue(bumper.inspect_package_versions(root)['consistent'])
+
+            next_patch = bumper.compute_next_version(cur, 'patch')
+            res = bumper.update_package_versions(root, next_patch)
+            self.assertIn('plugin.json', res['updatedFiles'])
+            self.assertIn('plugin.json', res['suggestedCommands'][0])
+            self.assertEqual(next_patch, json.loads((root / 'plugin.json').read_text(encoding='utf-8'))['version'])
+            self.assertTrue(bumper.inspect_package_versions(root)['consistent'])
+
+    def test_contract_checker_validates_core_contract_and_surface_coverage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            shutil.copytree(REPO_ROOT / 'skills/halo-plugin-adaptation-contract', tmp_root / 'skills/halo-plugin-adaptation-contract')
+            shutil.copytree(REPO_ROOT / 'skills/halo-core-adaptation-contract', tmp_root / 'skills/halo-core-adaptation-contract')
+            shutil.copytree(REPO_ROOT / 'skills/halo-plugin-photos', tmp_root / 'skills/halo-plugin-photos')
+            # Minimal index pointing only to photos
+            idx = tmp_root / 'skills/halo-plugin-adaptation-contract/references/plugin-skill-index.md'
+            idx.write_text('| `PluginPhotos` | [halo-plugin-photos](../../halo-plugin-photos/SOURCE.md) |\n', encoding='utf-8')
+            router_src = tmp_root / 'skills/halo-plugin-adaptation-contract/SOURCE.md'
+            router_src.write_text(
+                re.sub(r'^activeSkillCount:.*$', 'activeSkillCount: 1', router_src.read_text(encoding='utf-8'), flags=re.M),
+                encoding='utf-8',
+            )
+
+            ok = checker.inspect(tmp_root / 'skills')
+            self.assertEqual([], ok['errors'])
+            self.assertEqual('2.28.1', ok['coreRecord']['documentationBaseline'])
+
+            # Missing core sourceDeltaReference is blocked
+            (tmp_root / 'skills/halo-core-adaptation-contract/references/halo-2.28-source-delta.md').unlink()
+            bad_core = checker.inspect(tmp_root / 'skills')
+            self.assertTrue(any('missing reference: references/halo-2.28-source-delta.md' in e for e in bad_core['errors']))
+            shutil.copy2(
+                REPO_ROOT / 'skills/halo-core-adaptation-contract/references/halo-2.28-source-delta.md',
+                tmp_root / 'skills/halo-core-adaptation-contract/references/halo-2.28-source-delta.md',
+            )
+
+            # Declaring an undocumented surface in SOURCE.md is blocked
+            photos_src = tmp_root / 'skills/halo-plugin-photos/SOURCE.md'
+            photos_src.write_text(
+                photos_src.read_text(encoding='utf-8').replace(
+                    'surfaces: route, template, finder, rest-api',
+                    'surfaces: route, template, finder, rest-api, websocket',
+                ),
+                encoding='utf-8',
+            )
+            bad_surf = checker.inspect(tmp_root / 'skills')
+            self.assertTrue(any('contract does not cover declared surface(s): websocket' in e for e in bad_surf['errors']))
 
 
 class SyncQueueTests(unittest.TestCase):

@@ -75,14 +75,14 @@ halo-plugin-skills/
 │   ├── halo-plugin-adaptation-contract/ # 插件总路由、版本模型与契约一致性校验
 │   ├── halo-theme-plugin-contract/      # 主题兼容矩阵与 @halo-contract 印章扫描器
 │   ├── halo-plugin-skill-creator/       # 粘贴链接自动生成新插件技能的元技能
-│   └── halo-plugin-*/                   # 32 个已验证插件契约技能（静态核查，含 history/* 历史快照）
+│   └── halo-plugin-*/                   # 40 个已验证插件契约技能（静态核查，含 history/* 历史快照）
 ├── CONTRIBUTING.md
 └── LICENSE
 ```
 
 ---
 
-## 技能目录（36 个）
+## 技能目录（44 个）
 
 ### 核心、路由、生成与主题契约（4 个）
 
@@ -100,7 +100,7 @@ halo-plugin-skills/
 | `Halo`（community） | `skills/halo-core-adaptation-contract` | `2.28.1` | [Halo 版本发布页](https://releases.halo.run/) | 官方 Halo MCP/`@halo-dev/cli` 负责运行态站点操作，不提供核心服务升级命令；核心升级按部署方式执行并人工复核 |
 
 
-### 插件契约基线（32 个）
+### 插件契约基线（40 个）
 
 | Canonical Plugin ID | 技能目录 | 当前文档基线 | Halo 约束 | 适配切面 (`surfaces`) |
 | --- | --- | --- | --- | --- |
@@ -109,8 +109,9 @@ halo-plugin-skills/
 | `ai-page-builder` | `skills/halo-plugin-ai-page-builder` | `1.3.0` | `>=2.28.0` | `route, template, permission` |
 | `auth-passkey` | `skills/halo-plugin-auth-passkey` | `2.0.0` | `>=2.26.0` | `login-template, auth-flow, rest-api` |
 | `plugin-bilibili-bangumi` | `skills/halo-plugin-bilibili-bangumi` | `1.4.1` | `>=2.21.0` | `route, template, finder` |
-| `PluginCommentWidget` | `skills/halo-plugin-comment-widget` | `3.6.0` | `>=2.28.0` | `template-tag, css-vars, permalink, color-scheme` |
-| `PluginContactForm` | `skills/halo-plugin-contact-form` | `2.1.3` | `>=2.26.0` | `script-injection, rest-api, application-form` |
+| `PluginCommentWidget` | `skills/halo-plugin-comment-widget` | `3.6.0` | `>=2.28.0` | `template-tag, css-vars, permalink, color-scheme, script-injection` |
+| `PluginContactForm` | `skills/halo-plugin-contact-form` | `2.1.3` | `>=2.26.0` | `script-injection, rest-api, application-form, css-vars` |
+| `dishes` | `skills/halo-plugin-dishes` | `1.0.5` | `>=2.23.0` | `route, template, rest-api, permission` |
 | `plugin-docsme` | `skills/halo-plugin-docsme` | `1.11.0` | `>=2.28.0` | `route, template, fragment, finder, permission` |
 | `plugin-douban` | `skills/halo-plugin-douban` | `1.2.7` | `>=2.26.0` | `route, template, finder, rest-api` |
 | `editor-hyperlink-card` | `skills/halo-plugin-editor-hyperlink-card` | `1.10.0` | `>=2.28.0` | `script-injection, css-vars, color-scheme, rest-api` |
@@ -119,18 +120,25 @@ halo-plugin-skills/
 | `plugin-friends` | `skills/halo-plugin-friends` | `1.4.6` | `>=2.22.0` | `route, template, finder, rest-api, rss-feed` |
 | `PluginHighlightJS` | `skills/halo-plugin-highlightjs` | `1.4.0` | `>=2.27.0` | `code-dom, script-injection, color-scheme` |
 | `plugin-katex` | `skills/halo-plugin-katex` | `3.0.0` | `>=2.22.2` | `dom-selector, script-injection` |
+| `plugin-ldap-login` | `skills/halo-plugin-ldap-login` | `1.3.0` | `>=2.21.0` | `auth-flow` |
 | `PluginLightGallery` | `skills/halo-plugin-lightgallery` | `1.2.1` | `>=2.10.0` | `dom-selector, script-injection` |
 | `link-submit` | `skills/halo-plugin-link-submit` | `1.0.7` | `>=2.22.1` | `availability-guard, js-api, css-vars, rest-api` |
 | `PluginLinks` | `skills/halo-plugin-links` | `2.6.0` | `>=2.28.0` | `route, template, finder, rss-finder, rest-api, application-form` |
+| `PluginLive2d` | `skills/halo-plugin-live2d` | `2.2.0` | `>=2.25.0` | `script-injection, js-api, rest-api` |
 | `lottery` | `skills/halo-plugin-lottery` | `1.1.0` | `>=2.28.0` | `script-injection, css-vars, color-scheme, rest-api` |
+| `maintenance` | `skills/halo-plugin-maintenance` | `1.1.0` | `>=2.22.10` | `route, template` |
 | `PluginMoments` | `skills/halo-plugin-moments` | `1.19.0` | `>=2.26.0` | `route, template, finder, rest-api, rss-feed` |
 | `plugin-ncm` | `skills/halo-plugin-ncm` | `1.0.9` | `>=2.28.1` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
+| `plugin-oauth2` | `skills/halo-plugin-oauth2` | `1.7.2` | `>=2.20.0` | `login-template, auth-flow` |
 | `online` | `skills/halo-plugin-online` | `1.0.5` | `>=2.23.0` | `script-injection, websocket, rest-api, reading-progress` |
 | `PluginPhotos` | `skills/halo-plugin-photos` | `2.1.2` | `>=2.22.0` | `route, template, finder, rest-api` |
 | `restricted-reading` | `skills/halo-plugin-restricted-reading` | `1.9.4` | `>=2.26.0` | `script-injection, permission` |
+| `schedule-calendar` | `skills/halo-plugin-schedule-calendar` | `3.6.0` | `>=2.28.1` | `route, template, finder, availability-guard, rest-api` |
 | `PluginSearchWidget` | `skills/halo-plugin-search-widget` | `1.8.0` | `>=2.26.0` | `availability-guard, js-api, css-vars, color-scheme` |
 | `seo-tools` | `skills/halo-plugin-seo-tools` | `1.12.0` | `>=2.28.0` | `availability-guard, script-injection` |
 | `shiki` | `skills/halo-plugin-shiki` | `1.5.2` | `>=2.26.0` | `code-dom, script-injection, color-scheme` |
+| `PluginSitemap` | `skills/halo-plugin-sitemap` | `1.4.0` | `>=2.28.0` | `route, plugin-sdk` |
+| `plugin-social-login` | `skills/halo-plugin-social-login` | `1.7.0` | `>=2.23.0` | `login-template, auth-flow` |
 | `steam` | `skills/halo-plugin-steam` | `1.0.0` | `>=2.22.1` | `route, template, finder, rest-api` |
 | `steamview` | `skills/halo-plugin-steamview` | `1.2.0` | `>=2.27.0` | `route, template, availability-guard, css-vars, color-scheme, rest-api` |
 | `text-diagram` | `skills/halo-plugin-text-diagram` | `1.5.2` | `>=2.11.0` | `dom-selector, script-injection, color-scheme` |
@@ -259,9 +267,9 @@ python3 scripts/notify-upstream-changes.py --run --desktop --always
        - `github` 插件：核查 `releaseUrl`、`compareUrl`、`plugin.yaml`（`haloPluginId` 与 `requires`）及主题侧接口变更（路由、模板、Finder、CSS 变量、JS/REST API）。
        - `official-distribution` 插件（如 Halo 应用市场闭源发行，无 `compareUrl` 与 `sourceCommit`）：核查 `releaseUrl` 发版详情页、官方发行说明与文档页变化，并明确标注需人工复核的接口细节。
      - 将旧基线快照归档至 `skills/<skill>/references/history/<oldVer>/`（含 `SOURCE.md` 与 `contract.md`，历史 `SOURCE.md` 必须设置 `contractReference: contract.md` 且保留 `requiresHalo` / `requirementsEvidence`）。
-     - 更新顶层 `SOURCE.md`（通用字段：`version`、`latestVersion`、`requiresHalo`、`requirementsEvidence`、`releaseNotes`、`lastChecked`、`contentReviewedAt`、`knowledgeRevision`、`historyReference`；仅 `github` 插件同步 `sourceRef` 与 `sourceCommit`）、`references/contract.md`、`plugin-skill-index.md` 与 `README.md` 基线表。
+     - 更新顶层 `SOURCE.md`（通用字段：`version`、`latestVersion`、`requiresHalo`、`requirementsEvidence`、`releaseNotes`、`lastChecked`、`contentReviewedAt`、`knowledgeRevision`、`historyReference`；仅 `github` 插件同步 `sourceRef` 与 `sourceCommit`）、`references/contract.md`、`plugin-skill-index.md` 与 `README.md` 基线表；仅在确实产生版本更新并准备提 PR 时，顺手执行 `python3 scripts/bump-package-version.py --bump patch`（或 `minor`）递增整包版本。
      - 跑通全套 CI 门禁：`python3 scripts/repo-purity-check.py`、`python3 scripts/security-and-quality-audit.py --diff-base main`、`python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py --diff-base main`、`python3 scripts/bump-package-version.py --check`，以及全部 9 套离线单测（`scripts/test_repo_and_bot.py`、`scripts/test_check_upstream_releases.py`、`scripts/test_notify_upstream_changes.py`、`scripts/test_security_and_quality_audit.py`、`scripts/test_automation_tools.py`、`skills/halo-plugin-adaptation-contract/scripts/test_check_halo_contracts.py`、`skills/halo-theme-plugin-contract/scripts/test_scan_theme_stamps.py`、`skills/halo-plugin-skill-creator/scripts/test_scaffold_plugin_skill.py`、`scripts/test_check_halo_core_releases.py`），确保 `errors` 为空且单测全绿。
-     - 在同步分支提交（格式：`docs(plugin): 同步 <PluginId> <newVer> 适配契约`）并推送分支创建 Draft PR（`gh pr create --draft`，如匹配对应 `contract-update` Issue 则附 `Closes #<id>`），**严禁自动合并 `main` 或自动打 Tag**（合入 `main` 后由 `auto-tag-on-merge.yml` 自动打 `<PluginId>@<newVer>` 标签）；最后用简洁表格汇报各插件的主题侧变更摘要、任何探测失败项及 Draft PR 链接，等待人工审核确认。
+     - 在同步分支提交（格式：`docs(plugin): 同步 <PluginId> <newVer> 适配契约`）并推送分支创建 Draft PR（`gh pr create --draft`，如匹配对应 `contract-update` Issue 则附 `Closes #<id>`），**严禁自动合并 `main` 或自动打 Tag**（合入 `main` 后由 `auto-tag-on-merge.yml` 自动完成 `<Halo|PluginId>@<newVer>` 与 `v<X.Y.Z>` 双重打标，无版本变化则静默跳过）；最后用简洁表格汇报各插件的主题侧变更摘要、任何探测失败项及 Draft PR 链接，等待人工审核确认。
 ```
 
 ## 贡献与反馈

@@ -16,7 +16,7 @@ sourceCommit: e55db72bf60c97338c97704dcf704cb4200f116f
 documentation: https://github.com/halo-sigs/plugin-shiki/blob/e55db72bf60c97338c97704dcf704cb4200f116f/README.md
 componentDocumentation: https://github.com/halo-sigs/plugin-shiki/blob/e55db72bf60c97338c97704dcf704cb4200f116f/packages/shiki-code-element/README.md
 releaseNotes: https://github.com/halo-sigs/plugin-shiki/releases/tag/v1.5.2
-lastChecked: 2026-12-08
+lastChecked: 2026-12-25
 latestRequiresHalo: >=2.26.0
 contractReference: references/contract.md
 historyReference: references/history/1.5.1/contract.md
@@ -25,8 +25,8 @@ requirementsEvidence: https://github.com/halo-sigs/plugin-shiki/blob/e55db72bf60
 pluginIdEvidence: https://github.com/halo-sigs/plugin-shiki/blob/e55db72bf60c97338c97704dcf704cb4200f116f/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.5.2
-knowledgeRevision: 2026-12-12.1
-contentReviewedAt: 2026-12-08
+knowledgeRevision: 2026-12-25.1
+contentReviewedAt: 2026-12-25
 reviewScope: fixed manifest, v1.5.1..v1.5.2 diff, packages module relocation and rewritten line-mark documentation; no runtime tests
 applicability: exact-baseline-only
 

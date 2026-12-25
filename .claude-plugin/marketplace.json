@@ -6,13 +6,13 @@
   },
   "metadata": {
     "description": "Halo 2.x 核心与插件适配契约技能，以及 @halo-contract 主题兼容工具。",
-    "version": "1.0.1"
+    "version": "1.1.0"
   },
   "plugins": [
     {
       "name": "halo-plugin-skills",
       "source": "./",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "description": "面向 AI 编码代理的 Halo 2.x 核心与插件适配契约基线、主题双向版本印章技能包。",
       "category": "development",
       "keywords": [

@@ -9,7 +9,7 @@
 | 产品 / 版本 | `Halo` `2.28.1`（社区版 `v2.28.1` / `800cb339e1eb33e954b2a083003460c35db25cc1`；官方发布页同步列出 `2.28.1` 付费版，付费版闭源制品需人工复核且不借用社区版 `sourceCommit`） |
 | 运行时与宿主基线 | `JRE 21`（Halo `2.21+`）、Spring Boot `4.2.0`；Console 与用户中心采用 TailwindCSS 4.x 与宿主 `@layer properties, theme, base, halo-plugins, components, utilities`，要求 `Safari 16.4+`、`Chrome 111+` 或 `Firefox 128+` |
 | 官方 MCP / CLI 要求 | 官方 [Halo MCP Server](https://github.com/halo-dev/plugin-mcp-server) 要求 Halo `>=2.28.0`；官方 [`@halo-dev/cli`](https://github.com/halo-dev/cli) 负责授权运行态检查、备份与内容操作，**不提供核心服务升级命令** |
-| 已纳管插件 `requiresHalo` 兼容度 | `32 / 32` 全部静态兼容（`compatibleCount: 32`，`conflictCount: 0`，`reviewCount: 0`） |
+| 已纳管插件 `requiresHalo` 兼容度 | `40 / 40` 全部静态兼容（`compatibleCount: 40`，`conflictCount: 0`，`reviewCount: 0`） |
 
 ### 1. 主题侧接口新增：`site.darkLogo`（#10971）与网关繁体文案（#10972）
 
@@ -23,6 +23,17 @@
 
 - **本地存储附件上传截断／空文件修复（#10970）**：修复 `2.28.0` 升级 Apache Tika `4.1.0` 后，`FileTypeDetectUtils.detectMimeType` 消费输入流未重置（现已补齐 `stream.mark(...)` 与 `finally { stream.reset(); }`）导致本地存储上传附件被截断或变为空文件的问题。使用本地附件存储的 `2.28.0` 站点升级至 `2.28.1` 后，建议通过已授权的官方 Halo MCP 或 `@halo-dev/cli` 做一次附件上传与大小完整性冒烟检查。
 - **富文本编辑器 Vue NodeView 内容清空修复（#10974）**：修复 `2.28.0` 中打开弹窗（如文章预览）且自定义节点未渲染 `NodeViewContent` 时，部分编辑器扩展节点内容可能被清空的问题（涉及文章音乐卡片、超链接卡片、投票／抽奖块、文本绘图等自定义 Tiptap Vue 节点插件的后台编辑体验）。
+
+### 3. `2.27` → `2.28` 主题与插件构建关键变更（详见 [halo-2.28-source-delta.md](halo-2.28-source-delta.md)）
+
+- **设置数组（FormKit Array）DOM 与表单间距变更**：FormKit 升级至 `2.10.0` 且 Console／UC 迁移至 TailwindCSS `4.x` 设计令牌，字段不再自带默认垂直内边距（#10554），`array` 输入新增 `item-form-mode="accordion"` 内联折叠模式（默认保持 `modal`，#10610）并更新无障碍与数组项 DOM 结构；依赖旧选择器或间距类的后台样式／自动化脚本须重新核对。
+- **注册页 `agreementPages` 与 ALTCHA 3.2.3**：`gateway_fragments/signup.html` 与 `gateway_fragments/oauth2_select.html` 新增 `agreementPages` 模型变量与强制勾选字段 `agreedToTerms`；覆盖注册模板的主题须保留该区块，涉及 **ALTCHA 3.2.3** 的注册／评论／表单场景须确保 HTTPS 安全上下文与验证组件载荷不被拦截。
+- **插件前端构建与样式层**：`@halo-dev/ui-plugin-bundler-kit` 同步至 `2.28.0`（修复发布文件缺失并保留 `./vite`、`./rsbuild` 子入口）；宿主引入 `halo-plugins` CSS 层以隔离插件样式（#10868）。
+
+### 4. Halo Commerce Edition（`2.28.1`）店面契约入口
+
+- 官方发布页（[releases.halo.run](https://releases.halo.run/)）同步列出 `2.28.1` 付费版，其中 Halo Commerce Edition（商城版）的前台模板、商品／分类／订阅 Finder、预设购物组件与购物车／结算／支付流程独立于普通博客插件，不得为其虚构插件 ID，也不得借用社区版 `sourceCommit` 作为闭源发行源码证据。
+- 涉及商城版店面主题适配与交易验收时，以官方 [Halo 商城主题开发文档](https://docs.halo.run/developer-guide/shop/theme/)（及[版本差异](https://docs.halo.run/developer-guide/shop/theme/api-changelog)）与官方模板仓 [`lxware-dev/shop-templates`](https://github.com/lxware-dev/shop-templates) 为来源入口，并转交专用商城主题适配契约技能（`halo-theme-commerce-contract`）按目标构建逐页核对与验收。
 
 ## 基线与来源
 

@@ -375,6 +375,29 @@ class SecurityAndQualityAuditTests(unittest.TestCase):
             self.assertTrue(any('must point cleanly to `./skills`' in e for e in errs), errs)
             self.assertTrue(any('disagree on `version`' in e for e in errs), errs)
 
+    def test_ignores_local_magpie_plugin_metadata_without_weakening_other_files(self):
+        bad_path = '/' + 'Users' + '/alice/.magpie/plugins/halo-plugin-skills'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'README.md').write_text('# clean\n', encoding='utf-8')
+            (root / '.magpie-plugin').write_text(f'{{"installPath": "{bad_path}"}}\n', encoding='utf-8')
+            report = audit.audit_repo(root)
+            self.assertEqual('passed', report['status'])
+            self.assertEqual([], report['errors'])
+
+            (root / 'leak.md').write_text(f'path: {bad_path}\n', encoding='utf-8')
+            blocked = audit.audit_repo(root)
+            self.assertEqual('blocked', blocked['status'])
+            self.assertTrue(any('leak.md' in e for e in blocked['errors']))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / '.magpie-plugin').mkdir()
+            (root / '.magpie-plugin/meta.json').write_text(f'{{"installPath": "{bad_path}"}}\n', encoding='utf-8')
+            report = audit.audit_repo(root)
+            self.assertEqual('passed', report['status'])
+            self.assertEqual([], report['errors'])
+
 
 if __name__ == '__main__':
     unittest.main()

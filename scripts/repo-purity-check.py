@@ -7,7 +7,8 @@ import re
 import subprocess
 from pathlib import Path
 
-SKIP_PARTS = {'.git', '__pycache__', '.pytest_cache'}
+SKIP_PARTS = {'.git', '__pycache__', '.pytest_cache', '.magpie-plugin'}
+SKIP_FILES = {'.magpie-plugin'}
 MAX_FILE_BYTES = 512 * 1024  # 512 KiB per file in a pure markdown/python skills repo
 
 FORBIDDEN_PATTERNS = [
@@ -82,8 +83,8 @@ def check_repo(repo_root: Path):
         dirnames[:] = kept
         for fname in sorted(filenames):
             fpath = cur_path / fname
-            if fpath == root / '.git' and not fpath.is_symlink():
-                continue  # Linked worktree control file, never repository content.
+            if (fpath == root / '.git' or fname in SKIP_FILES) and not fpath.is_symlink():
+                continue  # Linked worktree control file or local installer metadata, never repository content.
             _scan_file(fpath, fpath.relative_to(root).as_posix())
 
     for rel in sorted(tracked - visited):

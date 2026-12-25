@@ -17,3 +17,4 @@ description: "核对 Halo AI 助手 ai-assistant 的 RAG 搜索、悬浮入口�
 ## 插件专属边界
 
 - RAG 和文章总结分别配置。未出现总结时保留正常正文，不根据任一入口推断模型或许可证状态。
+- 文章总结组件 `<ai-summary-widget>` 通过 `--halo-asw-*` CSS 变量暴露样式覆盖面；在 Halo `2.28.1` 搭配 `ai-foundation` `1.5.0` 组合下存在 `NoClassDefFoundError: JsonSchema$Builder` 启动阻塞，主题须对组件未注入场景优雅降级。

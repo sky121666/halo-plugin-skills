@@ -31,4 +31,4 @@ applicability: exact-baseline-only
 
 `version` is the explanation baseline, not an installed version. Field meanings: [version model](../../../../halo-plugin-adaptation-contract/references/version-model.md).
 
-Historical source snapshot archived on 2026-12-24 when preparing update to 1.10.0. `lastChecked` preserves the prior source-check date.
+Historical source snapshot archived on 2026-12-25 when updating baseline to 1.10.0. `lastChecked` preserves the prior source-check date.

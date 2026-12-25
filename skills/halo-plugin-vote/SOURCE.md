@@ -24,8 +24,8 @@ requirementsEvidence: https://github.com/chengzhongxue/plugin-vote/blob/dd652d2f
 pluginIdEvidence: https://github.com/chengzhongxue/plugin-vote/blob/dd652d2f6eba2948a85572e51e8e70ddad81d873/app/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
 latestVersion: 1.1.3
-knowledgeRevision: 2026-12-13.1
-contentReviewedAt: 2026-12-13
+knowledgeRevision: 2026-12-25.1
+contentReviewedAt: 2026-12-25
 reviewScope: fixed manifest, release notes and theme-facing source; no runtime tests
 applicability: exact-baseline-only
 

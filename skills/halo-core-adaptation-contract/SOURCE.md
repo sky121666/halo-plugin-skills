@@ -17,6 +17,7 @@ releaseNotes: https://github.com/halo-dev/halo/releases/tag/v2.28.1
 releaseUrl: https://github.com/halo-dev/halo/releases/tag/v2.28.1
 officialReleasePage: https://releases.halo.run/
 documentation: https://docs.halo.run/guide/install
+commerceDocumentation: https://docs.halo.run/developer-guide/shop/theme/
 requirementsEvidence: https://docs.halo.run/guide/prepare
 apiChangelog: https://docs.halo.run/developer-guide/plugin/api-changelog
 cliUpstream: https://github.com/halo-dev/cli
@@ -29,9 +30,10 @@ officialToolsGuide: references/official-tools.md
 runtimeRequirements: JRE 21 for Halo 2.21 and newer
 supportedDeployments: docker-compose,docker,podman,helm,jar,systemd,1panel,bt-panel
 contractReference: references/contract.md
-lastChecked: 2026-12-20
-contentReviewedAt: 2026-12-20
-knowledgeRevision: 2026-12-20.2
-reviewScope: v2.28.1 release notes, v2.28.0..v2.28.1 source diff, official release page, installation/upgrade documentation and plugin API changelog
+sourceDeltaReference: references/halo-2.28-source-delta.md
+lastChecked: 2026-12-25
+contentReviewedAt: 2026-12-25
+knowledgeRevision: 2026-12-25.1
+reviewScope: v2.28.1 release notes, v2.27.x..v2.28.1 source delta (array DOM, signup agreementPages/ALTCHA, ui-plugin-bundler-kit 2.28.0, site.darkLogo), official release page, installation/upgrade docs, plugin API changelog, and Halo Commerce Edition 2.28.1 storefront docs entrypoint
 historyReference: references/history/2.28.0/contract.md
 verificationBoundary: static-source-only; no live Halo core upgrade, deployment, backup or rollback was executed
