@@ -1,4 +1,4 @@
-name: 合入 main 自动打 Halo 核心与插件版本标签
+name: 合入 main 自动打 Halo 核心、插件与整包版本标签
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   auto_tag:
-    name: 检测并创建 Halo@X.Y.Z / PluginId@X.Y.Z 标签
+    name: 检测并创建 Halo@X.Y.Z / PluginId@X.Y.Z / vX.Y.Z 标签
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository with tags
@@ -33,6 +33,7 @@ jobs:
           python3 scripts/detect-release-tags.py \
             --before "${BEFORE_SHA}" \
             --after "${AFTER_SHA}" \
+            --include-package-tag \
             --apply \
             --output-file /tmp/release-tags.json
           TAGS=$(python3 -c 'import json; print("\n".join(json.load(open("/tmp/release-tags.json"))["created"]))')

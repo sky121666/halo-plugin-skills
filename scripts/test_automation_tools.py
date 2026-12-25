@@ -314,6 +314,58 @@ class DetectReleaseTagsTests(unittest.TestCase):
             self.assertEqual([], again['created'])
             self.assertTrue(all(c['alreadyExists'] for c in again['candidates']))
 
+    def test_include_package_tag_creates_once_skips_existing_and_blocks_drift(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            self._git(repo, 'init')
+            self._git(repo, 'config', 'user.name', 'Tester')
+            self._git(repo, 'config', 'user.email', 'tester@example.org')
+            (repo / '.claude-plugin').mkdir()
+            (repo / '.codex-plugin').mkdir()
+            (repo / 'README.md').write_text('# demo\n', encoding='utf-8')
+            for rel, ver in (
+                ('.claude-plugin/plugin.json', '1.0.0'),
+                ('.codex-plugin/plugin.json', '1.0.0'),
+            ):
+                (repo / rel).write_text(json.dumps({'name': 'halo-plugin-skills', 'version': ver}) + '\n', encoding='utf-8')
+            self._git(repo, 'add', '.')
+            self._git(repo, 'commit', '-m', 'v1.0.0')
+            c1 = self._git(repo, 'rev-parse', 'HEAD')
+
+            # 1. Initial release creates v1.0.0
+            first = tagger.detect_release_tags(repo, before='0' * 40, after=c1, apply=True, include_package_tag=True)
+            self.assertEqual(['v1.0.0'], first['created'])
+            self.assertEqual('package', first['candidates'][0]['kind'])
+
+            # 2. Doc-only commit with existing v1.0.0 silently skips
+            (repo / 'README.md').write_text('# demo updated\n', encoding='utf-8')
+            self._git(repo, 'add', '.')
+            self._git(repo, 'commit', '-m', 'docs only')
+            c2 = self._git(repo, 'rev-parse', 'HEAD')
+            noop = tagger.detect_release_tags(repo, before=c1, after=c2, apply=True, include_package_tag=True)
+            self.assertEqual([], noop['candidates'])
+            self.assertEqual([], noop['created'])
+
+            # 3. Version bump to 1.1.0 creates v1.1.0 once, second run skips existing
+            for rel in ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json'):
+                (repo / rel).write_text(json.dumps({'name': 'halo-plugin-skills', 'version': '1.1.0'}) + '\n', encoding='utf-8')
+            self._git(repo, 'add', '.')
+            self._git(repo, 'commit', '-m', 'bump 1.1.0')
+            c3 = self._git(repo, 'rev-parse', 'HEAD')
+            bumped = tagger.detect_release_tags(repo, before=c2, after=c3, apply=True, include_package_tag=True)
+            self.assertEqual(['v1.1.0'], bumped['created'])
+            again = tagger.detect_release_tags(repo, before=c2, after=c3, apply=True, include_package_tag=True)
+            self.assertEqual([], again['created'])
+            self.assertTrue(again['candidates'][0]['alreadyExists'])
+
+            # 4. Manifest version drift blocks with ValueError
+            (repo / '.codex-plugin/plugin.json').write_text(json.dumps({'name': 'halo-plugin-skills', 'version': '1.2.0'}) + '\n', encoding='utf-8')
+            self._git(repo, 'add', '.')
+            self._git(repo, 'commit', '-m', 'drifted manifests')
+            c4 = self._git(repo, 'rev-parse', 'HEAD')
+            with self.assertRaises(ValueError):
+                tagger.detect_release_tags(repo, before=c3, after=c4, apply=False, include_package_tag=True)
+
 
 class CommunityQueueAndPackageVersionTests(unittest.TestCase):
     def test_infer_repo_and_classify_community_queue(self):
