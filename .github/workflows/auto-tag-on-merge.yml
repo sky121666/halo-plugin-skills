@@ -49,9 +49,8 @@ jobs:
           python3 - <<'PY' > /tmp/package-releases.tsv
           import json
           r = json.load(open("/tmp/release-tags.json", encoding="utf-8"))
-          created = set(r.get("created", []))
           for c in r.get("candidates", []):
-              if c.get("kind") == "package" and c["tag"] in created:
+              if c.get("kind") == "package":
                   print(f"{c['tag']}\t{c.get('oldVersion') or ''}")
           PY
           while IFS=$'\t' read -r tag old_ver; do
