@@ -449,6 +449,63 @@ class CommunityQueueAndPackageVersionTests(unittest.TestCase):
             self.assertEqual(next_patch, json.loads((root / 'plugin.json').read_text(encoding='utf-8'))['version'])
             self.assertTrue(bumper.inspect_package_versions(root)['consistent'])
 
+    def test_check_bump_against_base_enforces_mandatory_skill_bump(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+
+            def git(*args):
+                return subprocess.check_output(['git', *args], cwd=repo, text=True).strip()
+
+            git('init')
+            git('config', 'user.name', 'Tester')
+            git('config', 'user.email', 'tester@example.org')
+            shutil.copytree(REPO_ROOT / '.claude-plugin', repo / '.claude-plugin')
+            shutil.copytree(REPO_ROOT / '.codex-plugin', repo / '.codex-plugin')
+            (repo / 'README.md').write_text('# demo\n', encoding='utf-8')
+            (repo / 'skills/demo').mkdir(parents=True)
+            (repo / 'skills/demo/SKILL.md').write_text('# demo\n', encoding='utf-8')
+            git('add', '.')
+            git('commit', '-m', 'base')
+            base_sha = git('rev-parse', 'HEAD')
+            base_ver = bumper.inspect_package_versions(repo)['currentVersion']
+
+            # 1. Non-skill change passes without version bump
+            (repo / 'README.md').write_text('# demo updated\n', encoding='utf-8')
+            ok_docs = bumper.check_bump_against_base(repo, base_sha, base_ver)
+            self.assertEqual([], ok_docs['errors'])
+            self.assertFalse(ok_docs['bumpRequired'])
+
+            # 2. Tracked skill edit without bump is blocked
+            (repo / 'skills/demo/SKILL.md').write_text('# demo edited\n', encoding='utf-8')
+            blocked_edit = bumper.check_bump_against_base(repo, base_sha, base_ver)
+            self.assertTrue(blocked_edit['bumpRequired'])
+            self.assertIn('skills/demo/SKILL.md', blocked_edit['changedSkillFiles'])
+            self.assertTrue(any('without bumping package version' in e for e in blocked_edit['errors']))
+
+            # 3. Untracked new skill file without bump is blocked
+            (repo / 'skills/demo/SKILL.md').write_text('# demo\n', encoding='utf-8')
+            (repo / 'skills/demo/NEW.md').write_text('# new\n', encoding='utf-8')
+            blocked_new = bumper.check_bump_against_base(repo, base_sha, base_ver)
+            self.assertTrue(blocked_new['bumpRequired'])
+            self.assertIn('skills/demo/NEW.md', blocked_new['changedSkillFiles'])
+            self.assertTrue(any('without bumping package version' in e for e in blocked_new['errors']))
+
+            # 4. Bumping patch allows skill change
+            next_patch = bumper.compute_next_version(base_ver, 'patch')
+            bumper.update_package_versions(repo, next_patch)
+            ok_bumped = bumper.check_bump_against_base(repo, base_sha, next_patch)
+            self.assertEqual([], ok_bumped['errors'])
+            self.assertTrue(ok_bumped['bumpRequired'])
+            self.assertEqual(0, bumper.main(['--repo-root', str(repo), '--check', '--diff-base', base_sha]))
+
+            # 5. Version regression is blocked
+            regressed = bumper.check_bump_against_base(repo, base_sha, '0.0.1')
+            self.assertTrue(any('regressed' in e for e in regressed['errors']))
+
+            # 6. Invalid diff-base ref is blocked
+            invalid = bumper.check_bump_against_base(repo, '--bad', next_patch)
+            self.assertTrue(any('Invalid git ref' in e for e in invalid['errors']))
+
     def test_contract_checker_validates_core_contract_and_surface_coverage(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)

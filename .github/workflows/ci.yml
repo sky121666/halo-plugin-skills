@@ -48,6 +48,16 @@ jobs:
           python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py "${DIFF_ARGS[@]}" > /tmp/contract-report.json
           cat /tmp/contract-report.json
 
+      - name: Verify package version consistency and mandatory bump on skill changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          DIFF_ARGS=()
+          if [[ -n "$BASE_SHA" && "$BASE_SHA" != "0000000000000000000000000000000000000000" ]]; then
+            DIFF_ARGS=(--diff-base "$BASE_SHA")
+          fi
+          python3 scripts/bump-package-version.py --check "${DIFF_ARGS[@]}"
+
       - name: Run all offline unit test suites
         run: |
           python3 scripts/test_repo_and_bot.py -v
