@@ -1,4 +1,4 @@
-name: 合入 main 自动打 Halo 核心、插件与整包版本标签
+name: 合入 main 自动打标并发布 GitHub Release
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   auto_tag:
-    name: 检测并创建 Halo@X.Y.Z / PluginId@X.Y.Z / vX.Y.Z 标签
+    name: 检测并创建 Halo@X.Y.Z / PluginId@X.Y.Z / vX.Y.Z 标签与 Release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository with tags
@@ -41,6 +41,32 @@ jobs:
             git push origin "refs/tags/${tag}"
           done
 
+      - name: Publish GitHub Releases for new package tags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          : > /tmp/created-releases.txt
+          python3 - <<'PY' > /tmp/package-releases.tsv
+          import json
+          r = json.load(open("/tmp/release-tags.json", encoding="utf-8"))
+          for c in r.get("candidates", []):
+              if c.get("kind") == "package":
+                  print(f"{c['tag']}\t{c.get('oldVersion') or ''}")
+          PY
+          while IFS=$'\t' read -r tag old_ver; do
+            [ -n "${tag}" ] || continue
+            if gh release view "${tag}" >/dev/null 2>&1; then
+              echo "Release ${tag} already exists, skipping"
+              continue
+            fi
+            ARGS=(release create "${tag}" --verify-tag --title "${tag}" --generate-notes)
+            if [ -n "${old_ver}" ] && git rev-parse -q --verify "refs/tags/v${old_ver}" >/dev/null; then
+              ARGS+=(--notes-start-tag "v${old_ver}")
+            fi
+            URL=$(gh "${ARGS[@]}")
+            printf '%s\t%s\n' "${tag}" "${URL}" >> /tmp/created-releases.txt
+          done < /tmp/package-releases.tsv
+
       - name: Publish Tag Summary
         if: always()
         run: |
@@ -58,4 +84,15 @@ jobs:
               for c in r.get("candidates", []):
                   flag = "🆕 已创建" if c["tag"] in r.get("created", []) else "✅ 已存在"
                   print(f"- {flag} `{c['tag']}`（`{c['skill']}`：{c.get('oldVersion') or 'new'} → `{c['version']}`）")
+          rel_file = Path("/tmp/created-releases.txt")
+          if rel_file.is_file():
+              lines = [ln.strip() for ln in rel_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
+              if lines:
+                  print("\n### 🚀 自动发布的 GitHub Releases")
+                  for ln in lines:
+                      parts = ln.split("\t", 1)
+                      if len(parts) == 2:
+                          print(f"- [{parts[0]}]({parts[1]})")
+                      else:
+                          print(f"- `{parts[0]}`")
           PY

@@ -43,7 +43,7 @@ flowchart LR
   R["Halo 核心发行巡检<br/>release page + requiresHalo"] --> C
   B -->|"维护者点 approved"| P["自动建分支 & Draft PR<br/>新插件脚手架 / 旧基线归档预处理"]
   P -->|"本地 Agent 核查源码 & 消 TODO"| C["CI 门禁<br/>纯净度 + 安全防投毒 + Schema + 全套离线单测"]
-  C -->|"人工审阅 Merge"| M["合入 main & 自动打标<br/>auto-tag-on-merge: Halo@X.Y.Z / PluginId@X.Y.Z"]
+  C -->|"人工审阅 Merge"| M["合入 main 自动打标与发版<br/>auto-tag-on-merge: Halo/PluginId@X.Y.Z + vX.Y.Z Release"]
   M --> T["主题源码自动印章<br/>@halo-contract + 秒扫升级差"]
 ```
 
@@ -63,9 +63,9 @@ halo-plugin-skills/
 │   ├── security-and-quality-audit.py # AI 安全防投毒、Python AST 与提交质量审计门禁
 │   ├── github-issue-bot.py           # Issue 链接穿透、Compare Diff 与脚手架/追更预处理
 │   ├── _contract_updater.py          # GitHub Compare 切面 Diff 过滤与旧基线归档预处理模块
-│   ├── detect-release-tags.py        # 合入 main 后增量识别并创建 Halo／PluginId@X.Y.Z 标签
+│   ├── detect-release-tags.py        # 合入 main 后增量识别并创建 Halo／PluginId@X.Y.Z 与整包 vX.Y.Z 标签
 │   ├── check-community-queue.py      # 只读扫描社区待处理 Issue 与机器人 Draft PR
-│   ├── bump-package-version.py       # 同步检查或递增 .claude-plugin/.codex-plugin 整包版本
+│   ├── bump-package-version.py       # 同步检查/递增整包版本（--check --diff-base 强校验 skills/ 变更必升版）
 │   ├── check-upstream-releases.py    # 只读插件上游发版检测脚本（Python 标准库，供自助追更与定时任务调用）
 │   ├── check-halo-core-releases.py   # 只读 Halo 核心稳定版与插件兼容影响检测
 │   └── notify-upstream-changes.py    # 核心／插件变更与商店改版异常通知脚本（桌面弹窗 + HTTPS Webhook）
@@ -193,8 +193,8 @@ python3 scripts/notify-upstream-changes.py --run --desktop
 python3 scripts/check-community-queue.py --markdown
 python3 scripts/check-community-queue.py --target plugin-ncm@1.0.6
 
-# 10. 校验（或 --bump patch/minor）三份整包清单版本号一致性
-python3 scripts/bump-package-version.py --check
+# 10. 校验（或 --bump patch/minor）整包清单版本号一致性；传 --diff-base 强校验 skills/ 变更必升版
+python3 scripts/bump-package-version.py --check --diff-base main
 
 # 11. 预览指定提交区间待创建的 <Halo 或 PluginId>@<version> 标签（合入 main 时由 workflow 自动执行）
 python3 scripts/detect-release-tags.py --before HEAD~1 --after HEAD
@@ -267,9 +267,9 @@ python3 scripts/notify-upstream-changes.py --run --desktop --always
        - `github` 插件：核查 `releaseUrl`、`compareUrl`、`plugin.yaml`（`haloPluginId` 与 `requires`）及主题侧接口变更（路由、模板、Finder、CSS 变量、JS/REST API）。
        - `official-distribution` 插件（如 Halo 应用市场闭源发行，无 `compareUrl` 与 `sourceCommit`）：核查 `releaseUrl` 发版详情页、官方发行说明与文档页变化，并明确标注需人工复核的接口细节。
      - 将旧基线快照归档至 `skills/<skill>/references/history/<oldVer>/`（含 `SOURCE.md` 与 `contract.md`，历史 `SOURCE.md` 必须设置 `contractReference: contract.md` 且保留 `requiresHalo` / `requirementsEvidence`）。
-     - 更新顶层 `SOURCE.md`（通用字段：`version`、`latestVersion`、`requiresHalo`、`requirementsEvidence`、`releaseNotes`、`lastChecked`、`contentReviewedAt`、`knowledgeRevision`、`historyReference`；仅 `github` 插件同步 `sourceRef` 与 `sourceCommit`）、`references/contract.md`、`plugin-skill-index.md` 与 `README.md` 基线表；仅在确实产生版本更新并准备提 PR 时，顺手执行 `python3 scripts/bump-package-version.py --bump patch`（或 `minor`）递增整包版本。
-     - 跑通全套 CI 门禁：`python3 scripts/repo-purity-check.py`、`python3 scripts/security-and-quality-audit.py --diff-base main`、`python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py --diff-base main`、`python3 scripts/bump-package-version.py --check`，以及全部 9 套离线单测（`scripts/test_repo_and_bot.py`、`scripts/test_check_upstream_releases.py`、`scripts/test_notify_upstream_changes.py`、`scripts/test_security_and_quality_audit.py`、`scripts/test_automation_tools.py`、`skills/halo-plugin-adaptation-contract/scripts/test_check_halo_contracts.py`、`skills/halo-theme-plugin-contract/scripts/test_scan_theme_stamps.py`、`skills/halo-plugin-skill-creator/scripts/test_scaffold_plugin_skill.py`、`scripts/test_check_halo_core_releases.py`），确保 `errors` 为空且单测全绿。
-     - 在同步分支提交（格式：`docs(plugin): 同步 <PluginId> <newVer> 适配契约`）并推送分支创建 Draft PR（`gh pr create --draft`，如匹配对应 `contract-update` Issue 则附 `Closes #<id>`），**严禁自动合并 `main` 或自动打 Tag**（合入 `main` 后由 `auto-tag-on-merge.yml` 自动完成 `<Halo|PluginId>@<newVer>` 与 `v<X.Y.Z>` 双重打标，无版本变化则静默跳过）；最后用简洁表格汇报各插件的主题侧变更摘要、任何探测失败项及 Draft PR 链接，等待人工审核确认。
+     - 更新顶层 `SOURCE.md`（通用字段：`version`、`latestVersion`、`requiresHalo`、`requirementsEvidence`、`releaseNotes`、`lastChecked`、`contentReviewedAt`、`knowledgeRevision`、`historyReference`；仅 `github` 插件同步 `sourceRef` 与 `sourceCommit`）、`references/contract.md`、`plugin-skill-index.md` 与 `README.md` 基线表；每次产生核心或插件更新并准备提 PR 时，**必须**执行 `python3 scripts/bump-package-version.py --bump patch`（或 `minor`）递增整包版本（CI 门禁强制校验）。
+     - 跑通全套 CI 门禁：`python3 scripts/repo-purity-check.py`、`python3 scripts/security-and-quality-audit.py --diff-base main`、`python3 skills/halo-plugin-adaptation-contract/scripts/check-halo-contracts.py --diff-base main`、`python3 scripts/bump-package-version.py --check --diff-base main`，以及全部 9 套离线单测（`scripts/test_repo_and_bot.py`、`scripts/test_check_upstream_releases.py`、`scripts/test_notify_upstream_changes.py`、`scripts/test_security_and_quality_audit.py`、`scripts/test_automation_tools.py`、`skills/halo-plugin-adaptation-contract/scripts/test_check_halo_contracts.py`、`skills/halo-theme-plugin-contract/scripts/test_scan_theme_stamps.py`、`skills/halo-plugin-skill-creator/scripts/test_scaffold_plugin_skill.py`、`scripts/test_check_halo_core_releases.py`），确保 `errors` 为空且单测全绿。
+     - 在同步分支提交（格式：`docs(plugin): 同步 <PluginId> <newVer> 适配契约`）并推送分支创建 Draft PR（`gh pr create --draft`，如匹配对应 `contract-update` Issue 则附 `Closes #<id>`），**严禁自动合并 `main` 或自动打 Tag**（合入 `main` 后由 `auto-tag-on-merge.yml` 自动完成 `<Halo|PluginId>@<newVer>`、`v<X.Y.Z>` 标签与对应 GitHub Release 发布，无版本变化则静默跳过）；最后用简洁表格汇报各插件的主题侧变更摘要、任何探测失败项及 Draft PR 链接，等待人工审核确认。
 ```
 
 ## 贡献与反馈
