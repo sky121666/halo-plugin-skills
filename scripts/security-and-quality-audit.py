@@ -26,6 +26,7 @@ def _load_rules():
 
 R = _load_rules()
 SKIP_DIRS = R.SKIP_DIRS
+SKIP_FILES = R.SKIP_FILES
 TOOL_SKILLS = R.TOOL_SKILLS
 
 
@@ -464,8 +465,8 @@ def audit_repo(repo_root: Path, diff_base: str = '') -> dict:
         dirnames[:] = kept_dirs
         for fname in sorted(filenames):
             fpath = cur_path / fname
-            if fpath == root / '.git' and not fpath.is_symlink():
-                continue  # Linked worktree control file, never repository content.
+            if (fpath == root / '.git' or fname in SKIP_FILES) and not fpath.is_symlink():
+                continue  # Linked worktree control file or local installer metadata, never repository content.
             _audit_single_file(fpath, fpath.relative_to(root).as_posix())
 
     # Audit any Git-tracked files that were skipped during os.walk (e.g. inside __pycache__)

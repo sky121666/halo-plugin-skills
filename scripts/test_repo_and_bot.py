@@ -31,6 +31,30 @@ class RepoPurityAndBotTests(unittest.TestCase):
             self.assertEqual('blocked', report['status'])
             self.assertTrue(any('local-macos-path' in e for e in report['errors']))
 
+    def test_purity_gate_ignores_local_magpie_plugin_metadata_file_and_dir(self):
+        bad_path = '/' + 'Users' + '/alice/.magpie/plugins/halo-plugin-skills'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'README.md').write_text('# clean\n', encoding='utf-8')
+            (root / '.magpie-plugin').write_text(f'{{"installPath": "{bad_path}"}}\n', encoding='utf-8')
+            report = purity.check_repo(root)
+            self.assertEqual('passed', report['status'])
+            self.assertEqual([], report['errors'])
+
+            # Real file with local path is still blocked
+            (root / 'leak.md').write_text(f'path: {bad_path}\n', encoding='utf-8')
+            blocked = purity.check_repo(root)
+            self.assertEqual('blocked', blocked['status'])
+            self.assertTrue(any('leak.md' in e for e in blocked['errors']))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / '.magpie-plugin').mkdir()
+            (root / '.magpie-plugin/meta.json').write_text(f'{{"installPath": "{bad_path}"}}\n', encoding='utf-8')
+            report = purity.check_repo(root)
+            self.assertEqual('passed', report['status'])
+            self.assertEqual([], report['errors'])
+
     def test_issue_bot_extracts_url_and_formats_new_and_updated_cards(self):
         body = '### 插件链接\n\nhttps://www.halo.run/store/apps/app-lsaaxitg\n'
         self.assertEqual('https://www.halo.run/store/apps/app-lsaaxitg', bot.extract_target_url(body))
