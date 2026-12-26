@@ -107,7 +107,7 @@ halo-plugin-skills/
 | `ai-assistant` | `skills/halo-plugin-ai-assistant` | `3.1.0` | `>=2.26.0` | `script-injection` |
 | `ai-foundation` | `skills/halo-plugin-ai-foundation` | `1.5.0` | `>=2.28.0` | `availability-guard, js-api, rest-api, permission, plugin-sdk` |
 | `ai-page-builder` | `skills/halo-plugin-ai-page-builder` | `1.4.0` | `>=2.28.0` | `route, template, permission` |
-| `auth-passkey` | `skills/halo-plugin-auth-passkey` | `2.0.0` | `>=2.26.0` | `login-template, auth-flow, rest-api` |
+| `auth-passkey` | `skills/halo-plugin-auth-passkey` | `3.0.0` | `>=2.28.0` | `login-template, auth-flow, rest-api` |
 | `plugin-bilibili-bangumi` | `skills/halo-plugin-bilibili-bangumi` | `1.4.1` | `>=2.21.0` | `route, template, finder` |
 | `PluginCommentWidget` | `skills/halo-plugin-comment-widget` | `3.6.0` | `>=2.28.0` | `template-tag, css-vars, permalink, color-scheme, script-injection` |
 | `PluginContactForm` | `skills/halo-plugin-contact-form` | `2.1.3` | `>=2.26.0` | `script-injection, rest-api, application-form, css-vars` |
@@ -125,7 +125,7 @@ halo-plugin-skills/
 | `link-submit` | `skills/halo-plugin-link-submit` | `1.0.7` | `>=2.22.1` | `availability-guard, js-api, css-vars, rest-api` |
 | `PluginLinks` | `skills/halo-plugin-links` | `2.6.0` | `>=2.28.0` | `route, template, finder, rss-finder, rest-api, application-form` |
 | `PluginLive2d` | `skills/halo-plugin-live2d` | `2.2.0` | `>=2.25.0` | `script-injection, js-api, rest-api` |
-| `lottery` | `skills/halo-plugin-lottery` | `1.1.0` | `>=2.28.0` | `script-injection, css-vars, color-scheme, rest-api` |
+| `lottery` | `skills/halo-plugin-lottery` | `1.1.1` | `>=2.28.0` | `script-injection, css-vars, color-scheme, rest-api` |
 | `maintenance` | `skills/halo-plugin-maintenance` | `1.1.0` | `>=2.22.10` | `route, template` |
 | `PluginMoments` | `skills/halo-plugin-moments` | `1.19.0` | `>=2.26.0` | `route, template, finder, rest-api, rss-feed` |
 | `multilingual` | `skills/halo-plugin-multilingual` | `1.1.0` | `>=2.28.0` | `route, finder, availability-guard, script-injection, permission, plugin-sdk` |
@@ -142,7 +142,7 @@ halo-plugin-skills/
 | `plugin-social-login` | `skills/halo-plugin-social-login` | `1.7.0` | `>=2.23.0` | `login-template, auth-flow` |
 | `steam` | `skills/halo-plugin-steam` | `1.0.0` | `>=2.22.1` | `route, template, finder, rest-api` |
 | `steamview` | `skills/halo-plugin-steamview` | `1.2.0` | `>=2.27.0` | `route, template, availability-guard, css-vars, color-scheme, rest-api` |
-| `text-diagram` | `skills/halo-plugin-text-diagram` | `1.5.2` | `>=2.11.0` | `dom-selector, script-injection, color-scheme` |
+| `text-diagram` | `skills/halo-plugin-text-diagram` | `1.6.0` | `>=2.28.0` | `dom-selector, script-injection, color-scheme` |
 | `PluginUmami` | `skills/halo-plugin-umami` | `1.5.0` | `>=2.20.11` | `script-injection, availability-guard` |
 | `vote` | `skills/halo-plugin-vote` | `1.1.3` | `>=2.22.0` | `script-injection, css-vars, color-scheme, rest-api` |
 

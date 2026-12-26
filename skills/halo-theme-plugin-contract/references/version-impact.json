@@ -217,5 +217,26 @@
     "checks": [
       {"interfaces":["script-injection","permission"],"verify":"闭源发行需在 Halo ≥2.28.0（Halo 2.26/2.27 站点保留 1.9.4）运行态复核前台组件（content-restrict-widget.iife.js / var.css）是否仍仅识别 .color-scheme-dark 类或已支持 data-color-scheme/data-theme，复核局部导航/PJAX 离页时 7 个 body > content-restrict-* 宿主清理与重挂载，并确认分隔标记及首页/列表引用受限文章不白屏。"}
     ]
+  },
+  "auth-passkey@2.0.0..3.0.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["login-template","auth-flow"],"verify":"验证 Halo ≥2.28.0（2.26–2.27 保留 2.0.0）且控制台已启用“通行密钥”提供者；核对登录页通行密钥链接与直接 ?method=passkey 提交按钮事件绑定修复后无报错、OIDC 回跳与 remember-me 状态保留；若主题覆写登录模板，确认保留 .halo-form、.pill-items、#passkey-warn、#passkey-error 并核对 @layer halo-plugins.auth-passkey 下 form:has(#passkey-error) button[type=\"submit\"] 样式优先级。"},
+      {"interfaces":["rest-api"],"verify":"核对 /apis/api.passkey.halo.run/v1alpha1 注册、认证与凭据管理路径及 Cookie 会话语义保持不变（真实 WebAuthn 签名与跨设备恢复需独立授权与真实认证器）。"}
+    ]
+  },
+  "lottery@1.1.0..1.1.1": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["rest-api"],"verify":"核对 GET /apis/api.lottery.xhhao.com/v1alpha1/lotteries/{name} 仅消费脱敏后的 PublicWinner（identifier/prizeName/winTime，已剥离 sourceToken 与 drawSource），自定义找回流程须向 POST /lotteries/{name}/recover 传 verificationCode 邮箱验证码；用户中心查询核对 page>=1、size<=100 与空邮箱边界。"},
+      {"interfaces":["script-injection","css-vars","color-scheme"],"verify":"核对 lottery-card.js/lottery-card.css 注入、<lottery-card> 属性及 --lottery-bg/--lottery-text 明暗配色无回归（渲染检查仅使用只读流程，不触发验证码或参与）。"}
+    ]
+  },
+  "text-diagram@1.5.2..1.6.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["script-injection","dom-selector"],"verify":"验证 Halo ≥2.28.0（2.11–2.27 保留 1.5.2）；同时检查文章页与独立页（新增 DefaultSinglePageContentHandler）正文前置的 Mermaid 13.x（^13.0.0）渲染、无 ?version= 时的静态资源缓存刷新、移动端横向溢出、RSS 正文输出与 PJAX/Swup 软路由重载边界。"},
+      {"interfaces":["color-scheme"],"verify":"核对根元素 data-theme=\"dark\"|\"light\" 优先判定（data-theme=\"light\" 会覆盖 dark_class_selector 命中），确认 dark_class_selector/mermaid_selector 不含单引号 '，以及主题自建的动态切色 WeakMap + 清理 data-processed + 串行化重绘在 Mermaid 13.x 下无回归。"}
+    ]
   }
 }
