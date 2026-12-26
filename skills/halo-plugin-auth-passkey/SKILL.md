@@ -17,4 +17,4 @@ description: "Halo Passkey（auth-passkey）插件契约：版本匹配、登录
 ## 插件专属边界
 
 - 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。
-- Passkey 属于认证敏感能力，不得削弱 HTTPS、WebAuthn 或账号安全前提；自定义登录模板必须保留 `.halo-form`、`.pill-items` 与 `#passkey-warn` 三个 DOM 钩子。
+- Passkey 属于认证敏感能力，不得削弱 HTTPS、WebAuthn 或账号安全前提；自定义登录模板必须保留 `.halo-form`、`.pill-items`、`#passkey-warn` 与 `#passkey-error` 四个 DOM 钩子（`3.0.0` 登录片段样式选择器使用 `form:has(#passkey-error) button[type="submit"]`）。
