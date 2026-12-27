@@ -71,7 +71,10 @@ class ContractChecks(unittest.TestCase):
         self.assertEqual(cur, next(x for x in r['records'] if x['pluginId'] == 'PluginPhotos')['documentationBaseline'])
 
     def test_empty_required_value_is_blocked(self):
-        self.alter('halo-plugin-photos/SOURCE.md', 'requiresHalo: >=2.22.0', 'requiresHalo: ')
+        txt = (self.root / 'halo-plugin-photos/SOURCE.md').read_text(encoding='utf-8')
+        m = re.search(r'^requiresHalo:\s*.+$', txt, re.M)
+        self.assertIsNotNone(m)
+        self.alter('halo-plugin-photos/SOURCE.md', m.group(0), 'requiresHalo: ')
         self.assertTrue(any('missing requiresHalo' in e for e in check.inspect(self.root)['errors']))
 
     def test_missing_index_row_is_blocked(self):

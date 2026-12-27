@@ -1,6 +1,6 @@
 ---
 name: halo-plugin-bilibili-bangumi
-description: "Halo B 站追番（plugin-bilibili-bangumi）插件契约：页面路由、Finder API、查询参数校验与主题适配。"
+description: "Halo B 站追番（plugin-bilibili-bangumi）插件契约：本地 SQLite 缓存、/bangumis 路由、bangumiV2Finder 与旧版 bangumiFinder 兼容边界。"
 ---
 
 # Halo `plugin-bilibili-bangumi` 插件适配契约
@@ -16,5 +16,6 @@ description: "Halo B 站追番（plugin-bilibili-bangumi）插件契约：页面
 
 ## 插件专属边界
 
-- 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。
-- 测试版兼容结论须与稳定版适配基线分开记录。
+- 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”；测试版兼容结论须与稳定版适配基线分开记录。
+- `1.5.0+` 底层切换为本地 SQLite 缓存并新增扁平 `bangumiV2Finder`（自动参数收敛、不抛异常，勿手写 `.block()`）；新主题应通过 `pluginFinder.available('plugin-bilibili-bangumi', '>=1.5.0') and bangumiV2Finder != null` 门控并给 B 站封面 `<img>` 加 `referrerpolicy="no-referrer"`；旧版 `bangumiFinder` 保持签名兼容但非法参数仍返回 `404`。
+- 已装 `1.5.0` 的站点须直升 `1.5.1`（修复 IIFE 产物目录误放 `ui/` 导致生产环境 Console「追番」菜单缺失与 `/console/bangumi` 404）。
