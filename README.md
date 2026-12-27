@@ -108,7 +108,7 @@ halo-plugin-skills/
 | `ai-foundation` | `skills/halo-plugin-ai-foundation` | `1.5.0` | `>=2.28.0` | `availability-guard, js-api, rest-api, permission, plugin-sdk` |
 | `ai-page-builder` | `skills/halo-plugin-ai-page-builder` | `1.4.0` | `>=2.28.0` | `route, template, permission` |
 | `auth-passkey` | `skills/halo-plugin-auth-passkey` | `3.0.0` | `>=2.28.0` | `login-template, auth-flow, rest-api` |
-| `plugin-bilibili-bangumi` | `skills/halo-plugin-bilibili-bangumi` | `1.4.1` | `>=2.21.0` | `route, template, finder` |
+| `plugin-bilibili-bangumi` | `skills/halo-plugin-bilibili-bangumi` | `1.5.1` | `>=2.23.0` | `route, template, finder` |
 | `PluginCommentWidget` | `skills/halo-plugin-comment-widget` | `3.6.0` | `>=2.28.0` | `template-tag, css-vars, permalink, color-scheme, script-injection` |
 | `PluginContactForm` | `skills/halo-plugin-contact-form` | `2.1.3` | `>=2.26.0` | `script-injection, rest-api, application-form, css-vars` |
 | `dishes` | `skills/halo-plugin-dishes` | `1.0.5` | `>=2.23.0` | `route, template, rest-api, permission` |
@@ -132,7 +132,7 @@ halo-plugin-skills/
 | `plugin-ncm` | `skills/halo-plugin-ncm` | `1.0.10` | `>=2.28.1` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
 | `plugin-oauth2` | `skills/halo-plugin-oauth2` | `1.7.2` | `>=2.20.0` | `login-template, auth-flow` |
 | `online` | `skills/halo-plugin-online` | `1.0.5` | `>=2.23.0` | `script-injection, websocket, rest-api, reading-progress` |
-| `PluginPhotos` | `skills/halo-plugin-photos` | `2.1.2` | `>=2.22.0` | `route, template, finder, rest-api` |
+| `PluginPhotos` | `skills/halo-plugin-photos` | `2.2.0` | `>=2.28.0` | `route, template, finder, rest-api` |
 | `restricted-reading` | `skills/halo-plugin-restricted-reading` | `1.10.0` | `>=2.28.0` | `script-injection, permission` |
 | `schedule-calendar` | `skills/halo-plugin-schedule-calendar` | `3.6.0` | `>=2.28.1` | `route, template, finder, availability-guard, rest-api` |
 | `PluginSearchWidget` | `skills/halo-plugin-search-widget` | `1.8.0` | `>=2.26.0` | `availability-guard, js-api, css-vars, color-scheme` |

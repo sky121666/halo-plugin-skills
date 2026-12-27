@@ -238,5 +238,19 @@
       {"interfaces":["script-injection","dom-selector"],"verify":"验证 Halo ≥2.28.0（2.11–2.27 保留 1.5.2）；同时检查文章页与独立页（新增 DefaultSinglePageContentHandler）正文前置的 Mermaid 13.x（^13.0.0）渲染、无 ?version= 时的静态资源缓存刷新、移动端横向溢出、RSS 正文输出与 PJAX/Swup 软路由重载边界。"},
       {"interfaces":["color-scheme"],"verify":"核对根元素 data-theme=\"dark\"|\"light\" 优先判定（data-theme=\"light\" 会覆盖 dark_class_selector 命中），确认 dark_class_selector/mermaid_selector 不含单引号 '，以及主题自建的动态切色 WeakMap + 清理 data-processed + 串行化重绘在 Mermaid 13.x 下无回归。"}
     ]
+  },
+  "plugin-bilibili-bangumi@1.4.1..1.5.1": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","template"],"verify":"验证 Halo ≥2.23.0（2.21–2.22 保留 1.4.1；已装 1.5.0 须直升 1.5.1 修复生产 Console 菜单 404）；核对 /bangumis 与 /bangumis/page/{page} 仅读本地 SQLite 缓存、后台设为隐藏的条目已自动排除、bangumis.html 展示可选 myScore/myRemark 与 B 站封面 referrerpolicy=\"no-referrer\"，以及非法参数仍返回 404。"},
+      {"interfaces":["finder"],"verify":"核对旧版 bangumiFinder 兼容签名及返回结构无回归；如迁移至新版扁平 bangumiV2Finder（list/overview/stats/get），确认使用 pluginFinder.available('plugin-bilibili-bangumi', '>=1.5.0') and bangumiV2Finder != null 门控、不手写 .block()、处理 overview.ready == false 首次同步空态，并避免在首页调用 getBiliDataAll 全量内联。"}
+    ]
+  },
+  "PluginPhotos@2.1.2..2.2.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","template"],"verify":"验证 Halo ≥2.28.0（2.22–2.27 保留 2.1.2）；核对 /photos 新增 group 上下文变量且主题覆写 photos.html/photo.html 仍优先于插件内置默认模板；若未自定义模板而使用内置默认模板，验证主题提供标准 layout :: html(head, content) 布局契约以及 :where(...) / BEM 类名与主题样式无冲突。"},
+      {"interfaces":["finder","rest-api"],"verify":"核对 photoFinder 与公开只读 REST API（新增可选 language BCP 47 查询参数）、无 EXIF 判空、隐私 GPS 字段剥离、分页/分组筛选及详情 neighbors/backUrl 上下文无回归。"}
+    ]
   }
 }
