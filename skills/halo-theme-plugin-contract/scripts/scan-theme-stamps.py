@@ -7,12 +7,15 @@ import os
 import re
 from pathlib import Path
 
-_spec = importlib.util.spec_from_file_location('theme_matrix', Path(__file__).with_name('_theme_matrix.py'))
-matrix_reader = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(matrix_reader)
-_spec = importlib.util.spec_from_file_location('theme_surfaces', Path(__file__).with_name('_theme_surfaces.py'))
-surface_reader = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(surface_reader)
+def _load_local(name: str, filename: str):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(filename))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+matrix_reader = _load_local('theme_matrix', '_theme_matrix.py')
+surface_reader = _load_local('theme_surfaces', '_theme_surfaces.py')
 
 SCAN_EXTENSIONS = {
     '.html', '.htm', '.css', '.scss', '.sass', '.less',
@@ -88,10 +91,6 @@ def extract_stamps(text, rel_path):
             })
     found.sort(key=lambda item: item['line'])
     return found
-
-
-def extract_stamps_from_file(file_path, rel_path):
-    return extract_stamps(file_path.read_text(encoding='utf-8', errors='replace'), rel_path)
 
 
 def inspect_source(text, path, aliases, observed, native, errors):

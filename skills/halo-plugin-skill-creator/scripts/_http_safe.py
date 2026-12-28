@@ -24,6 +24,19 @@ CURL_META_PREFIX = '__CURL_META__\t'
 REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
 
 
+def get_github_token():
+    """Return GITHUB_TOKEN / GH_TOKEN from environment, or fall back to local `gh auth token`."""
+    for key in ('GITHUB_TOKEN', 'GH_TOKEN'):
+        val = os.environ.get(key, '').strip()
+        if val:
+            return val
+    try:
+        out = subprocess.check_output(['gh', 'auth', 'token'], text=True, stderr=subprocess.DEVNULL, timeout=2.5)
+        return out.strip() or None
+    except Exception:
+        return None
+
+
 def _safe_url_label(url) -> str:
     """Return scheme://host without credentials, path, query, or fragment for safe error logs."""
     try:

@@ -37,10 +37,6 @@ def load_existing_aliases(skills_root):
     return aliases
 
 
-def title_from_slug(slug):
-    return ' '.join(part.capitalize() for part in slug.split('-'))
-
-
 def _require_single_line(name: str, value: str) -> str:
     text = str(value or '').strip()
     if any(ch in text for ch in ('\r', '\n', '\x00')):

@@ -366,13 +366,8 @@ def has_policy_allow_implicit_false(yaml_text: str) -> bool:
                     in_policy = True
                 elif rest_s.startswith('{'):
                     blob, idx = _collect_balanced_flow(lines, idx, rest_s)
-                    if not blob:
+                    if not _check_policy_flow_map(blob):
                         return False
-                    for item in _split_top_level_flow(blob[1:-1]):
-                        fk, fsep, fv = item.partition(':')
-                        if fsep and _unquote_yaml_key(fk) == 'allow_implicit_invocation':
-                            if not _check_bool_val(fv):
-                                return False
                 else:
                     return False
             idx += 1
@@ -381,13 +376,8 @@ def has_policy_allow_implicit_false(yaml_text: str) -> bool:
         if in_policy:
             if child_indent is None and stripped.startswith('{'):
                 blob, idx = _collect_balanced_flow(lines, idx, stripped)
-                if not blob:
+                if not _check_policy_flow_map(blob):
                     return False
-                for item in _split_top_level_flow(blob[1:-1]):
-                    fk, fsep, fv = item.partition(':')
-                    if fsep and _unquote_yaml_key(fk) == 'allow_implicit_invocation':
-                        if not _check_bool_val(fv):
-                            return False
                 in_policy = False
                 idx += 1
                 continue
@@ -437,6 +427,7 @@ _SEMVER_RE = re.compile(r'^\d+\.\d+\.\d+$')
 _FORBIDDEN_PLUGIN_KEYS = frozenset({'hooks', 'mcpServers', 'lspServers', 'commands', 'apps'})
 _ALLOWED_MARKETPLACE_META_KEYS = frozenset({'description', 'version', 'pluginRoot'})
 _PLUGIN_MANIFEST_FILES = (
+    'plugin.json',
     '.claude-plugin/plugin.json',
     '.codex-plugin/plugin.json',
     '.antigravity-plugin/plugin.json',

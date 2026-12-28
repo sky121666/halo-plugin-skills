@@ -20,11 +20,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
       - name: Probe upstream plugin metadata safely
         env:
           ISSUE_BODY: ${{ github.event.issue.body }}
@@ -32,35 +27,38 @@ jobs:
         run: python3 scripts/github-issue-bot.py --mode triage --output-file /tmp/triage.json
 
       - name: Post or update diagnostic comment
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            const result = JSON.parse(fs.readFileSync('/tmp/triage.json', 'utf8'));
-            const marker = '<!-- halo-plugin-skills-bot -->';
-            const { owner, repo } = context.repo;
-            const issue_number = context.issue.number;
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              owner,
-              repo,
-              issue_number,
-            });
-            const existing = comments.find((c) => c.body && c.body.includes(marker));
-            if (existing) {
-              await github.rest.issues.updateComment({
-                owner,
-                repo,
-                comment_id: existing.id,
-                body: result.markdown,
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number,
-                body: result.markdown,
-              });
-            }
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+
+          repo = os.environ["REPO"]
+          issue_number = os.environ["ISSUE_NUMBER"]
+          markdown = json.loads(Path("/tmp/triage.json").read_text(encoding="utf-8"))["markdown"]
+          marker = "<!-- halo-plugin-skills-bot -->"
+
+          raw_pages = subprocess.check_output(
+              ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/issues/{issue_number}/comments"],
+              text=True,
+          )
+          comments = [c for page in json.loads(raw_pages or "[]") for c in (page if isinstance(page, list) else [page])]
+          existing = next((c for c in comments if isinstance(c, dict) and marker in (c.get("body") or "")), None)
+          payload = json.dumps({"body": markdown}, ensure_ascii=False)
+          if existing:
+              subprocess.run(
+                  ["gh", "api", "--method", "PATCH", f"repos/{repo}/issues/comments/{existing['id']}", "--input", "-"],
+                  input=payload, text=True, check=True,
+              )
+          else:
+              subprocess.run(
+                  ["gh", "api", "--method", "POST", f"repos/{repo}/issues/{issue_number}/comments", "--input", "-"],
+                  input=payload, text=True, check=True,
+              )
+          PY
 
   scaffold_draft_pr:
     name: 维护者授权后生成脚手架或追更 Draft PR
@@ -72,192 +70,182 @@ jobs:
       issues: write
     steps:
       - name: Verify maintainer permission
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const actor = context.actor;
-            const { owner, repo } = context.repo;
-            const perm = await github.rest.repos.getCollaboratorPermissionLevel({
-              owner,
-              repo,
-              username: actor,
-            });
-            const allowed = ['admin', 'maintain', 'write'];
-            if (!allowed.includes(perm.data.permission)) {
-              core.setFailed(`Actor ${actor} lacks maintainer write permission (${perm.data.permission}).`);
-            }
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+          repo, actor = os.environ["REPO"], os.environ["ACTOR"]
+          perm = json.loads(subprocess.check_output(
+              ["gh", "api", f"repos/{repo}/collaborators/{actor}/permission"], text=True
+          )).get("permission")
+          if perm not in {"admin", "maintain", "write"}:
+              print(f"Actor {actor} lacks maintainer write permission ({perm}).", file=sys.stderr)
+              sys.exit(1)
+          PY
 
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
 
       - name: Prepare scaffold/update Draft branch or reuse existing remote branch
         env:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           ISSUE_BODY: ${{ github.event.issue.body }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
-          EXISTING_BRANCH=$(git ls-remote --heads origin "refs/heads/bot/plugin-*-issue-${ISSUE_NUMBER}" "refs/heads/bot/update-*-issue-${ISSUE_NUMBER}" | awk '{print $2}' | sed 's#^refs/heads/##' | head -n 1)
-          if [ -n "${EXISTING_BRANCH}" ]; then
-            echo "Reusing existing remote branch ${EXISTING_BRANCH} to preserve prior commits and resume Draft PR creation."
-            git fetch origin "refs/heads/${EXISTING_BRANCH}:refs/remotes/origin/${EXISTING_BRANCH}"
-            python3 - "${EXISTING_BRANCH}" <<'PY'
-          import json, re, subprocess, sys
+          python3 - <<'PY'
+          import json, os, re, subprocess
           from pathlib import Path
-          branch = sys.argv[1]
-          m = re.match(r'^bot/(plugin|update)-(.+)-issue-\d+$', branch)
-          mode = m.group(1) if m else 'plugin'
-          slug = m.group(2) if m else 'custom'
-          skill = f'halo-plugin-{slug}'
-          src = Path('skills') / skill / 'SOURCE.md'
-          fields = dict(re.findall(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', subprocess.check_output(
-              ['git', 'show', f'origin/{branch}:{src}'], text=True), re.M))
-          href = fields.get('historyReference', '')
-          hm = re.search(r'references/history/([^/]+)/contract\.md', href)
-          old_ver = hm.group(1) if hm else ''
-          action = 'update' if mode == 'update' else 'scaffold'
-          payload = {'action': action, 'branch': branch, 'reused': True}
-          meta = {
-              'skill': skill,
-              'pluginId': fields.get('haloPluginId', slug),
-              'version': fields.get('version', 'unknown'),
-          }
-          if action == 'update':
-              meta['oldVersion'] = old_ver or 'unknown'
-              payload['update'] = meta
+
+          issue_num = os.environ["ISSUE_NUMBER"]
+          repo = os.environ["REPO"]
+          out_path = Path("/tmp/scaffold.json")
+
+          ls_out = subprocess.check_output(
+              ["git", "ls-remote", "--heads", "origin",
+               f"refs/heads/bot/plugin-*-issue-{issue_num}",
+               f"refs/heads/bot/update-*-issue-{issue_num}"],
+              text=True,
+          ).splitlines()
+          existing_branch = ls_out[0].split()[1].removeprefix("refs/heads/") if ls_out else ""
+
+          if existing_branch:
+              print(f"Reusing existing remote branch {existing_branch} to preserve prior commits and resume Draft PR creation.")
+              subprocess.check_call(["git", "fetch", "origin", f"refs/heads/{existing_branch}:refs/remotes/origin/{existing_branch}"])
+              m = re.match(r"^bot/(plugin|update)-(.+)-issue-\d+$", existing_branch)
+              mode, slug = (m.group(1), m.group(2)) if m else ("plugin", "custom")
+              skill = f"halo-plugin-{slug}"
+              raw_src = subprocess.check_output(["git", "show", f"origin/{existing_branch}:skills/{skill}/SOURCE.md"], text=True)
+              fields = dict(re.findall(r"^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$", raw_src, re.M))
+              hm = re.search(r"references/history/([^/]+)/contract\.md", fields.get("historyReference", ""))
+              action = "update" if mode == "update" else "scaffold"
+              meta = {"skill": skill, "pluginId": fields.get("haloPluginId", slug), "version": fields.get("version", "unknown")}
+              data = {"action": action, "branch": existing_branch, "reused": True}
+              if action == "update":
+                  meta["oldVersion"] = hm.group(1) if hm else "unknown"
+                  data["update"] = meta
+              else:
+                  data["scaffold"] = meta
+              out_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
           else:
-              payload['scaffold'] = meta
-          Path('/tmp/scaffold.json').write_text(json.dumps(payload, ensure_ascii=False), encoding='utf-8')
+              subprocess.check_call(["python3", "scripts/github-issue-bot.py", "--mode", "approved", "--output-file", str(out_path)])
+              data = json.loads(out_path.read_text(encoding="utf-8"))
+
+          if data["action"] == "noop":
+              raise SystemExit(0)
+
+          if data["action"] == "update":
+              u = data["update"]
+              target = f"{u['pluginId']}@{u['version']}"
+              plan = json.loads(subprocess.check_output(
+                  ["python3", "scripts/check-community-queue.py", "--repo", repo, "--target", target], text=True
+              ))["syncPlan"]
+              if plan["alreadyOpen"]:
+                  key, prs = next(iter(plan["alreadyOpen"].items()))
+                  links = ", ".join(pr["url"] for pr in prs)
+                  data = {"action": "noop", "reason": "already_open", "comment": f"{key} 已有开放的追更 PR，沿用 {links}"}
+                  out_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+                  raise SystemExit(0)
+
+          if not existing_branch:
+              is_upd = data["action"] == "update"
+              meta = data["update"] if is_upd else data["scaffold"]
+              msg = (
+                  f"chore(plugin): 预备 {meta['pluginId']} {meta['oldVersion']} -> {meta['version']} 追更 Draft (#{issue_num})"
+                  if is_upd else
+                  f"chore(plugin): 初始化 {meta['pluginId']} {meta['version']} 契约脚手架 (#{issue_num})"
+              )
+              subprocess.check_call(["git", "config", "user.name", "github-actions[bot]"])
+              subprocess.check_call(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"])
+              subprocess.check_call([
+                  "git", "add", "README.md",
+                  "skills/halo-plugin-adaptation-contract/SOURCE.md",
+                  "skills/halo-plugin-adaptation-contract/references/plugin-skill-index.md",
+                  f"skills/{meta['skill']}",
+              ])
+              subprocess.check_call(["git", "commit", "-m", msg])
+              subprocess.check_call(["git", "push", "-u", "origin", data["branch"]])
           PY
-          else
-            python3 scripts/github-issue-bot.py --mode approved --output-file /tmp/scaffold.json
-          fi
-          ACTION=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["action"])')
-          if [ "$ACTION" = "noop" ]; then
-            exit 0
-          fi
-          if [ "$ACTION" = "update" ]; then
-            TARGET=$(python3 -c 'import json; u=json.load(open("/tmp/scaffold.json"))["update"]; print(u["pluginId"] + "@" + u["version"])')
-            python3 scripts/check-community-queue.py --repo "$GITHUB_REPOSITORY" --target "$TARGET" > /tmp/sync-plan.json
-            python3 - <<'PY'
-          import json
-          from pathlib import Path
-          plan = json.loads(Path('/tmp/sync-plan.json').read_text())['syncPlan']
-          if plan['alreadyOpen']:
-              key, prs = next(iter(plan['alreadyOpen'].items()))
-              links = ', '.join(pr['url'] for pr in prs)
-              result = {'action': 'noop', 'reason': 'already_open', 'comment': f'{key} 已有开放的追更 PR，沿用 {links}'}
-              Path('/tmp/scaffold.json').write_text(json.dumps(result, ensure_ascii=False))
-          PY
-          fi
-          if [ -z "${EXISTING_BRANCH}" ] && [ "$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["action"])')" != "noop" ]; then
-            BRANCH=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["branch"])')
-            if [ "${ACTION}" = "update" ]; then
-              SKILL=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["skill"])')
-              PID=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["pluginId"])')
-              OLD_VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["oldVersion"])')
-              VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["update"]["version"])')
-              COMMIT_MSG="chore(plugin): 预备 ${PID} ${OLD_VER} -> ${VER} 追更 Draft (#${ISSUE_NUMBER})"
-            else
-              SKILL=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["skill"])')
-              PID=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["pluginId"])')
-              VER=$(python3 -c 'import json; print(json.load(open("/tmp/scaffold.json"))["scaffold"]["version"])')
-              COMMIT_MSG="chore(plugin): 初始化 ${PID} ${VER} 契约脚手架 (#${ISSUE_NUMBER})"
-            fi
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add README.md \
-                    skills/halo-plugin-adaptation-contract/SOURCE.md \
-                    skills/halo-plugin-adaptation-contract/references/plugin-skill-index.md \
-                    "skills/${SKILL}"
-            git commit -m "${COMMIT_MSG}"
-            git push -u origin "${BRANCH}"
-          fi
 
       - name: Open Draft Pull Request & notify Issue
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            const data = JSON.parse(fs.readFileSync('/tmp/scaffold.json', 'utf8'));
-            const { owner, repo } = context.repo;
-            const issue_number = context.issue.number;
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
 
-            if (data.action === 'noop') {
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number,
-                body: data.comment || 'ℹ️ 当前插件基线无需自动生成追更 Draft PR。',
-              });
-              return;
-            }
+          repo = os.environ["REPO"]
+          owner = repo.split("/", 1)[0]
+          issue_number = os.environ["ISSUE_NUMBER"]
+          data = json.loads(Path("/tmp/scaffold.json").read_text(encoding="utf-8"))
 
-            const isUpdate = data.action === 'update';
-            const meta = isUpdate ? data.update : data.scaffold;
-            const { pluginId, version, skill } = meta;
-            const oldVer = meta.oldVersion || '';
-            const branch = data.branch;
-            const compareUrl = data.compare?.compareUrl;
+          def post_comment(body: str):
+              subprocess.run(
+                  ["gh", "api", "--method", "POST", f"repos/{repo}/issues/{issue_number}/comments", "--input", "-"],
+                  input=json.dumps({"body": body}, ensure_ascii=False), text=True, check=True,
+              )
 
-            const existingPrs = await github.rest.pulls.list({
-              owner,
-              repo,
-              head: `${owner}:${branch}`,
-              base: 'main',
-              state: 'open',
-            });
+          if data["action"] == "noop":
+              post_comment(data.get("comment") or "ℹ️ 当前插件基线无需自动生成追更 Draft PR。")
+              raise SystemExit(0)
 
-            let prUrl = existingPrs.data[0]?.html_url;
-            if (!prUrl) {
-              const title = isUpdate
-                ? `docs(plugin): 更新 ${pluginId} ${oldVer} -> ${version} 适配契约`
-                : `feat(plugin): 新增 ${pluginId} ${version} 插件适配技能`;
-              const bodyLines = isUpdate
-                ? [
-                    `<!-- halo-contract-update: ${pluginId}@${version} -->`,
-                    `自动响应 #${issue_number} 预备的契约追更 Draft PR（\`skills/${skill}\`：\`${oldVer}\` → \`${version}\`）。`,
-                    '',
-                    '- 已自动归档旧基线快照至 `skills/' + skill + '/references/history/' + oldVer + '/`',
-                    '- 已更新 `SOURCE.md`、活跃索引与 `README.md` 基线表',
-                    ...(compareUrl ? [`- 上游 Compare：${compareUrl}`] : []),
-                    '',
-                    '### 合并前必做项（CI 当前会自动拦截 `TODO:` 占位符）',
-                    `- [ ] 核查固定版本源码／官方发行说明并更新 \`skills/${skill}/references/contract.md\`，移除顶部 \`TODO:\` 提示`,
-                    `- [ ] 确认 \`surfaces\` 切面与实际源码一致`,
-                    '',
-                    `Closes #${issue_number}`,
+          is_update = data["action"] == "update"
+          meta = data["update"] if is_update else data["scaffold"]
+          pid, ver, skill, old_ver = meta["pluginId"], meta["version"], meta["skill"], meta.get("oldVersion", "")
+          branch = data["branch"]
+          compare_url = (data.get("compare") or {}).get("compareUrl")
+
+          existing_prs = json.loads(subprocess.check_output(
+              ["gh", "api", f"repos/{repo}/pulls?head={owner}:{branch}&base=main&state=open"], text=True
+          ))
+          pr_url = existing_prs[0]["html_url"] if existing_prs else None
+          if not pr_url:
+              title = (
+                  f"docs(plugin): 更新 {pid} {old_ver} -> {ver} 适配契约"
+                  if is_update else
+                  f"feat(plugin): 新增 {pid} {ver} 插件适配技能"
+              )
+              if is_update:
+                  body_lines = [
+                      f"<!-- halo-contract-update: {pid}@{ver} -->",
+                      f"自动响应 #{issue_number} 预备的契约追更 Draft PR（`skills/{skill}`：`{old_ver}` → `{ver}`）。",
+                      "",
+                      f"- 已自动归档旧基线快照至 `skills/{skill}/references/history/{old_ver}/`",
+                      "- 已更新 `SOURCE.md`、活跃索引与 `README.md` 基线表",
+                      *([f"- 上游 Compare：{compare_url}"] if compare_url else []),
+                      "",
+                      "### 合并前必做项（CI 当前会自动拦截 `TODO:` 占位符）",
+                      f"- [ ] 核查固定版本源码／官方发行说明并更新 `skills/{skill}/references/contract.md`，移除顶部 `TODO:` 提示",
+                      "- [ ] 确认 `surfaces` 切面与实际源码一致",
+                      "",
+                      f"Closes #{issue_number}",
                   ]
-                : [
-                    `自动响应 #${issue_number} 生成的契约脚手架（技能目录：\`skills/${skill}\`）。`,
-                    '',
-                    '### 合并前必做项（CI 当前会自动拦截 `TODO:` 占位符）',
-                    `- [ ] 核查固定版本源码并补全 \`skills/${skill}/references/contract.md\` 中的主题路由、Finder、CSS 变量与权限边界，移除全部 \`TODO:\``,
-                    `- [ ] 确认 \`surfaces\` 切面与实际源码一致`,
-                    '',
-                    `Closes #${issue_number}`,
-                  ];
+              else:
+                  body_lines = [
+                      f"自动响应 #{issue_number} 生成的契约脚手架（技能目录：`skills/{skill}`）。",
+                      "",
+                      "### 合并前必做项（CI 当前会自动拦截 `TODO:` 占位符）",
+                      f"- [ ] 核查固定版本源码并补全 `skills/{skill}/references/contract.md` 中的主题路由、Finder、CSS 变量与权限边界，移除全部 `TODO:`",
+                      "- [ ] 确认 `surfaces` 切面与实际源码一致",
+                      "",
+                      f"Closes #{issue_number}",
+                  ]
+              pr_resp = subprocess.check_output(
+                  ["gh", "api", "--method", "POST", f"repos/{repo}/pulls", "--input", "-"],
+                  input=json.dumps({"title": title, "head": branch, "base": "main", "draft": True, "body": "\n".join(body_lines)}, ensure_ascii=False),
+                  text=True,
+              )
+              pr_url = json.loads(pr_resp)["html_url"]
 
-              const pr = await github.rest.pulls.create({
-                owner,
-                repo,
-                title,
-                head: branch,
-                base: 'main',
-                draft: true,
-                body: bodyLines.join('\n'),
-              });
-              prUrl = pr.data.html_url;
-            }
-
-            const actionLabel = isUpdate ? '追更预处理分支与 Draft PR' : '脚手架分支与 Draft PR';
-            await github.rest.issues.createComment({
-              owner,
-              repo,
-              issue_number,
-              body: `🚀 已根据维护者 \`approved\` 授权自动生成${actionLabel}：${prUrl}\n\n接下来可使用本地 AI Agent 核查源码补全 \`contract.md\`（移除 \`TODO:\`）后转正合入。`,
-            });
+          action_label = "追更预处理分支与 Draft PR" if is_update else "脚手架分支与 Draft PR"
+          post_comment(
+              f"🚀 已根据维护者 `approved` 授权自动生成{action_label}：{pr_url}\n\n"
+              "接下来可使用本地 AI Agent 核查源码补全 `contract.md`（移除 `TODO:`）后转正合入。"
+          )
+          PY

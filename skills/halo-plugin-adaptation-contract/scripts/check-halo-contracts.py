@@ -328,6 +328,31 @@ def revision_errors(root, base):
     return errors
 
 
+def _check_dates(name, d, errors, stale_notices):
+    for key in ('lastChecked', 'contentReviewedAt'):
+        try:
+            age = (dt.datetime.now(dt.timezone.utc).date() - dt.date.fromisoformat(d.get(key, ''))).days
+            if age > 14:
+                stale_notices.append(f'{name}: {key} is {age} days old; not proof of version drift')
+        except ValueError:
+            errors.append(f'{name}: invalid {key}')
+
+
+def _collect_history_targets(base, d, errors):
+    targets = []
+    if d.get('historyReference') and d['historyReference'] != 'none':
+        href_main = local_ref(base, d['historyReference'], errors)
+        if href_main is not None:
+            targets.append(href_main)
+    hist_root = base / 'references/history'
+    if hist_root.is_dir():
+        for hdir in sorted(p for p in hist_root.iterdir() if p.is_dir()):
+            href = local_ref(base, f'references/history/{hdir.name}/contract.md', errors)
+            if href is not None and href not in targets:
+                targets.append(href)
+    return targets
+
+
 def check_core_contract(root, errors, warnings, stale_notices):
     """Validate skills/halo-core-adaptation-contract when present or in repository layout."""
     base = root / CORE_SKILL
@@ -352,14 +377,7 @@ def check_core_contract(root, errors, warnings, stale_notices):
             errors.append(f'{CORE_SKILL}: {key} is not an exact stable release')
     if d.get('version') != d.get('latestVersion'):
         warnings.append(f'{CORE_SKILL}: core baseline differs from observed latest; inspect release evidence')
-    for key in ['lastChecked', 'contentReviewedAt']:
-        try:
-            day = dt.date.fromisoformat(d.get(key, ''))
-            age = (dt.datetime.now(dt.timezone.utc).date() - day).days
-            if age > 14:
-                stale_notices.append(f'{CORE_SKILL}: {key} is {age} days old; not proof of version drift')
-        except ValueError:
-            errors.append(f'{CORE_SKILL}: invalid {key}')
+    _check_dates(CORE_SKILL, d, errors, stale_notices)
     if not revision_number(d.get('knowledgeRevision', '')):
         errors.append(f'{CORE_SKILL}: invalid knowledgeRevision')
     for key in ['upstream', 'documentation', 'requirementsEvidence']:
@@ -389,18 +407,7 @@ def check_core_contract(root, errors, warnings, stale_notices):
             errors.append(f'{CORE_SKILL}: contract baseline differs from SOURCE.md')
         if 'TODO:' in c:
             errors.append(f'{CORE_SKILL}: contract contains unfinished TODO placeholder')
-    history_targets = []
-    if d.get('historyReference') and d['historyReference'] != 'none':
-        href_main = local_ref(base, d['historyReference'], errors)
-        if href_main is not None:
-            history_targets.append(href_main)
-    hist_root = base / 'references/history'
-    if hist_root.is_dir():
-        for hdir in sorted(p for p in hist_root.iterdir() if p.is_dir()):
-            href = local_ref(base, f'references/history/{hdir.name}/contract.md', errors)
-            if href is not None and href not in history_targets:
-                history_targets.append(href)
-    for history in history_targets:
+    for history in _collect_history_targets(base, d, errors):
         h_src = local_ref(base, history.parent.relative_to(base.resolve()) / 'SOURCE.md', errors)
         if h_src is None:
             continue
@@ -468,14 +475,7 @@ def inspect(root, diff_base=''):
                 errors.append(f'{name}: {key} is not an exact stable release')
         if d.get('version') != d.get('latestVersion'):
             warnings.append(f'{name}: explanation baseline differs from observed latest; inspect target-specific evidence')
-        for key in ['lastChecked', 'contentReviewedAt']:
-            try:
-                day = dt.date.fromisoformat(d.get(key, ''))
-                age = (dt.datetime.now(dt.timezone.utc).date() - day).days
-                if age > 14:
-                    stale_notices.append(f'{name}: {key} is {age} days old; not proof of version drift')
-            except ValueError:
-                errors.append(f'{name}: invalid {key}')
+        _check_dates(name, d, errors, stale_notices)
         if not revision_number(d.get('knowledgeRevision', '')):
             errors.append(f'{name}: invalid knowledgeRevision')
         for key in ['documentation', 'requirementsEvidence', 'pluginIdEvidence', 'upstream']:
@@ -515,18 +515,7 @@ def inspect(root, diff_base=''):
                 uncovered = [s for s in raw_surfaces if not _contract_covers_surface(s, stripped_c)]
                 if uncovered:
                     errors.append(f'{name}: contract does not cover declared surface(s): {", ".join(uncovered)}')
-        history_targets = []
-        if d.get('historyReference'):
-            href_main = local_ref(base, d['historyReference'], errors)
-            if href_main is not None:
-                history_targets.append(href_main)
-        hist_root = base / 'references/history'
-        if hist_root.is_dir():
-            for hdir in sorted(p for p in hist_root.iterdir() if p.is_dir()):
-                href = local_ref(base, f'references/history/{hdir.name}/contract.md', errors)
-                if href is not None and href not in history_targets:
-                    history_targets.append(href)
-        for history in history_targets:
+        for history in _collect_history_targets(base, d, errors):
             h_src = local_ref(base, history.parent.relative_to(base.resolve()) / 'SOURCE.md', errors)
             if h_src is None:
                 continue
