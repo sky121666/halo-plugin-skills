@@ -4,10 +4,13 @@ import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SEMVER_RE = re.compile(r'^(\d+)\.(\d+)\.(\d+)$')
+SAFE_GIT_REF_RE = re.compile(r'^[A-Za-z0-9._/^~@{}][A-Za-z0-9._/^~@{}-]{0,127}$')
+ZERO_SHA = '0' * 40
 PLUGIN_MANIFEST_PATHS = (
     'plugin.json',
     '.claude-plugin/plugin.json',
@@ -22,35 +25,47 @@ def _parse_semver(ver):
     return tuple(int(x) for x in m.groups()) if m else None
 
 
-def inspect_package_versions(repo_root: Path) -> dict:
-    """Read and validate versions across all present plugin and marketplace manifests."""
-    root = repo_root.resolve()
+def _collect_manifest_slots(read_fn, *, at_ref: str = ''):
+    """Read and validate X.Y.Z version slots across plugin and marketplace manifests."""
     slots, errors = {}, []
+    suffix = f' at {at_ref}' if at_ref else ''
 
-    def _record(rel: str, slot: str, label: str, ver):
+    def _record(rel: str, slot: str, ver):
         slots[f'{rel}#{slot}'] = ver
         if not isinstance(ver, str) or not SEMVER_RE.fullmatch(ver):
-            errors.append(f'{rel}: invalid {label} {ver!r}')
+            errors.append(f'{rel}: invalid {slot}{suffix}: {ver!r}' if at_ref else f'{rel}: invalid {slot} {ver!r}')
 
     for rel in (*PLUGIN_MANIFEST_PATHS, MARKETPLACE_PATH):
-        path = root / rel
-        if not path.is_file():
-            continue
         try:
-            data = json.loads(path.read_text(encoding='utf-8'))
-        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raw = read_fn(rel)
+        except (OSError, UnicodeError) as exc:
             errors.append(f'{rel}: unreadable or invalid JSON ({exc})')
             continue
+        if raw is None:
+            continue
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            errors.append(f'{rel}: invalid JSON{suffix} ({exc.msg})' if at_ref else f'{rel}: unreadable or invalid JSON ({exc})')
+            continue
         if rel != MARKETPLACE_PATH:
-            _record(rel, 'version', 'version', data.get('version') if isinstance(data, dict) else None)
+            _record(rel, 'version', data.get('version') if isinstance(data, dict) else None)
         elif isinstance(data, dict):
             meta = data.get('metadata')
             if isinstance(meta, dict) and 'version' in meta:
-                _record(rel, 'metadata.version', 'metadata.version', meta.get('version'))
+                _record(rel, 'metadata.version', meta.get('version'))
             for idx, entry in enumerate(data.get('plugins') if isinstance(data.get('plugins'), list) else ()):
                 if isinstance(entry, dict) and 'version' in entry:
-                    _record(rel, f'plugins[{idx}].version', f'plugins[{idx}].version', entry.get('version'))
+                    _record(rel, f'plugins[{idx}].version', entry.get('version'))
+    return slots, errors
 
+
+def inspect_package_versions(repo_root: Path) -> dict:
+    """Read and validate versions across all present plugin and marketplace manifests."""
+    root = repo_root.resolve()
+    slots, errors = _collect_manifest_slots(
+        lambda rel: (root / rel).read_text(encoding='utf-8') if (root / rel).is_file() else None
+    )
     if not slots and not errors:
         errors.append('No plugin manifests found')
     unique_versions = set(slots.values())
@@ -63,6 +78,104 @@ def inspect_package_versions(repo_root: Path) -> dict:
         'consistent': consistent,
         'currentVersion': next(iter(unique_versions)) if consistent else None,
         'slots': slots,
+        'errors': errors,
+    }
+
+
+def _git_show_text(repo_root: Path, ref: str, rel_path: str):
+    proc = subprocess.run(
+        ['git', 'show', f'{ref}:{rel_path}'],
+        cwd=repo_root,
+        text=True,
+        capture_output=True,
+        check=False,
+        timeout=15,
+    )
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def _inspect_package_version_at_ref(repo_root: Path, ref: str):
+    """Read and validate synchronized X.Y.Z version across plugin and marketplace manifests at a Git ref."""
+    slots, errors = _collect_manifest_slots(lambda rel: _git_show_text(repo_root, ref, rel), at_ref=ref)
+    if not slots and not errors:
+        return None, []
+    unique = set(slots.values())
+    if len(unique) > 1:
+        errors.append(f'Manifest versions disagree at {ref}: {slots}')
+    return (None, errors) if errors else (next(iter(unique)), [])
+
+
+def check_bump_against_base(repo_root: Path, diff_base: str, current_version: str) -> dict:
+    """Require package version to increment whenever files under skills/ change relative to diff_base."""
+    root = repo_root.resolve()
+    raw_base = str(diff_base or '').strip()
+    if not raw_base or raw_base.startswith('-') or not SAFE_GIT_REF_RE.fullmatch(raw_base):
+        return {
+            'diffBase': raw_base,
+            'baseCommit': None,
+            'baseVersion': None,
+            'changedSkillFiles': [],
+            'bumpRequired': False,
+            'errors': [f'Invalid git ref for --diff-base: {diff_base!r}'],
+        }
+
+    try:
+        base_commit = subprocess.check_output(
+            ['git', 'rev-parse', '--verify', f'{raw_base}^{{commit}}'],
+            cwd=root,
+            text=True,
+            stderr=subprocess.PIPE,
+            timeout=15,
+        ).strip()
+        diff_out = subprocess.check_output(
+            ['git', 'diff', '--name-only', base_commit, '--', 'skills/'],
+            cwd=root,
+            text=True,
+            stderr=subprocess.PIPE,
+            timeout=15,
+        )
+        untracked_out = subprocess.check_output(
+            ['git', 'ls-files', '--others', '--exclude-standard', '--', 'skills/'],
+            cwd=root,
+            text=True,
+            stderr=subprocess.PIPE,
+            timeout=15,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {
+            'diffBase': raw_base,
+            'baseCommit': None,
+            'baseVersion': None,
+            'changedSkillFiles': [],
+            'bumpRequired': False,
+            'errors': [f'Cannot compare package version against {raw_base}: {exc}'],
+        }
+
+    changed_skill_files = sorted({
+        line.strip() for line in (diff_out.splitlines() + untracked_out.splitlines()) if line.strip()
+    })
+    base_version, base_errors = _inspect_package_version_at_ref(root, base_commit)
+    errors = list(base_errors)
+
+    cur_tuple = _parse_semver(current_version)
+    base_tuple = _parse_semver(base_version) if base_version else None
+    if cur_tuple and base_tuple:
+        if cur_tuple < base_tuple:
+            errors.append(
+                f'Package version regressed relative to {raw_base} ({current_version} < {base_version})'
+            )
+        elif changed_skill_files and cur_tuple <= base_tuple:
+            errors.append(
+                f'skills/ changed relative to {raw_base} ({len(changed_skill_files)} file(s)) without bumping '
+                f"package version ({current_version} <= {base_version}); run 'python3 scripts/bump-package-version.py --bump patch'"
+            )
+
+    return {
+        'diffBase': raw_base,
+        'baseCommit': base_commit,
+        'baseVersion': base_version,
+        'changedSkillFiles': changed_skill_files,
+        'bumpRequired': bool(changed_skill_files),
         'errors': errors,
     }
 
@@ -155,14 +268,25 @@ def main(argv=None) -> int:
     mode.add_argument('--check', action='store_true', help='Verify manifest version consistency')
     mode.add_argument('--bump', choices=['patch', 'minor', 'major'], help='Increment semver part')
     mode.add_argument('--version', help='Explicit target X.Y.Z version')
+    parser.add_argument('--diff-base', default='', help='With --check, require version bump when skills/ changes relative to this Git ref')
     parser.add_argument('--dry-run', action='store_true', help='Compute changes without writing files')
     parser.add_argument('--force', action='store_true', help='Allow bump/set across drifted or equal/lower versions')
     args = parser.parse_args(argv)
 
+    diff_base = str(args.diff_base or '').strip()
+    if diff_base and not args.check:
+        parser.error('--diff-base can only be used with --check')
+
     if args.check:
         report = inspect_package_versions(args.repo_root)
+        if report['consistent'] and diff_base and diff_base != ZERO_SHA:
+            diff_check = check_bump_against_base(args.repo_root, diff_base, report['currentVersion'])
+            report['diffCheck'] = diff_check
+            if diff_check['errors']:
+                report['errors'].extend(diff_check['errors'])
+                report['status'] = 'blocked'
         print(json.dumps(report, ensure_ascii=False, indent=2))
-        return 0 if report['consistent'] else 2
+        return 2 if report['errors'] else 0
 
     if args.bump:
         info = inspect_package_versions(args.repo_root)

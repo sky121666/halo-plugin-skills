@@ -1,6 +1,6 @@
 # ai-page-builder 契约
 
-版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录是静态源码审查，不代表站点安装或主题实测；上一版 `1.2.1`（Halo `>=2.26.0`）快照见 [history/1.2.1/contract.md](history/1.2.1/contract.md)。
+版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录是静态源码审查，不代表站点安装或主题实测；上一版 `1.3.0`（Halo `>=2.28.0`）快照见 [history/1.3.0/contract.md](history/1.3.0/contract.md)，Halo 2.26 / 2.27 站点参见 [history/1.2.1/contract.md](history/1.2.1/contract.md)。
 
 ## Baseline
 
@@ -8,11 +8,16 @@
 | --- | --- |
 | Plugin ID | `ai-page-builder` |
 | Aliases / Store App | `plugin-ai-page-builder`；应用市场 `app-gscuxwkq` |
-| Documentation baseline | `1.3.0` |
+| Documentation baseline | `1.4.0` |
 | Baseline Halo requirement | `>=2.28.0` |
-| Optional plugin dependencies | `ai-foundation?: ">=1.1.1 & <2.0.0"`、`mcp-server?: ">=1.3.0 & <2.0.0"` |
-| Evidence | Git tag `v1.3.0` / `19e6eddcf3c1373d916dbb4905e3504a9ab0a800`；2026-12-20 核对 `plugin.yaml`、`v1.2.1...v1.3.0` 差异、`PageRouter.java`、`PageRenderer.java`、`PagePaths.java`、`PageAccess.java`、`assets-proxy.yaml`、`templates/ai-page-builder*.html` 与 `README.md` |
+| Optional plugin dependencies | `ai-foundation?: ">=1.1.1 & <2.0.0"`、`mcp-server?: ">=1.3.0 & <2.0.0"`、`PluginSitemap?: ">=1.4.0 & <2.0.0"` |
+| Evidence | Git tag `v1.4.0` / `adb6d1fdce0eec349828196d7e846af02b6bd563`；2026-12-25 核对 `plugin.yaml`、`v1.3.0...v1.4.0` 差异、`AiPageBuilderSitemapSource.java`、`AiPageBuilderSitemapConfiguration.java`、`sitemap-source.yaml` 与 `README.md` |
 | Skill policy | `report-only` |
+
+## 1.3.0 → 1.4.0 变更摘要
+
+- **新增可选站点地图数据源扩展（#72）**：新增 `extensions/sitemap-source.yaml`（`ai-page-builder-sitemap-source` → `extensionPointName: sitemap-source`）与 `AiPageBuilderSitemapSource`（由 `AiPageBuilderSitemapConfiguration` 通过 `@ConditionalOnClass(name = "run.halo.sitemap.SitemapSource")` 条件装配，新增可选依赖 `PluginSitemap?: ">=1.4.0 & <2.0.0"`）。仅输出未删除（`notDeleting()` 且 `!ExtensionUtil.isDeleted(page)`）、已发布（`spec.publishedRevision != null`）、公开可访问（`!spec.authorizeRequired`）且 slug 合法（`PagePaths.allowed(slug)`）的页面 `SitemapEntry("/" + slug, updatedAt ?? creationTimestamp)`，自动排除受限页、草稿、删除中与保留前缀路径。
+- **前台主题契约保持稳定**：`PageRouter`、`PageRenderer`、`ai-page-builder.html` / `ai-page-builder-standalone.html` 模板签名、`PagePaths` 保留前缀、`PageAccess` 权限与超管脚本隔离、`PageCacheResponse` 缓存头均无变更。
 
 ## 1.2.1 → 1.3.0 变更摘要
 
@@ -65,10 +70,11 @@
 
 ## 固定来源
 
-- [v1.3.0 发行说明](https://github.com/halo-dev/plugin-ai-page-builder/releases/tag/v1.3.0)、[v1.2.1...v1.3.0 源码对比](https://github.com/halo-dev/plugin-ai-page-builder/compare/v1.2.1...v1.3.0)
-- [plugin.yaml（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/resources/plugin.yaml)
-- [ai-page-builder.html（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/resources/templates/ai-page-builder.html)、[ai-page-builder-standalone.html（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/resources/templates/ai-page-builder-standalone.html)
-- [PageRouter.java（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/java/run/halo/aipagebuilder/page/PageRouter.java)、[PageRenderer.java（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/java/run/halo/aipagebuilder/page/PageRenderer.java)、[PageCacheResponse.java（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/java/run/halo/aipagebuilder/page/PageCacheResponse.java)
-- [PagePaths.java（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/java/run/halo/aipagebuilder/page/PagePaths.java)、[PageAccess.java（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/java/run/halo/aipagebuilder/security/PageAccess.java)
-- [assets-proxy.yaml（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/src/main/resources/extensions/assets-proxy.yaml)、[README.md（`v1.3.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/19e6eddcf3c1373d916dbb4905e3504a9ab0a800/README.md)
+- [v1.4.0 发行说明](https://github.com/halo-dev/plugin-ai-page-builder/releases/tag/v1.4.0)、[v1.3.0...v1.4.0 源码对比](https://github.com/halo-dev/plugin-ai-page-builder/compare/v1.3.0...v1.4.0)
+- [plugin.yaml（`v1.4.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/adb6d1fdce0eec349828196d7e846af02b6bd563/src/main/resources/plugin.yaml)、[sitemap-source.yaml（`v1.4.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/adb6d1fdce0eec349828196d7e846af02b6bd563/src/main/resources/extensions/sitemap-source.yaml)
+- [AiPageBuilderSitemapSource.java（`v1.4.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/adb6d1fdce0eec349828196d7e846af02b6bd563/src/main/java/run/halo/aipagebuilder/sitemap/AiPageBuilderSitemapSource.java)、[AiPageBuilderSitemapConfiguration.java（`v1.4.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/adb6d1fdce0eec349828196d7e846af02b6bd563/src/main/java/run/halo/aipagebuilder/sitemap/AiPageBuilderSitemapConfiguration.java)
+- [ai-page-builder.html（`v1.4.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/adb6d1fdce0eec349828196d7e846af02b6bd563/src/main/resources/templates/ai-page-builder.html)、[ai-page-builder-standalone.html（`v1.4.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/adb6d1fdce0eec349828196d7e846af02b6bd563/src/main/resources/templates/ai-page-builder-standalone.html)
+- [PageRouter.java（`v1.4.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/adb6d1fdce0eec349828196d7e846af02b6bd563/src/main/java/run/halo/aipagebuilder/page/PageRouter.java)、[PageRenderer.java（`v1.4.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/adb6d1fdce0eec349828196d7e846af02b6bd563/src/main/java/run/halo/aipagebuilder/page/PageRenderer.java)、[PageCacheResponse.java（`v1.4.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/adb6d1fdce0eec349828196d7e846af02b6bd563/src/main/java/run/halo/aipagebuilder/page/PageCacheResponse.java)
+- [PagePaths.java（`v1.4.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/adb6d1fdce0eec349828196d7e846af02b6bd563/src/main/java/run/halo/aipagebuilder/page/PagePaths.java)、[PageAccess.java（`v1.4.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/adb6d1fdce0eec349828196d7e846af02b6bd563/src/main/java/run/halo/aipagebuilder/security/PageAccess.java)
+- [assets-proxy.yaml（`v1.4.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/adb6d1fdce0eec349828196d7e846af02b6bd563/src/main/resources/extensions/assets-proxy.yaml)、[README.md（`v1.4.0`）](https://github.com/halo-dev/plugin-ai-page-builder/blob/adb6d1fdce0eec349828196d7e846af02b6bd563/README.md)
 - 可变网页：[Halo 应用市场页（`app-gscuxwkq`）](https://www.halo.run/store/apps/app-gscuxwkq)

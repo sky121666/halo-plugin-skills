@@ -1,6 +1,6 @@
 ---
 name: halo-plugin-photos
-description: "Halo 图库（PluginPhotos）插件契约：相册与详情路由、photoFinder、导航上下文与无回退模板约束。"
+description: "Halo 图库（PluginPhotos）插件契约：相册与详情路由、内置默认模板与主题覆写、photoFinder 与导航上下文。"
 ---
 
 # Halo `PluginPhotos` 插件适配契约
@@ -16,5 +16,5 @@ description: "Halo 图库（PluginPhotos）插件契约：相册与详情路由�
 
 ## 插件专属边界
 
-- 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。
-- 升级契约基线时保留旧主题分支所需的兼容说明。
+- 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”；升级契约基线时保留旧主题分支所需的兼容说明。
+- `v2.2.0` 起已内置 `/photos` 与 `/photos/{name}` 默认模板（依赖主题 `layout :: html(head, content)` 布局契约，通过 `TemplateNameResolver.resolveTemplateNameOrDefault` 优先命中主题同名模板）；旧基线 `2.1.2`（Halo `<2.28.0`）无 `photo.html` 兜底，详见 `references/history/2.1.2/contract.md`。
