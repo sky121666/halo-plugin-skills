@@ -26,33 +26,19 @@ def _load_sibling(module_name: str, filename: str):
 _http_safe = _load_sibling('halo_skills_http_safe', '_http_safe.py')
 _halo_store = _load_sibling('halo_skills_halo_store', '_halo_store.py')
 
-# Backward-compatible re-exports from `_http_safe`
-DEFAULT_MAX_BYTES = _http_safe.DEFAULT_MAX_BYTES
-STDERR_TAIL_LIMIT = _http_safe.STDERR_TAIL_LIMIT
+# Backward-compatible re-exports used by callers/tests
 CURL_META_PREFIX = _http_safe.CURL_META_PREFIX
-REDIRECT_CODES = _http_safe.REDIRECT_CODES
-_is_disallowed_ip_literal = _http_safe.is_disallowed_ip_literal
 _validate_https_url = _http_safe.validate_https_url
-_sanitize_curl_value = _http_safe.sanitize_curl_value
 _build_curl_config = _http_safe.build_curl_config
-_parse_curl_stderr = _http_safe.parse_curl_stderr
 http_get = _http_safe.http_get
-http_post_json = _http_safe.http_post_json
+get_github_token = _http_safe.get_github_token
 
-# Backward-compatible re-exports from `_halo_store`
 SEMVER_RE = _halo_store.SEMVER_RE
-VERSION_TOKEN_RE = _halo_store.VERSION_TOKEN_RE
 HALO_STORE_RE = _halo_store.HALO_STORE_RE
-RELEASE_SLUG_RE = _halo_store.RELEASE_SLUG_RE
 parse_stable_semver = _halo_store.parse_stable_semver
-_classify_version_token = _halo_store.classify_version_token
 _iter_jar_filenames = _halo_store.iter_jar_filenames
 _extract_title_text = _halo_store.extract_title_text
 _flatten_html_text = _halo_store.flatten_html_text
-_ReleaseLinkParser = _halo_store.ReleaseLinkParser
-_collect_all_release_entries = _halo_store.collect_all_release_entries
-extract_halo_store_release_entries = _halo_store.extract_halo_store_release_entries
-extract_halo_store_release_slugs = _halo_store.extract_halo_store_release_slugs
 extract_halo_store_release_version = _halo_store.extract_halo_store_release_version
 parse_halo_store_releases = _halo_store.parse_halo_store_releases
 
@@ -72,18 +58,6 @@ IGNORED_GH_REPOS = frozenset({
     ('halo-dev', 'cli'),
     ('halo-dev', 'dev-skills'),
 })
-
-
-def get_github_token():
-    for key in ('GITHUB_TOKEN', 'GH_TOKEN'):
-        val = os.environ.get(key, '').strip()
-        if val:
-            return val
-    try:
-        out = subprocess.check_output(['gh', 'auth', 'token'], text=True, stderr=subprocess.DEVNULL, timeout=2.5)
-        return out.strip() or None
-    except Exception:
-        return None
 
 
 def parse_git_ls_remote_tags(raw_stdout):

@@ -25,49 +25,47 @@ def _parse_semver(ver):
     return tuple(int(x) for x in m.groups()) if m else None
 
 
+def _collect_manifest_slots(read_fn, *, at_ref: str = ''):
+    """Read and validate X.Y.Z version slots across plugin and marketplace manifests."""
+    slots, errors = {}, []
+    suffix = f' at {at_ref}' if at_ref else ''
+
+    def _record(rel: str, slot: str, ver):
+        slots[f'{rel}#{slot}'] = ver
+        if not isinstance(ver, str) or not SEMVER_RE.fullmatch(ver):
+            errors.append(f'{rel}: invalid {slot}{suffix}: {ver!r}' if at_ref else f'{rel}: invalid {slot} {ver!r}')
+
+    for rel in (*PLUGIN_MANIFEST_PATHS, MARKETPLACE_PATH):
+        try:
+            raw = read_fn(rel)
+        except (OSError, UnicodeError) as exc:
+            errors.append(f'{rel}: unreadable or invalid JSON ({exc})')
+            continue
+        if raw is None:
+            continue
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            errors.append(f'{rel}: invalid JSON{suffix} ({exc.msg})' if at_ref else f'{rel}: unreadable or invalid JSON ({exc})')
+            continue
+        if rel != MARKETPLACE_PATH:
+            _record(rel, 'version', data.get('version') if isinstance(data, dict) else None)
+        elif isinstance(data, dict):
+            meta = data.get('metadata')
+            if isinstance(meta, dict) and 'version' in meta:
+                _record(rel, 'metadata.version', meta.get('version'))
+            for idx, entry in enumerate(data.get('plugins') if isinstance(data.get('plugins'), list) else ()):
+                if isinstance(entry, dict) and 'version' in entry:
+                    _record(rel, f'plugins[{idx}].version', entry.get('version'))
+    return slots, errors
+
+
 def inspect_package_versions(repo_root: Path) -> dict:
     """Read and validate versions across all present plugin and marketplace manifests."""
     root = repo_root.resolve()
-    slots = {}
-    errors = []
-
-    for rel in PLUGIN_MANIFEST_PATHS:
-        path = root / rel
-        if not path.is_file():
-            continue
-        try:
-            data = json.loads(path.read_text(encoding='utf-8'))
-        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-            errors.append(f'{rel}: unreadable or invalid JSON ({exc})')
-            continue
-        ver = data.get('version') if isinstance(data, dict) else None
-        slots[f'{rel}#version'] = ver
-        if not isinstance(ver, str) or not SEMVER_RE.fullmatch(ver):
-            errors.append(f'{rel}: invalid version {ver!r}')
-
-    mkt_path = root / MARKETPLACE_PATH
-    if mkt_path.is_file():
-        try:
-            mkt = json.loads(mkt_path.read_text(encoding='utf-8'))
-        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-            errors.append(f'{MARKETPLACE_PATH}: unreadable or invalid JSON ({exc})')
-            mkt = None
-        if isinstance(mkt, dict):
-            meta = mkt.get('metadata')
-            if isinstance(meta, dict) and 'version' in meta:
-                mv = meta.get('version')
-                slots[f'{MARKETPLACE_PATH}#metadata.version'] = mv
-                if not isinstance(mv, str) or not SEMVER_RE.fullmatch(mv):
-                    errors.append(f'{MARKETPLACE_PATH}: invalid metadata.version {mv!r}')
-            plugins = mkt.get('plugins')
-            if isinstance(plugins, list):
-                for idx, entry in enumerate(plugins):
-                    if isinstance(entry, dict) and 'version' in entry:
-                        ev = entry.get('version')
-                        slots[f'{MARKETPLACE_PATH}#plugins[{idx}].version'] = ev
-                        if not isinstance(ev, str) or not SEMVER_RE.fullmatch(ev):
-                            errors.append(f'{MARKETPLACE_PATH}: invalid plugins[{idx}].version {ev!r}')
-
+    slots, errors = _collect_manifest_slots(
+        lambda rel: (root / rel).read_text(encoding='utf-8') if (root / rel).is_file() else None
+    )
     if not slots and not errors:
         errors.append('No plugin manifests found')
     unique_versions = set(slots.values())
@@ -75,11 +73,10 @@ def inspect_package_versions(repo_root: Path) -> dict:
         errors.append(f'Manifest versions disagree: {slots}')
 
     consistent = not errors and len(unique_versions) == 1
-    current = next(iter(unique_versions)) if consistent else None
     return {
         'status': 'passed' if consistent else 'blocked',
         'consistent': consistent,
-        'currentVersion': current,
+        'currentVersion': next(iter(unique_versions)) if consistent else None,
         'slots': slots,
         'errors': errors,
     }
@@ -99,54 +96,13 @@ def _git_show_text(repo_root: Path, ref: str, rel_path: str):
 
 def _inspect_package_version_at_ref(repo_root: Path, ref: str):
     """Read and validate synchronized X.Y.Z version across plugin and marketplace manifests at a Git ref."""
-    slots = {}
-    errors = []
-
-    for rel in PLUGIN_MANIFEST_PATHS:
-        raw = _git_show_text(repo_root, ref, rel)
-        if raw is None:
-            continue
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError as exc:
-            errors.append(f'{rel}: invalid JSON at {ref} ({exc.msg})')
-            continue
-        ver = data.get('version') if isinstance(data, dict) else None
-        slots[f'{rel}#version'] = ver
-        if not isinstance(ver, str) or not SEMVER_RE.fullmatch(ver):
-            errors.append(f'{rel}: invalid version at {ref}: {ver!r}')
-
-    raw_mkt = _git_show_text(repo_root, ref, MARKETPLACE_PATH)
-    if raw_mkt is not None:
-        try:
-            mkt = json.loads(raw_mkt)
-        except json.JSONDecodeError as exc:
-            errors.append(f'{MARKETPLACE_PATH}: invalid JSON at {ref} ({exc.msg})')
-            mkt = None
-        if isinstance(mkt, dict):
-            meta = mkt.get('metadata')
-            if isinstance(meta, dict) and 'version' in meta:
-                mv = meta.get('version')
-                slots[f'{MARKETPLACE_PATH}#metadata.version'] = mv
-                if not isinstance(mv, str) or not SEMVER_RE.fullmatch(mv):
-                    errors.append(f'{MARKETPLACE_PATH}: invalid metadata.version at {ref}: {mv!r}')
-            plugins = mkt.get('plugins')
-            if isinstance(plugins, list):
-                for idx, entry in enumerate(plugins):
-                    if isinstance(entry, dict) and 'version' in entry:
-                        ev = entry.get('version')
-                        slots[f'{MARKETPLACE_PATH}#plugins[{idx}].version'] = ev
-                        if not isinstance(ev, str) or not SEMVER_RE.fullmatch(ev):
-                            errors.append(f'{MARKETPLACE_PATH}: invalid plugins[{idx}].version at {ref}: {ev!r}')
-
+    slots, errors = _collect_manifest_slots(lambda rel: _git_show_text(repo_root, ref, rel), at_ref=ref)
     if not slots and not errors:
         return None, []
     unique = set(slots.values())
     if len(unique) > 1:
         errors.append(f'Manifest versions disagree at {ref}: {slots}')
-    if errors:
-        return None, errors
-    return next(iter(unique)), []
+    return (None, errors) if errors else (next(iter(unique)), [])
 
 
 def check_bump_against_base(repo_root: Path, diff_base: str, current_version: str) -> dict:

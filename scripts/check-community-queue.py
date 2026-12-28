@@ -3,7 +3,6 @@
 import argparse
 import importlib.util
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -21,18 +20,6 @@ def _load_http_safe():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
-
-
-def _get_github_token():
-    for key in ('GITHUB_TOKEN', 'GH_TOKEN'):
-        val = os.environ.get(key, '').strip()
-        if val:
-            return val
-    try:
-        out = subprocess.check_output(['gh', 'auth', 'token'], text=True, stderr=subprocess.DEVNULL, timeout=2.5)
-        return out.strip() or None
-    except Exception:
-        return None
 
 
 def infer_github_repo(repo_root: Path) -> str | None:
@@ -131,8 +118,8 @@ def fetch_community_queue(
         raise ValueError(f'Invalid GitHub repository slug: {repo_slug!r}')
     if http_safe is None:
         http_safe = _load_http_safe()
-    if gh_token is None:
-        gh_token = _get_github_token()
+    if gh_token is None and hasattr(http_safe, 'get_github_token'):
+        gh_token = http_safe.get_github_token()
 
     def pages(resource):
         for page in range(1, 101):

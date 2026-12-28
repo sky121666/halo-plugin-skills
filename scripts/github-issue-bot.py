@@ -122,14 +122,6 @@ def _load_baseline_meta(skills_root: Path):
     return meta
 
 
-def _load_upstream_map(skills_root: Path):
-    return {
-        _norm_url(info['upstream']): sname
-        for sname, info in _load_baseline_meta(skills_root).items()
-        if info.get('upstream')
-    }
-
-
 def build_triage_markdown(
     url: str,
     probe: dict,
@@ -282,6 +274,20 @@ def _fetch_compare_for_matched(probe: dict, matched: dict, baseline_meta: dict, 
     return updater.fetch_github_compare(probe['upstream'], base_ref, head_ref, gh_token=gh_token)
 
 
+def _load_bot_context(url: str, *, allow_incomplete: bool = True):
+    inspector = load_module('inspect_url', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/inspect-plugin-url.py')
+    checker = load_module('check_contracts', SKILLS_ROOT / 'halo-plugin-adaptation-contract/scripts/check-halo-contracts.py')
+    scaffolder = load_module('scaffold_skill', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/scaffold-plugin-skill.py')
+    probe = inspector.inspect_url(url, allow_incomplete=True) if allow_incomplete else inspector.inspect_url(url)
+    records = checker.inspect(SKILLS_ROOT).get('records', [])
+    raw_aliases = scaffolder.load_existing_aliases(SKILLS_ROOT) if hasattr(scaffolder, 'load_existing_aliases') else {}
+    alias_map = raw_aliases if isinstance(raw_aliases, dict) else {}
+    baseline_meta = _load_baseline_meta(SKILLS_ROOT)
+    upstream_map = {_norm_url(v['upstream']): k for k, v in baseline_meta.items() if v.get('upstream')}
+    matched = find_existing_record(probe, records, alias_map=alias_map, upstream_map=upstream_map)
+    return inspector, scaffolder, probe, records, alias_map, baseline_meta, upstream_map, matched
+
+
 def run_triage(issue_body: str):
     url = extract_target_url(issue_body)
     if not url:
@@ -289,16 +295,7 @@ def run_triage(issue_body: str):
             'foundUrl': False,
             'markdown': f'{BOT_MARKER}\n⚠️ 未在 Issue 内容中识别到有效的 `https://www.halo.run/store/apps/app-*` 或 `https://github.com/<owner>/<repo>` 链接，请补充插件链接后编辑 Issue 重新触发。',
         }
-    inspector = load_module('inspect_url', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/inspect-plugin-url.py')
-    checker = load_module('check_contracts', SKILLS_ROOT / 'halo-plugin-adaptation-contract/scripts/check-halo-contracts.py')
-    scaffolder = load_module('scaffold_skill', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/scaffold-plugin-skill.py')
-    probe = inspector.inspect_url(url, allow_incomplete=True)
-    records = checker.inspect(SKILLS_ROOT).get('records', [])
-    alias_map = scaffolder.load_existing_aliases(SKILLS_ROOT)
-    baseline_meta = _load_baseline_meta(SKILLS_ROOT)
-    upstream_map = {_norm_url(v['upstream']): k for k, v in baseline_meta.items() if v.get('upstream')}
-
-    matched = find_existing_record(probe, records, alias_map=alias_map, upstream_map=upstream_map)
+    inspector, _, probe, records, alias_map, baseline_meta, upstream_map, matched = _load_bot_context(url, allow_incomplete=True)
     compare_info = None
     if matched:
         cur_t = parse_semver(matched['documentationBaseline'])
@@ -329,23 +326,13 @@ def run_scaffold_branch(issue_number: int, issue_body: str):
     url = extract_target_url(issue_body)
     if not url:
         raise RuntimeError('No valid Halo Store or GitHub plugin URL found in approved issue.')
-    inspector = load_module('inspect_url', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/inspect-plugin-url.py')
-    scaffolder = load_module('scaffold_skill', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/scaffold-plugin-skill.py')
-    checker = load_module('check_contracts', SKILLS_ROOT / 'halo-plugin-adaptation-contract/scripts/check-halo-contracts.py')
-
-    probe = inspector.inspect_url(url)
+    _, scaffolder, probe, _, _, _, _, matched = _load_bot_context(url, allow_incomplete=False)
     slug = probe['suggestedSlug']
     pid = probe['haloPluginId']
     ver = probe.get('version')
     req = (probe.get('requiresHalo') or '').strip()
     if not ver:
         raise RuntimeError(f'Could not resolve exact X.Y.Z version for {url}')
-
-    existing_records = checker.inspect(SKILLS_ROOT).get('records', [])
-    raw_aliases = scaffolder.load_existing_aliases(SKILLS_ROOT) if hasattr(scaffolder, 'load_existing_aliases') else {}
-    alias_map = raw_aliases if isinstance(raw_aliases, dict) else {}
-    upstream_map = _load_upstream_map(SKILLS_ROOT)
-    matched = find_existing_record(probe, existing_records, alias_map=alias_map, upstream_map=upstream_map)
     if matched:
         raise RuntimeError(
             f'Plugin {pid} is already managed by {matched["skill"]} (canonical ID {matched["pluginId"]}, '
@@ -446,44 +433,15 @@ def run_approved_branch(issue_number: int, issue_body: str):
     url = extract_target_url(issue_body)
     if not url:
         raise RuntimeError('No valid Halo Store or GitHub plugin URL found in approved issue.')
-    inspector = load_module('inspect_url', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/inspect-plugin-url.py')
-    scaffolder = load_module('scaffold_skill', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/scaffold-plugin-skill.py')
-    checker = load_module('check_contracts', SKILLS_ROOT / 'halo-plugin-adaptation-contract/scripts/check-halo-contracts.py')
-
-    probe = inspector.inspect_url(url, allow_incomplete=True)
-    records = checker.inspect(SKILLS_ROOT).get('records', [])
-    alias_map = scaffolder.load_existing_aliases(SKILLS_ROOT) if hasattr(scaffolder, 'load_existing_aliases') else {}
-    baseline_meta = _load_baseline_meta(SKILLS_ROOT)
-    upstream_map = {_norm_url(v['upstream']): k for k, v in baseline_meta.items() if v.get('upstream')}
-    matched = find_existing_record(probe, records, alias_map=alias_map, upstream_map=upstream_map)
+    inspector, _, probe, _, _, baseline_meta, _, matched = _load_bot_context(url, allow_incomplete=True)
     if not matched:
-        res = run_scaffold_branch(issue_number, issue_body)
-        return {'action': 'scaffold', **res}
-    return _prepare_matched_update(issue_number, probe, matched, baseline_meta, inspector)
-
-
-def run_update_prep_branch(issue_number: int, issue_body: str):
-    url = extract_target_url(issue_body)
-    if not url:
-        raise RuntimeError('No valid Halo Store or GitHub plugin URL found in issue.')
-    inspector = load_module('inspect_url', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/inspect-plugin-url.py')
-    scaffolder = load_module('scaffold_skill', SKILLS_ROOT / 'halo-plugin-skill-creator/scripts/scaffold-plugin-skill.py')
-    checker = load_module('check_contracts', SKILLS_ROOT / 'halo-plugin-adaptation-contract/scripts/check-halo-contracts.py')
-
-    probe = inspector.inspect_url(url, allow_incomplete=True)
-    records = checker.inspect(SKILLS_ROOT).get('records', [])
-    alias_map = scaffolder.load_existing_aliases(SKILLS_ROOT) if hasattr(scaffolder, 'load_existing_aliases') else {}
-    baseline_meta = _load_baseline_meta(SKILLS_ROOT)
-    upstream_map = {_norm_url(v['upstream']): k for k, v in baseline_meta.items() if v.get('upstream')}
-    matched = find_existing_record(probe, records, alias_map=alias_map, upstream_map=upstream_map)
-    if not matched:
-        raise RuntimeError(f'Plugin {probe.get("haloPluginId") or url} is not yet managed; use --mode scaffold.')
+        return {'action': 'scaffold', **run_scaffold_branch(issue_number, issue_body)}
     return _prepare_matched_update(issue_number, probe, matched, baseline_meta, inspector)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--mode', choices=['triage', 'scaffold', 'update-prep', 'approved'], required=True)
+    parser.add_argument('--mode', choices=['triage', 'scaffold', 'approved'], required=True)
     parser.add_argument('--output-file', type=Path, help='Optional path to write JSON result')
     args = parser.parse_args()
 
@@ -491,14 +449,9 @@ def main():
     if args.mode == 'triage':
         result = run_triage(issue_body)
     elif args.mode == 'scaffold':
-        issue_num = int(os.environ['ISSUE_NUMBER'])
-        result = {'action': 'scaffold', **run_scaffold_branch(issue_num, issue_body)}
-    elif args.mode == 'update-prep':
-        issue_num = int(os.environ['ISSUE_NUMBER'])
-        result = run_update_prep_branch(issue_num, issue_body)
+        result = {'action': 'scaffold', **run_scaffold_branch(int(os.environ['ISSUE_NUMBER']), issue_body)}
     else:
-        issue_num = int(os.environ['ISSUE_NUMBER'])
-        result = run_approved_branch(issue_num, issue_body)
+        result = run_approved_branch(int(os.environ['ISSUE_NUMBER']), issue_body)
 
     payload = json.dumps(result, ensure_ascii=False, indent=2)
     if args.output_file:
