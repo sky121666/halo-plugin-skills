@@ -7,10 +7,19 @@
 | Field | Value |
 | --- | --- |
 | Plugin ID | `PluginContactForm` |
-| Documentation baseline | `2.1.3` |
-| Baseline Halo requirement | `>=2.26.0` |
-| Evidence | 2026-12-25 核对 `2.1.3` 发行说明、商店附件元数据（`plugin-contact-form-2.1.3.jar`，`requires >=2.26.0`）、发行制品／运行态观测（10 个自定义元素宿主、双代 CSS 变量、脚本与全局变量）及表单设计、投放和 API 指南 |
+| Documentation baseline | `2.2.0` |
+| Baseline Halo requirement | `>=2.28.0` |
+| Evidence | 2026-12-29 核对 `2.2.0` 发行说明（`app-release-7nalqi0f`）、商店附件元数据（`PluginContactForm` `2.2.0`，`requires >=2.28.0`；免费与授权功能另需应用市场插件 `>=1.19.0`）、发行制品／运行态观测（10 个自定义元素宿主、双代 CSS 变量、脚本与全局变量）及表单设计、投放和 API 指南 |
 | Skill policy | `report-only` |
+
+## 从 [2.1.3](history/2.1.3/contract.md) 升级（含闭源人工复核项）
+
+- **最低 Halo 要求提升至 `>=2.28.0`**：商店发行版 `2.2.0` 将 `requires` 从 `>=2.26.0` 提高至 `>=2.28.0`（免费与授权功能另需应用市场插件 `>=1.19.0`）；Halo 2.26 / 2.27 站点请保留 [2.1.3](history/2.1.3/contract.md)。
+- **Halo 2.28 适配与前台语义主题色**：控制台迁移至 Halo 2.28 组件与设计令牌、插件样式隔离并跟随宿主明暗主题方案；重设计「投放与分享」与「数据分析」工作区；**前台自动投放弹窗、内联触发按钮与公开表单组件改用 Halo 语义主题色，适配浅色与深色主题**；修复自动化工作区底部遮挡、窄屏收件箱筛选器裁切以及按钮字号与对齐异常。
+- **需人工复核的前台接口细节（闭源发行无 `compareUrl` 与 `sourceCommit`）**：
+  1. 复核前台自动投放弹窗、内联触发按钮与公开表单改用 Halo 语义主题色后，在明暗模式切换下与主题覆写的双代 CSS 变量（`--cf-*` / `--halo-contact-form-*`）、`color-scheme` 及 `--halo-contact-form-stack-offset` 的优先级与对比度；
+  2. 复核全部 10 个 `halo-contact-form*` 自定义元素宿主在局部导航／PJAX 离页时的清理表现；
+  3. 复核注入脚本（`/plugins/PluginContactForm/assets/static/contact-form-display.iife.js`、`/contact-form/embed.js`）、全局变量（`var autoContactFrom`、`window.contactFormTracking`）与 `/apis/api.forms.halo.run/v1alpha1/forms/...` 提交契约无回归。
 
 ## 从 [2.1.2](history/2.1.2/contract.md) 升级
 
@@ -52,7 +61,7 @@
 
 ## 来源与时效
 
-- [2.1.3 发行说明与 Halo 版本要求](https://www.halo.run/store/apps/app-gSebd/releases/app-release-rhyvw8ec)（历史基线见 [2.1.2](history/2.1.2/contract.md)、[2.1.1](history/2.1.1/contract.md)）
+- [2.2.0 发行说明与 Halo 版本要求](https://www.halo.run/store/apps/app-gSebd/releases/app-release-7nalqi0f)（历史基线见 [2.1.3](history/2.1.3/contract.md)、[2.1.2](history/2.1.2/contract.md)、[2.1.1](history/2.1.1/contract.md)）
 - [商店应用元数据](https://www.halo.run/apis/api.store.halo.run/v1alpha1/applications/app-gSebd)。核对 `application.status.artifactIdentity.metadataName` 与发行附件 `latestRelease.assets[].spec.artifact.metadataName` 是否一致，再检查附件的 `version` 和 `requires`。该接口随上游更新，只有附件版本与本基线一致时才可作为本版证据。
 - [官方文档](https://www.halo.run/docs/plugin-contact-form)和下列指南随版本更新。无公开固定源码，升级前须复核实际注入条件、资源路径及切页行为。
 - [设计表单](https://www.halo.run/docs/plugin-contact-form/form-design)

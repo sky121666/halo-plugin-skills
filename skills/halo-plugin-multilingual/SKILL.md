@@ -16,7 +16,7 @@ description: "Halo 多语言（multilingual）插件适配契约：multilingualF
 
 ## 插件专属边界
 
-- 规范插件 ID 为 `multilingual`（非 JAR 文件名 `plugin-multilingual`），最低要求 Halo `>=2.28.0`，采用软授权（免费 1 种目标语言，专业版需应用市场插件 `>=1.19.0`）；无公开固定源码仓。
+- 规范插件 ID 为 `multilingual`（非 JAR 文件名 `plugin-multilingual`），最低要求 Halo `>=2.28.0`，采用软授权（免费 1 种目标语言，专业版需应用市场插件 `>=1.19.0`）；无公开固定源码仓。`1.2.0` 新增 Halo MCP Server 集成与插件资源目录分组，MCP／控制台能力须经显式授权与 RBAC 控制，主题前台切面保持只读边界。
 - 主题自定义语言切换链接**必须**声明 `th:hreflang="${lang.locale}"`（或 `data-multilingual-ignore`），否则插件渲染期会自动将同源 `<a href>` 改写回当前语言路径。调用前须判空 `multilingualFinder != null` 与 `multilingualFinder.enabled()`，需避免与内置切换器重复时同时判断 `!multilingualFinder.builtInSwitcherEnabled()`。
 - 插件自动管理 `<html lang>` / `<html dir="ltr|rtl">`、多语言 `canonical` / `hreflang` / `og:url` / `og:locale` / `/multilingual-sitemap.xml` 及 `theme.config` 运行期投影；主题勿重复输出同名 SEO 标签，勿在启动期静态缓存设置；`<form action>` / `data-*` / 内联脚本 URL 须显式调用 `multilingualFinder.localizeUrl(...)`。
 - 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。
