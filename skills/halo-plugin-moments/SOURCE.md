@@ -1,8 +1,8 @@
 # PluginMoments Source
 
 upstream: https://github.com/halo-sigs/plugin-moments
-version: 1.19.0
-versionSource: upstream stable release v1.19.0; manifest and relevant documentation reviewed separately
+version: 1.20.0
+versionSource: upstream stable release v1.20.0; pinned manifest, theme/REST docs, OpenAPI, templates, router, finder, sitemap and localization manifest reviewed
 tagPattern: ^v?[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:[-+][0-9A-Za-z.-]+)?$
 policy: report-only
 auditScope: halo-plugin
@@ -11,23 +11,23 @@ haloPluginAliases: PluginMoments, plugin-moments
 surfaces: route, template, finder, rest-api, rss-feed
 sourceKind: github
 lifecycle: active
-sourceRef: v1.19.0
-sourceCommit: 0f631c3f6ab9526c656b4210cb00014ff41bf9c6
-documentation: https://github.com/halo-sigs/plugin-moments/blob/0f631c3f6ab9526c656b4210cb00014ff41bf9c6/dev/theme-api.md
-apiDocumentation: https://github.com/halo-sigs/plugin-moments/blob/0f631c3f6ab9526c656b4210cb00014ff41bf9c6/api-docs/openapi/v3_0/momentsApi.json
-releaseNotes: https://github.com/halo-sigs/plugin-moments/releases/tag/v1.19.0
-lastChecked: 2026-12-18
+sourceRef: v1.20.0
+sourceCommit: 843ea1c7fc9164adacdbe1f0a3467e902eb58c92
+documentation: https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/dev/theme-api.md
+apiDocumentation: https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/api-docs/openapi/v3_0/momentsApi.json
+releaseNotes: https://github.com/halo-sigs/plugin-moments/releases/tag/v1.20.0
+lastChecked: 2026-12-29
 contractReference: references/contract.md
-latestRequiresHalo: >=2.26.0
-historyReference: references/history/1.18.0/contract.md
-requiresHalo: >=2.26.0
-requirementsEvidence: https://github.com/halo-sigs/plugin-moments/blob/0f631c3f6ab9526c656b4210cb00014ff41bf9c6/src/main/resources/plugin.yaml
-pluginIdEvidence: https://github.com/halo-sigs/plugin-moments/blob/0f631c3f6ab9526c656b4210cb00014ff41bf9c6/src/main/resources/plugin.yaml
+latestRequiresHalo: >=2.28.0
+historyReference: references/history/1.19.0/contract.md
+requiresHalo: >=2.28.0
+requirementsEvidence: https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/src/main/resources/plugin.yaml
+pluginIdEvidence: https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/src/main/resources/plugin.yaml
 sourceSchemaVersion: 2
-latestVersion: 1.19.0
-knowledgeRevision: 2026-12-18.1
-contentReviewedAt: 2026-12-18
-reviewScope: pinned manifest, release notes, conditional RSS integration, permanent legacy redirect and tag paging (source only, no runtime tests)
+latestVersion: 1.20.0
+knowledgeRevision: 2026-12-29.1
+contentReviewedAt: 2026-12-29
+reviewScope: pinned manifest (Halo >=2.28.0, optional PluginSitemap), release notes, v1.19.0..v1.20.0 diff covering spec.emotion, spec.followUps, MomentRouter/MomentFinder multilingual projection, localization-manifest.yaml, MomentSitemapSource and i18n default templates (source only, no runtime tests)
 applicability: exact-baseline-only
 
 `version` is the explanation baseline, not an installed version. Field meanings: [version model](../halo-plugin-adaptation-contract/references/version-model.md).

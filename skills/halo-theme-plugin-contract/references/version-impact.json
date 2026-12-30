@@ -252,5 +252,38 @@
       {"interfaces":["route","template"],"verify":"验证 Halo ≥2.28.0（2.22–2.27 保留 2.1.2）；核对 /photos 新增 group 上下文变量且主题覆写 photos.html/photo.html 仍优先于插件内置默认模板；若未自定义模板而使用内置默认模板，验证主题提供标准 layout :: html(head, content) 布局契约以及 :where(...) / BEM 类名与主题样式无冲突。"},
       {"interfaces":["finder","rest-api"],"verify":"核对 photoFinder 与公开只读 REST API（新增可选 language BCP 47 查询参数）、无 EXIF 判空、隐私 GPS 字段剥离、分页/分组筛选及详情 neighbors/backUrl 上下文无回归。"}
     ]
+  },
+  "PluginContactForm@2.1.3..2.2.0": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["css-vars","script-injection","application-form"],"verify":"验证站点 Halo ≥2.28.0（免费/授权需应用市场 ≥1.19.0；Halo 2.26/2.27 保留 2.1.3）；闭源发行需人工复核自动投放弹窗、内联触发按钮与公开表单改用 Halo 语义主题色后在明暗主题切换下的对比度、--cf-*/--halo-contact-form-* 与 color-scheme 覆写优先级、--halo-contact-form-stack-offset 及 10 个自定义元素宿主的离页清理。"},
+      {"interfaces":["rest-api","script-injection"],"verify":"人工复核嵌入脚本（contact-form-display.iife.js、/contact-form/embed.js）、全局变量（autoContactFrom、window.contactFormTracking）与 /apis/api.forms.halo.run/v1alpha1/forms 提交契约无回归。"}
+    ]
+  },
+  "plugin-docsme@1.12.0..1.13.0": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["template","route","fragment","finder","permission"],"verify":"闭源发行需在 Halo ≥2.28.0 人工复核自定义主题渲染 Docsme 项目列表时已为项目卡片链接同步添加 data-multilingual-ignore；若启用 plugin-multilingual，核对项目列表、文档详情、目录、搜索、Sitemap、语言切换器与 SEO 按当前语言呈现且不干扰内置多语言根项目版本；同时复核 docs.html/doc.html/doc-catalog.html、modules/* 片段与 docsmeProjectsFinder 权限过滤无回归。"}
+    ]
+  },
+  "PluginMoments@1.19.0..1.20.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["template","route","finder"],"verify":"验证站点 Halo ≥2.28.0（2.26/2.27 保留 1.19.0）；若主题自定义 moments.html/moment.html，评估补齐可选 moment.spec.emotion（mood/location/weather/weatherSource）与 moment.spec.followUps 展示（须判空且 followUps[].content 必须用 th:text 纯文本转义）；核对多语言下列表分页 nextUrl/prevUrl、标签 permalink 与详情页本地化呈现无回归。"},
+      {"interfaces":["rest-api","rss-feed"],"verify":"核对公开只读 REST API 返回的可选 spec.emotion 与 spec.followUps 判空及纯文本转义，验证可选 PluginSitemap（>=1.4.0 & <2.0.0）仅收录公开已审核瞬间且 RSS/已删除作者兜底无回归。"}
+    ]
+  },
+  "multilingual@1.1.0..1.2.0": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["route","finder","availability-guard","script-injection","permission","plugin-sdk"],"verify":"闭源发行需在 Halo ≥2.28.0 人工复核前台语言前缀路由、multilingualFinder、th:hreflang/data-multilingual-ignore 防改写、RTL/SEO/Sitemap 与 theme.config 运行期投影无回归；若启用新增 Halo MCP Server 集成，核对仅经授权 RBAC 访问且不暴露至匿名主题脚本。"}
+    ]
+  },
+  "plugin-ncm@1.0.10..1.0.12": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["finder","rest-api"],"verify":"验证站点 Halo ≥2.28.1；核对 musicFinder.featuredPlaylists/track*/playlist*/searchTracks 返回的 NAS Showcase 等代理封面 URL 已自动附带同源签名票据并可在主题模板正常加载，核对 GET /apis/api.music.5ee.net/v1alpha1/{branding,providers,config-defaults} 按 IP 限流与 config-defaults 角色权限对齐。"},
+      {"interfaces":["route","js-api","css-vars","color-scheme","script-injection","availability-guard"],"verify":"核对前台小播放器、文章卡片与 Swup 桥接零破坏；复核 Folia Web 在 Emoji/扩展汉字曲目下的占位封面不再触发 URIError 白屏、LRC 整秒 [00:01]/双括号 [[00:01]] 时间戳解析及 QQ 音乐简介 HTML 清理正常。"}
+    ]
   }
 }
