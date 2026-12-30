@@ -7,10 +7,10 @@
 | Field | Value |
 | --- | --- |
 | Plugin ID | `PluginMoments` |
-| Documentation baseline | `1.20.0` |
+| Documentation baseline | `1.20.1` |
 | Baseline Halo requirement | `>=2.28.0` |
 | Source | `https://github.com/halo-sigs/plugin-moments` |
-| Evidence | Git tag `v1.20.0` / `843ea1c7fc9164adacdbe1f0a3467e902eb58c92`；2026-12-29 核对固定 `plugin.yaml`、`dev/theme-api.md`、`dev/rest-api.md`、OpenAPI、路由／Finder／Sitemap／多语言清单与默认模板 |
+| Evidence | Git tag `v1.20.1` / `8b6231a6ce77b27d8bcbc39f4f36656aa507a725`；2026-12-30 核对固定 `plugin.yaml`、`v1.20.0...v1.20.1` 源码差异与发行说明 |
 | Skill policy | `report-only` |
 
 ## 主题接口
@@ -24,6 +24,7 @@
 
 ## 版本变化
 
+- **`1.20.0 → 1.20.1`**：纯控制台更新（前台路由、模板、`momentFinder`、公开 REST API、RSS 与 Sitemap 零变化，上一基线快照见 [history/1.20.0/contract.md](history/1.20.0/contract.md)）：新增控制台仪表盘「发布瞬间」小组件（`console:dashboard:widgets:create`，需 `plugin:moments:manage` 权限，#214）；按瞬间隔离行内评论与回复的 Vue Query 缓存，修复同时展开多条瞬间时的评论／回复串台与跨瞬间批量审核问题（#217）。
 - **`1.19.0 → 1.20.0`**：最低 Halo 要求从 `>=2.26.0` 提升至 `>=2.28.0`（Halo 2.26 / 2.27 站点请保留 [history/1.19.0/contract.md](history/1.19.0/contract.md)）；新增可选 `spec.emotion`（心情／位置／天气快照）与 `spec.followUps`（纯文本后续记录）；接入 Halo 2.28 多语言呈现（`MomentRouter`、`MomentFinderImpl`、`localization-manifest.yaml` 与内置模板 i18n）；新增可选 `PluginSitemap` 数据源（`>=1.4.0 & <2.0.0`）；同步重设计控制台与个人中心（支持本地媒体直传与拖拽排序、层级标签与媒体筛选）。
 - **`1.18.0 → 1.19.0`**：新增可编辑发布时间、日期筛选改进与 MCP 删除工具（不代表授权内容修改或删除）。对比显示 `dev/theme-api.md` 与 `momentsApi.json` 字节一致；快照见 [history/1.19.0/contract.md](history/1.19.0/contract.md) 与 [history/1.18.0/contract.md](history/1.18.0/contract.md)。
 - **`1.18.0`**：引入插件内置默认模板与查询／读取／创建 MCP 工具。
@@ -35,7 +36,7 @@
 
 ## 固定来源
 
-- [主题 API（`v1.20.0`）](https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/dev/theme-api.md)、[REST API（`v1.20.0`）](https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/dev/rest-api.md)、[OpenAPI（`v1.20.0`）](https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/api-docs/openapi/v3_0/momentsApi.json)
-- [`plugin.yaml`](https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/src/main/resources/plugin.yaml)、[`localization-manifest.yaml`](https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/src/main/resources/extensions/localization-manifest.yaml)、[`templates/moments.html`](https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/src/main/resources/templates/moments.html)、[`templates/moment.html`](https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/src/main/resources/templates/moment.html)
-- [`MomentRouter.java`](https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/src/main/java/run/halo/moments/MomentRouter.java)、[`MomentFinderImpl.java`](https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/src/main/java/run/halo/moments/finders/impl/MomentFinderImpl.java)、[`MomentSitemapSource.java`](https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/src/main/java/run/halo/moments/sitemap/MomentSitemapSource.java)、[`RssAutoConfiguration.java`](https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/src/main/java/run/halo/moments/rss/RssAutoConfiguration.java)、[`OldRssRouteRedirectionFilter.java`](https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/src/main/java/run/halo/moments/rss/OldRssRouteRedirectionFilter.java)
-- [`v1.20.0` 发布说明](https://github.com/halo-sigs/plugin-moments/releases/tag/v1.20.0)、[`v1.19.0 → v1.20.0` 对比](https://github.com/halo-sigs/plugin-moments/compare/v1.19.0...v1.20.0)、[`v1.16.0 → v1.16.1` 对比](https://github.com/halo-sigs/plugin-moments/compare/v1.16.0...v1.16.1)
+- [主题 API（`v1.20.1`）](https://github.com/halo-sigs/plugin-moments/blob/8b6231a6ce77b27d8bcbc39f4f36656aa507a725/dev/theme-api.md)、[REST API（`v1.20.1`）](https://github.com/halo-sigs/plugin-moments/blob/8b6231a6ce77b27d8bcbc39f4f36656aa507a725/dev/rest-api.md)、[OpenAPI（`v1.20.1`）](https://github.com/halo-sigs/plugin-moments/blob/8b6231a6ce77b27d8bcbc39f4f36656aa507a725/api-docs/openapi/v3_0/momentsApi.json)
+- [`plugin.yaml`](https://github.com/halo-sigs/plugin-moments/blob/8b6231a6ce77b27d8bcbc39f4f36656aa507a725/src/main/resources/plugin.yaml)、[`localization-manifest.yaml`](https://github.com/halo-sigs/plugin-moments/blob/8b6231a6ce77b27d8bcbc39f4f36656aa507a725/src/main/resources/extensions/localization-manifest.yaml)、[`templates/moments.html`](https://github.com/halo-sigs/plugin-moments/blob/8b6231a6ce77b27d8bcbc39f4f36656aa507a725/src/main/resources/templates/moments.html)、[`templates/moment.html`](https://github.com/halo-sigs/plugin-moments/blob/8b6231a6ce77b27d8bcbc39f4f36656aa507a725/src/main/resources/templates/moment.html)
+- [`MomentRouter.java`](https://github.com/halo-sigs/plugin-moments/blob/8b6231a6ce77b27d8bcbc39f4f36656aa507a725/src/main/java/run/halo/moments/MomentRouter.java)、[`MomentFinderImpl.java`](https://github.com/halo-sigs/plugin-moments/blob/8b6231a6ce77b27d8bcbc39f4f36656aa507a725/src/main/java/run/halo/moments/finders/impl/MomentFinderImpl.java)、[`MomentSitemapSource.java`](https://github.com/halo-sigs/plugin-moments/blob/8b6231a6ce77b27d8bcbc39f4f36656aa507a725/src/main/java/run/halo/moments/sitemap/MomentSitemapSource.java)、[`RssAutoConfiguration.java`](https://github.com/halo-sigs/plugin-moments/blob/8b6231a6ce77b27d8bcbc39f4f36656aa507a725/src/main/java/run/halo/moments/rss/RssAutoConfiguration.java)、[`OldRssRouteRedirectionFilter.java`](https://github.com/halo-sigs/plugin-moments/blob/8b6231a6ce77b27d8bcbc39f4f36656aa507a725/src/main/java/run/halo/moments/rss/OldRssRouteRedirectionFilter.java)
+- [`v1.20.1` 发布说明](https://github.com/halo-sigs/plugin-moments/releases/tag/v1.20.1)、[`v1.20.0 → v1.20.1` 对比](https://github.com/halo-sigs/plugin-moments/compare/v1.20.0...v1.20.1)、[`v1.20.0` 发布说明](https://github.com/halo-sigs/plugin-moments/releases/tag/v1.20.0)、[`v1.19.0 → v1.20.0` 对比](https://github.com/halo-sigs/plugin-moments/compare/v1.19.0...v1.20.0)、[`v1.16.0 → v1.16.1` 对比](https://github.com/halo-sigs/plugin-moments/compare/v1.16.0...v1.16.1)

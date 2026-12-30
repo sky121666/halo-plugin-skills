@@ -27,18 +27,18 @@
 | `PluginLive2d` | [halo-plugin-live2d](../../halo-plugin-live2d/SOURCE.md) | [主文档](https://github.com/LIlGG/plugin-live2d/blob/0d76ce917abcdc26592cc1d09acf288b23cca11a/README.md) |
 | `lottery` | [halo-plugin-lottery](../../halo-plugin-lottery/SOURCE.md) | [主文档](https://github.com/acanyo/plugin-lottery/blob/dbe66fcfbb6e2b254b12378bd03dedafd440066f/README.md) |
 | `maintenance` | [halo-plugin-maintenance](../../halo-plugin-maintenance/SOURCE.md) | [主文档](https://github.com/chengzhongxue/plugin-maintenance/blob/38ceb3af4ff07348c075f555490074ded2f43cd8/README.md) |
-| `PluginMoments` | [halo-plugin-moments](../../halo-plugin-moments/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-moments/blob/843ea1c7fc9164adacdbe1f0a3467e902eb58c92/dev/theme-api.md) |
+| `PluginMoments` | [halo-plugin-moments](../../halo-plugin-moments/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-moments/blob/8b6231a6ce77b27d8bcbc39f4f36656aa507a725/dev/theme-api.md) |
 | `multilingual` | [halo-plugin-multilingual](../../halo-plugin-multilingual/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-multilingual/development/theme-integration) · [1.2.0 发行说明](https://www.halo.run/store/apps/app-dyauyz31/releases/app-release-gyp1noz6) |
 | `plugin-ncm` | [halo-plugin-ncm](../../halo-plugin-ncm/SOURCE.md) | [主文档](https://github.com/sky121666/halo-plugin-ncm/blob/a2ba47c4baaa20b0f6432bb5acc1eeb3b36fbf28/docs/%E5%BC%80%E5%8F%91%E4%B8%8E%E6%8E%A5%E5%8F%A3.md) |
 | `plugin-oauth2` | [halo-plugin-oauth2](../../halo-plugin-oauth2/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-oauth2/blob/4e3443f2bf0711ea55a79f3327c9a0b173231a96/README.md) |
 | `online` | [halo-plugin-online](../../halo-plugin-online/SOURCE.md) | [主文档](https://github.com/Zyx-2012/plugin-online/blob/b8e9a1721716b7154280eb50199305e5c8207f74/README.md#api) |
-| `PluginPhotos` | [halo-plugin-photos](../../halo-plugin-photos/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-photos/blob/a9e13f3414d6a969de0e53a288f4dcdb91576f9e/dev/theme-api.md) |
+| `PluginPhotos` | [halo-plugin-photos](../../halo-plugin-photos/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-photos/blob/c834c34a43fbd1075085ba5fd621de70026570d1/dev/theme-api.md) |
 | `restricted-reading` | [halo-plugin-restricted-reading](../../halo-plugin-restricted-reading/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-restricted-reading) · [1.10.0 发行说明](https://www.halo.run/store/apps/app-TzRqd/releases/app-release-wwcpx9aj) |
 | `schedule-calendar` | [halo-plugin-schedule-calendar](../../halo-plugin-schedule-calendar/SOURCE.md) | [主文档](https://github.com/hyrchen/halo-plugin-schedule-calendar/blob/b0c16eea53fd852cc1da20a11ae17b9775491f74/README.md) |
 | `PluginSearchWidget` | [halo-plugin-search-widget](../../halo-plugin-search-widget/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-search-widget/blob/064ffbd7f0bdb6142c7e8cb66b6fd5e2e9749fe2/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
 | `seo-tools` | [halo-plugin-seo-tools](../../halo-plugin-seo-tools/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-seo-tools) · [1.12.0 发行说明](https://www.halo.run/store/apps/app-FNGbT/releases/app-release-63iqzv7w) |
 | `shiki` | [halo-plugin-shiki](../../halo-plugin-shiki/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-shiki/blob/e55db72bf60c97338c97704dcf704cb4200f116f/README.md) |
-| `PluginSitemap` | [halo-plugin-sitemap](../../halo-plugin-sitemap/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-sitemap/blob/0d2a67e6f61a5c98a8dbae19af544481c3ab40c0/docs/developer.md) |
+| `PluginSitemap` | [halo-plugin-sitemap](../../halo-plugin-sitemap/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-sitemap/blob/3b39856ecb44c152c1f91574532ae5167b2f5d80/docs/developer.md) |
 | `plugin-social-login` | [halo-plugin-social-login](../../halo-plugin-social-login/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-social-login) · [1.7.0 发行说明](https://www.halo.run/store/apps/app-IXZkJ/releases/app-release-dbseugob) |
 | `steam` | [halo-plugin-steam](../../halo-plugin-steam/SOURCE.md) | [主文档](https://github.com/Tim0x0/halo-plugin-steam/blob/7bba0400405c50036acd64e807b586d93188c22e/docs/usage-guide.md#%E4%B8%BB%E9%A2%98%E9%9B%86%E6%88%90) |
 | `steamview` | [halo-plugin-steamview](../../halo-plugin-steamview/SOURCE.md) | [主文档](https://www.halo.run/store/apps/app-hq8t1vfs) |

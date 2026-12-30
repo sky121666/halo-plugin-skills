@@ -285,5 +285,23 @@
       {"interfaces":["finder","rest-api"],"verify":"验证站点 Halo ≥2.28.1；核对 musicFinder.featuredPlaylists/track*/playlist*/searchTracks 返回的 NAS Showcase 等代理封面 URL 已自动附带同源签名票据并可在主题模板正常加载，核对 GET /apis/api.music.5ee.net/v1alpha1/{branding,providers,config-defaults} 按 IP 限流与 config-defaults 角色权限对齐。"},
       {"interfaces":["route","js-api","css-vars","color-scheme","script-injection","availability-guard"],"verify":"核对前台小播放器、文章卡片与 Swup 桥接零破坏；复核 Folia Web 在 Emoji/扩展汉字曲目下的占位封面不再触发 URIError 白屏、LRC 整秒 [00:01]/双括号 [[00:01]] 时间戳解析及 QQ 音乐简介 HTML 清理正常。"}
     ]
+  },
+  "PluginMoments@1.20.0..1.20.1": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","template","finder","rest-api","rss-feed"],"verify":"1.20.1 仅新增控制台仪表盘发布小组件并隔离行内评论缓存，前台路由、模板、momentFinder、公开 REST API、RSS 与 Sitemap 零变化，确认 1.20.0 既有适配无回归即可。"}
+    ]
+  },
+  "PluginPhotos@2.2.0..2.2.1": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","template","finder","rest-api"],"verify":"2.2.1 仅修复控制台图库网格/列表的外部缩略图失败回退原图与标签尺寸，前台路由、内置默认模板、主题覆写、photoFinder 与公开 REST API 零变化，确认 2.2.0 既有适配无回归即可。"}
+    ]
+  },
+  "PluginSitemap@1.4.0..1.5.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","plugin-sdk"],"verify":"核对 /sitemap.xml 与 /robots.txt 路由零破坏；Halo 商城版站点确认已发布可索引商品自动通过 /sitemaps/products-{page}.xml 纳入索引；第三方 SitemapSource 插件避免使用新增内置保留名 products。"}
+    ]
   }
 }

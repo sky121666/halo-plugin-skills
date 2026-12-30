@@ -543,7 +543,8 @@ class CommunityQueueAndPackageVersionTests(unittest.TestCase):
 
             ok = checker.inspect(tmp_root / 'skills')
             self.assertEqual([], ok['errors'])
-            self.assertEqual('2.28.1', ok['coreRecord']['documentationBaseline'])
+            expected_core_ver = checker.fields(tmp_root / 'skills/halo-core-adaptation-contract/SOURCE.md', [])['version']
+            self.assertEqual(expected_core_ver, ok['coreRecord']['documentationBaseline'])
 
             # Missing core sourceDeltaReference is blocked
             (tmp_root / 'skills/halo-core-adaptation-contract/references/halo-2.28-source-delta.md').unlink()
