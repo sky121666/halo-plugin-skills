@@ -2,781 +2,288 @@
   "PluginSearchWidget@1.7.1..1.8.0": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "availability-guard",
-          "js-api",
-          "css-vars"
-        ],
-        "verify": "验证 Halo ≥2.26。由导航打开搜索，Escape 和遮罩关闭后焦点回到触发器，页面无双重滚动条补偿。"
-      }
+      {"interfaces":["availability-guard","js-api","css-vars"],"verify":"验证 Halo ≥2.26。由导航打开搜索，Escape 和遮罩关闭后焦点回到触发器，页面无双重滚动条补偿。"}
     ]
   },
   "PluginLinks@2.3.0..2.5.0": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "template",
-          "finder"
-        ],
-        "verify": "核对 Halo ≥2.26 时主题友链模板优先于内置页，分组及未分组均可显示。"
-      },
-      {
-        "interfaces": [
-          "rss-finder",
-          "rest-api"
-        ],
-        "verify": "复核 RSS 开关、游标续载和空状态，未启用可选管理工具时仍可读取公开数据。"
-      },
-      {
-        "interfaces": [
-          "application-form"
-        ],
-        "verify": "只读检查申请入口和验证码失败恢复，审核及真实提交需要独立验收。"
-      }
+      {"interfaces":["route","template","finder"],"verify":"核对 Halo ≥2.26 时主题友链模板优先于内置页，分组及未分组均可显示。"},
+      {"interfaces":["rss-finder","rest-api"],"verify":"复核 RSS 开关、游标续载和空状态，未启用可选管理工具时仍可读取公开数据。"},
+      {"interfaces":["application-form"],"verify":"只读检查申请入口和验证码失败恢复，审核及真实提交需要独立验收。"}
     ]
   },
   "PluginContactForm@2.1.1..2.1.2": {
     "mode": "review",
     "checks": [
-      {
-        "interfaces": [
-          "application-form"
-        ],
-        "verify": "按已发布规则复核复选框组未选、数量上下限及越界后修正的提示，确认合规选择不会误报未选。"
-      },
-      {
-        "interfaces": [
-          "rest-api"
-        ],
-        "verify": "对照生成的字段契约核对多选值类型，离线检查字段错误时保留输入、修订过期时重新读取定义。真实提交需另行授权。"
-      },
-      {
-        "interfaces": [
-          "script-injection"
-        ],
-        "verify": "在嵌入页与其他页面间往返，核对脚本只加载一次，旧弹窗和字段错误提示不会串到其他表单。"
-      }
+      {"interfaces":["application-form"],"verify":"按已发布规则复核复选框组未选、数量上下限及越界后修正的提示，确认合规选择不会误报未选。"},
+      {"interfaces":["rest-api"],"verify":"对照生成的字段契约核对多选值类型，离线检查字段错误时保留输入、修订过期时重新读取定义。真实提交需另行授权。"},
+      {"interfaces":["script-injection"],"verify":"在嵌入页与其他页面间往返，核对脚本只加载一次，旧弹窗和字段错误提示不会串到其他表单。"}
     ]
   },
   "PluginPhotos@2.1.1..2.1.2": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "template"
-        ],
-        "verify": "检查列表和有无 EXIF 的详情标题，带分组分页进入后返回保留上下文。"
-      }
+      {"interfaces":["route","template"],"verify":"检查列表和有无 EXIF 的详情标题，带分组分页进入后返回保留上下文。"}
     ]
   },
   "PluginMoments@1.16.1..1.19.0": {
     "mode": "review",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "template",
-          "finder",
-          "rest-api"
-        ],
-        "verify": "对照主题模板与内置页，复查编辑发布时间后的排序、日期筛选、已删除作者回退，跳过真实发布。"
-      }
+      {"interfaces":["route","template","finder","rest-api"],"verify":"对照主题模板与内置页，复查编辑发布时间后的排序、日期筛选、已删除作者回退，跳过真实发布。"}
     ]
   },
   "plugin-docsme@1.7.0..1.10.3": {
     "mode": "review",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "template",
-          "fragment",
-          "finder",
-          "permission"
-        ],
-        "verify": "闭源发行需手工核对跨版片段与权限。验证公开文档能搜索、受限文档不在匿名结果中展示，切换目录后权限与语言保持一致。"
-      }
+      {"interfaces":["route","template","fragment","finder","permission"],"verify":"闭源发行需手工核对跨版片段与权限。验证公开文档能搜索、受限文档不在匿名结果中展示，切换目录后权限与语言保持一致。"}
     ]
   },
   "plugin-bilibili-bangumi@1.4.0..1.4.1": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "template"
-        ],
-        "verify": "复核合法类型及状态筛选、分页与无效参数 404，保留侧栏空态。"
-      }
+      {"interfaces":["route","template"],"verify":"复核合法类型及状态筛选、分页与无效参数 404，保留侧栏空态。"}
     ]
   },
   "plugin-douban@1.2.6..1.2.7": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "template",
-          "route",
-          "finder",
-          "rest-api"
-        ],
-        "verify": "验证最低 Halo 2.26，扁平条目的封面缺失、筛选与浏览历史恢复。"
-      }
+      {"interfaces":["template","route","finder","rest-api"],"verify":"验证最低 Halo 2.26，扁平条目的封面缺失、筛选与浏览历史恢复。"}
     ]
   },
   "PluginCommentWidget@3.4.0..3.5.2": {
     "mode": "review",
     "checks": [
-      {
-        "interfaces": [
-          "template-tag",
-          "permalink"
-        ],
-        "verify": "验证不同评论主体、分页深链、切页草稿与表情浮层清理，另行验收回复管理后的可见计数。"
-      }
+      {"interfaces":["template-tag","permalink"],"verify":"验证不同评论主体、分页深链、切页草稿与表情浮层清理，另行验收回复管理后的可见计数。"}
     ]
   },
   "PluginCommentWidget@3.5.1..3.5.2": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "template-tag"
-        ],
-        "verify": "逐宿主确认评论列表可读取。管理操作复测用获授权的专用样本验证可见回复数。"
-      }
+      {"interfaces":["template-tag"],"verify":"逐宿主确认评论列表可读取。管理操作复测用获授权的专用样本验证可见回复数。"}
     ]
   },
   "shiki@1.3.1..1.5.2": {
     "mode": "review",
     "checks": [
-      {
-        "interfaces": [
-          "code-dom",
-          "script-injection",
-          "color-scheme"
-        ],
-        "verify": "核对自定义元素挂载、长行换行、行标记、明暗切换与连续 PJAX 返回。"
-      }
+      {"interfaces":["code-dom","script-injection","color-scheme"],"verify":"核对自定义元素挂载、长行换行、行标记、明暗切换与连续 PJAX 返回。"}
     ]
   },
   "plugin-ncm@1.0.1..1.0.2": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "script-injection",
-          "rest-api"
-        ],
-        "verify": "复核两代卡片资源、连续进入和锚点交接。云盘或 NAS 样本须独立验收引用透传和访问范围。"
-      },
-      {
-        "interfaces": [
-          "js-api"
-        ],
-        "verify": "播放器启动后跨页检查曲目及播放位置，整页交接与局部导航分别记录。"
-      }
+      {"interfaces":["script-injection","rest-api"],"verify":"复核两代卡片资源、连续进入和锚点交接。云盘或 NAS 样本须独立验收引用透传和访问范围。"},
+      {"interfaces":["js-api"],"verify":"播放器启动后跨页检查曲目及播放位置，整页交接与局部导航分别记录。"}
     ]
   },
   "plugin-ncm@1.0.2..1.0.4": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "availability-guard",
-          "script-injection"
-        ],
-        "verify": "分别关闭独立音乐页和小播放器，核对入口与控件降级。两者都开启时检查播放器资源只注入一次。"
-      },
-      {
-        "interfaces": [
-          "js-api",
-          "script-injection"
-        ],
-        "verify": "经 Swup 连续进入新旧卡片页，确认新增卡片只加载一次。检查整单起播、后台追加、暂停换页、取消静默与失败重试。"
-      },
-      {
-        "interfaces": [
-          "css-vars",
-          "color-scheme"
-        ],
-        "verify": "对照卡片默认样式与主题覆盖，检查明暗切换、窄屏曲目行、键盘焦点和重试入口。"
-      },
-      {
-        "interfaces": [
-          "finder"
-        ],
-        "verify": "核对 musicFinder 的空值回退，以及多台 NAS 存在同名资源 ID 时完整引用的解析。"
-      },
-      {
-        "interfaces": [
-          "rest-api"
-        ],
-        "verify": "核对云盘播放关闭时的降级。自定义同步客户端用离线样例验证修订号、清空代号与冲突后重新确认。"
-      }
+      {"interfaces":["route","availability-guard","script-injection"],"verify":"分别关闭独立音乐页和小播放器，核对入口与控件降级。两者都开启时检查播放器资源只注入一次。"},
+      {"interfaces":["js-api","script-injection"],"verify":"经 Swup 连续进入新旧卡片页，确认新增卡片只加载一次。检查整单起播、后台追加、暂停换页、取消静默与失败重试。"},
+      {"interfaces":["css-vars","color-scheme"],"verify":"对照卡片默认样式与主题覆盖，检查明暗切换、窄屏曲目行、键盘焦点和重试入口。"},
+      {"interfaces":["finder"],"verify":"核对 musicFinder 的空值回退，以及多台 NAS 存在同名资源 ID 时完整引用的解析。"},
+      {"interfaces":["rest-api"],"verify":"核对云盘播放关闭时的降级。自定义同步客户端用离线样例验证修订号、清空代号与冲突后重新确认。"}
     ]
   },
   "plugin-ncm@1.0.4..1.0.5": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "availability-guard",
-          "script-injection"
-        ],
-        "verify": "核对独立页和播放器开关，保留资源版本参数。经 Swup 首次打开音乐页再返回，确认音频与队列延续，弱网启动失败可手动重试。"
-      },
-      {
-        "interfaces": [
-          "js-api"
-        ],
-        "verify": "暂停时定位并刷新，确认预览保留进度、音量和循环值，按能力标志启用控件。准备队列后定位不自动播放，双标签同时起播仅一处出声。"
-      },
-      {
-        "interfaces": [
-          "css-vars",
-          "color-scheme"
-        ],
-        "verify": "在明暗两种配色下开启减少动态效果，核对小播放器和新旧卡片无旋转或缩放，触屏按压与键盘焦点仍清晰可见。"
-      },
-      {
-        "interfaces": [
-          "finder"
-        ],
-        "verify": "确认 musicFinder 模板调用与空值回退保持可用，歌单和曲目入口使用完整编码引用。"
-      },
-      {
-        "interfaces": [
-          "rest-api"
-        ],
-        "verify": "核对逐行歌词的毫秒时间、增强 LRC 与 YRC 回退，空结果不误报纯音乐。自定义同步客户端检查离线草稿遇云端清空时暂停上传。"
-      }
+      {"interfaces":["route","availability-guard","script-injection"],"verify":"核对独立页和播放器开关，保留资源版本参数。经 Swup 首次打开音乐页再返回，确认音频与队列延续，弱网启动失败可手动重试。"},
+      {"interfaces":["js-api"],"verify":"暂停时定位并刷新，确认预览保留进度、音量和循环值，按能力标志启用控件。准备队列后定位不自动播放，双标签同时起播仅一处出声。"},
+      {"interfaces":["css-vars","color-scheme"],"verify":"在明暗两种配色下开启减少动态效果，核对小播放器和新旧卡片无旋转或缩放，触屏按压与键盘焦点仍清晰可见。"},
+      {"interfaces":["finder"],"verify":"确认 musicFinder 模板调用与空值回退保持可用，歌单和曲目入口使用完整编码引用。"},
+      {"interfaces":["rest-api"],"verify":"核对逐行歌词的毫秒时间、增强 LRC 与 YRC 回退，空结果不误报纯音乐。自定义同步客户端检查离线草稿遇云端清空时暂停上传。"}
     ]
   },
   "plugin-ncm@0.1.1..1.0.2": {
     "mode": "review",
     "checks": [
-      {
-        "interfaces": [
-          "js-api",
-          "css-vars",
-          "color-scheme",
-          "availability-guard"
-        ],
-        "verify": "复核旧播放器兼容桥、初始化顺序、歌词与明暗变量，核对跨主版本资源引用格式。"
-      }
+      {"interfaces":["js-api","css-vars","color-scheme","availability-guard"],"verify":"复核旧播放器兼容桥、初始化顺序、歌词与明暗变量，核对跨主版本资源引用格式。"}
     ]
   },
   "ai-foundation@1.4.0..1.5.0": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "availability-guard",
-          "js-api",
-          "rest-api",
-          "permission",
-          "plugin-sdk"
-        ],
-        "verify": "验证站点 Halo ≥2.28.0；核对业务插件的前台能力探测与 UI Message 流式降级，下游插件确认 compileOnly API 1.5.0 及 Halo 2.28 控制台 aiModelSelector 亮暗样式无层冲突。"
-      }
+      {"interfaces":["availability-guard","js-api","rest-api","permission","plugin-sdk"],"verify":"验证站点 Halo ≥2.28.0；核对业务插件的前台能力探测与 UI Message 流式降级，下游插件确认 compileOnly API 1.5.0 及 Halo 2.28 控制台 aiModelSelector 亮暗样式无层冲突。"}
     ]
   },
   "ai-page-builder@1.2.1..1.3.0": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "template",
-          "permission"
-        ],
-        "verify": "验证站点 Halo ≥2.28.0；核对已发布页面在复用主题 layout 与独立页两种模式下的渲染、受限页未登录 404 及超管访问时的脚本禁用提示。"
-      }
+      {"interfaces":["route","template","permission"],"verify":"验证站点 Halo ≥2.28.0；核对已发布页面在复用主题 layout 与独立页两种模式下的渲染、受限页未登录 404 及超管访问时的脚本禁用提示。"}
     ]
   },
   "PluginCommentWidget@3.5.2..3.6.0": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "template-tag",
-          "permalink"
-        ],
-        "verify": "验证站点 Halo ≥2.28.0；在各评论宿主检查评论列表、固定链接锚点、comment-page 分页同步与无刷新切页清理。"
-      },
-      {
-        "interfaces": [
-          "css-vars",
-          "color-scheme"
-        ],
-        "verify": "核对 [data-theme=\"dark\"] 及主题自定义暗色属性下的评论区配色，检查正文 <mark> 高亮文本与 --halo-cw-mark-bg-color 在亮暗模式下的可读性。"
-      }
+      {"interfaces":["template-tag","permalink"],"verify":"验证站点 Halo ≥2.28.0；在各评论宿主检查评论列表、固定链接锚点、comment-page 分页同步与无刷新切页清理。"},
+      {"interfaces":["css-vars","color-scheme"],"verify":"核对 [data-theme=\"dark\"] 及主题自定义暗色属性下的评论区配色，检查正文 <mark> 高亮文本与 --halo-cw-mark-bg-color 在亮暗模式下的可读性。"}
     ]
   },
   "plugin-docsme@1.10.3..1.11.0": {
     "mode": "review",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "template",
-          "fragment",
-          "finder",
-          "permission"
-        ],
-        "verify": "闭源发行需在 Halo ≥2.28.0 手工复核主题覆盖模板、modules/* 片段参数与插件 CSS 层隔离后的样式优先级，检查 docsmeProjectsFinder 权限过滤、全站搜索可见性与三种未授权模式。"
-      }
+      {"interfaces":["route","template","fragment","finder","permission"],"verify":"闭源发行需在 Halo ≥2.28.0 手工复核主题覆盖模板、modules/* 片段参数与插件 CSS 层隔离后的样式优先级，检查 docsmeProjectsFinder 权限过滤、全站搜索可见性与三种未授权模式。"}
     ]
   },
   "PluginLinks@2.5.0..2.6.0": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "template",
-          "finder"
-        ],
-        "verify": "验证站点 Halo ≥2.28.0；核对主题 links.html 模板与内置默认页、分组及未分组展示与空状态。"
-      },
-      {
-        "interfaces": [
-          "rss-finder",
-          "rest-api"
-        ],
-        "verify": "复核 RSS 公开开关、游标分页及 RSS SQLite 未就绪或非主流架构下的空数据回退。"
-      },
-      {
-        "interfaces": [
-          "application-form"
-        ],
-        "verify": "只读核对访客友链申请入口与验证码刷新恢复，真实提交与后台备份恢复需独立授权验收。"
-      }
+      {"interfaces":["route","template","finder"],"verify":"验证站点 Halo ≥2.28.0；核对主题 links.html 模板与内置默认页、分组及未分组展示与空状态。"},
+      {"interfaces":["rss-finder","rest-api"],"verify":"复核 RSS 公开开关、游标分页及 RSS SQLite 未就绪或非主流架构下的空数据回退。"},
+      {"interfaces":["application-form"],"verify":"只读核对访客友链申请入口与验证码刷新恢复，真实提交与后台备份恢复需独立授权验收。"}
     ]
   },
   "plugin-ncm@1.0.5..1.0.6": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "availability-guard",
-          "script-injection"
-        ],
-        "verify": "核对 /music SSR 无重复 meta description 及多语言精选页签；关闭独立音乐页时确认文章卡片保留外部 http(s) 链接并将站内标题降级为文本，不再跳转 404 /music。"
-      },
-      {
-        "interfaces": [
-          "js-api"
-        ],
-        "verify": "检查并发切歌防重入、小播放器与双全局 API 就绪、Swup 进出音乐页续播及多标签播放权互斥。"
-      },
-      {
-        "interfaces": [
-          "css-vars",
-          "color-scheme"
-        ],
-        "verify": "在亮暗模式（含 data-theme 与 data-ncm-site-color-scheme）下核对新格式文章卡片 data-music-card 的 color-mix 底色、阴影与自定义覆盖优先级。"
-      },
-      {
-        "interfaces": [
-          "finder",
-          "rest-api"
-        ],
-        "verify": "确认 musicFinder 空值与 NAS 引用解析稳定；检查切歌与切平台时在线歌词候选隔离、大小写 Range 分段流媒体请求及用户禁用/撤权后的媒体流复核保护。"
-      }
+      {"interfaces":["route","availability-guard","script-injection"],"verify":"核对 /music SSR 无重复 meta description 及多语言精选页签；关闭独立音乐页时确认文章卡片保留外部 http(s) 链接并将站内标题降级为文本，不再跳转 404 /music。"},
+      {"interfaces":["js-api"],"verify":"检查并发切歌防重入、小播放器与双全局 API 就绪、Swup 进出音乐页续播及多标签播放权互斥。"},
+      {"interfaces":["css-vars","color-scheme"],"verify":"在亮暗模式（含 data-theme 与 data-ncm-site-color-scheme）下核对新格式文章卡片 data-music-card 的 color-mix 底色、阴影与自定义覆盖优先级。"},
+      {"interfaces":["finder","rest-api"],"verify":"确认 musicFinder 空值与 NAS 引用解析稳定；检查切歌与切平台时在线歌词候选隔离、大小写 Range 分段流媒体请求及用户禁用/撤权后的媒体流复核保护。"}
     ]
   },
   "plugin-ncm@1.0.6..1.0.9": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "availability-guard",
-          "script-injection"
-        ],
-        "verify": "验证站点 Halo ≥2.28.1（规避 Halo 2.28.0 富文本编辑器预览弹窗清空自定义 NodeView 回归；Halo 2.27.x 站点保留 v1.0.6）；核对 /music 独立页与文章卡片资源注入及开关降级。"
-      },
-      {
-        "interfaces": [
-          "js-api",
-          "css-vars",
-          "color-scheme"
-        ],
-        "verify": "核对双全局播放器 API 就绪、Swup 续播及新旧文章卡片亮暗配色与自定义覆盖优先级无回归。"
-      },
-      {
-        "interfaces": [
-          "finder",
-          "rest-api"
-        ],
-        "verify": "确认 musicFinder 空值与 NAS 引用解析稳定，核对 /music/v1/providers 绑定状态元数据（bindingStatus/authFlowId/verifiedAt）及不可续期绑定失效后的单次 REBIND_REQUIRED 降级不影响游客与 Showcase 只读访问。"
-      }
+      {"interfaces":["route","availability-guard","script-injection"],"verify":"验证站点 Halo ≥2.28.1（规避 Halo 2.28.0 富文本编辑器预览弹窗清空自定义 NodeView 回归；Halo 2.27.x 站点保留 v1.0.6）；核对 /music 独立页与文章卡片资源注入及开关降级。"},
+      {"interfaces":["js-api","css-vars","color-scheme"],"verify":"核对双全局播放器 API 就绪、Swup 续播及新旧文章卡片亮暗配色与自定义覆盖优先级无回归。"},
+      {"interfaces":["finder","rest-api"],"verify":"确认 musicFinder 空值与 NAS 引用解析稳定，核对 /music/v1/providers 绑定状态元数据（bindingStatus/authFlowId/verifiedAt）及不可续期绑定失效后的单次 REBIND_REQUIRED 降级不影响游客与 Showcase 只读访问。"}
     ]
   },
   "plugin-ncm@1.0.7..1.0.9": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "availability-guard",
-          "script-injection"
-        ],
-        "verify": "确认站点已满足 Halo ≥2.28.1，核对 /music 开关降级与文章卡片资源注入无回归。"
-      },
-      {
-        "interfaces": [
-          "js-api",
-          "css-vars",
-          "color-scheme"
-        ],
-        "verify": "核对双全局播放器 API 就绪、Swup 续播及亮暗配色无回归。"
-      },
-      {
-        "interfaces": [
-          "finder",
-          "rest-api"
-        ],
-        "verify": "确认 musicFinder 只读查询与游客/Showcase 范围稳定；核对 /music/v1/providers 新增绑定状态元数据及个人身份遇到 REBIND_REQUIRED 时的通知去重语义。"
-      }
+      {"interfaces":["route","availability-guard","script-injection"],"verify":"确认站点已满足 Halo ≥2.28.1，核对 /music 开关降级与文章卡片资源注入无回归。"},
+      {"interfaces":["js-api","css-vars","color-scheme"],"verify":"核对双全局播放器 API 就绪、Swup 续播及亮暗配色无回归。"},
+      {"interfaces":["finder","rest-api"],"verify":"确认 musicFinder 只读查询与游客/Showcase 范围稳定；核对 /music/v1/providers 新增绑定状态元数据及个人身份遇到 REBIND_REQUIRED 时的通知去重语义。"}
     ]
   },
   "seo-tools@1.11.1..1.12.0": {
     "mode": "review",
     "checks": [
-      {
-        "interfaces": [
-          "availability-guard",
-          "script-injection"
-        ],
-        "verify": "闭源发行需在 Halo ≥2.28.0（软授权另需应用市场插件 ≥1.19.0）手工复核服务端 canonical、Open Graph、X 卡片与结构化数据输出，检查开启忽略大小写重定向后的无刷新切页同步，并在微信/QQ 客户端另验分享预览。"
-      }
+      {"interfaces":["availability-guard","script-injection"],"verify":"闭源发行需在 Halo ≥2.28.0（软授权另需应用市场插件 ≥1.19.0）手工复核服务端 canonical、Open Graph、X 卡片与结构化数据输出，检查开启忽略大小写重定向后的无刷新切页同步，并在微信/QQ 客户端另验分享预览。"}
     ]
   },
   "PluginContactForm@2.1.2..2.1.3": {
     "mode": "review",
     "checks": [
-      {
-        "interfaces": [
-          "application-form"
-        ],
-        "verify": "闭源发行需人工复核必填／可选单选字段在未选、选中、切换选项时不会误报未选中，并核对错误提示消除。"
-      },
-      {
-        "interfaces": [
-          "rest-api"
-        ],
-        "verify": "对照已发布表单字段契约核对单选标量值与多选数组值，离线检查 FORM_INVALID_SUBMISSION 与 FORM_STALE_REVISION 处理。"
-      },
-      {
-        "interfaces": [
-          "script-injection"
-        ],
-        "verify": "在嵌入页与其他页面间往返，核对脚本仅加载一次且旧弹窗和错误提示不串表。"
-      }
+      {"interfaces":["application-form"],"verify":"闭源发行需人工复核必填／可选单选字段在未选、选中、切换选项时不会误报未选中，并核对错误提示消除。"},
+      {"interfaces":["rest-api"],"verify":"对照已发布表单字段契约核对单选标量值与多选数组值，离线检查 FORM_INVALID_SUBMISSION 与 FORM_STALE_REVISION 处理。"},
+      {"interfaces":["script-injection"],"verify":"在嵌入页与其他页面间往返，核对脚本仅加载一次且旧弹窗和错误提示不串表。"}
     ]
   },
   "lottery@1.0.2..1.1.0": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "script-injection",
-          "css-vars",
-          "color-scheme",
-          "rest-api"
-        ],
-        "verify": "验证站点 Halo ≥2.28.0；核对 lottery-card.js/css 注入、<lottery-card> 属性、--lottery-bg/--lottery-text 亮暗配色及详情读取端点保持可用。"
-      }
+      {"interfaces":["script-injection","css-vars","color-scheme","rest-api"],"verify":"验证站点 Halo ≥2.28.0；核对 lottery-card.js/css 注入、<lottery-card> 属性、--lottery-bg/--lottery-text 亮暗配色及详情读取端点保持可用。"}
     ]
   },
   "editor-hyperlink-card@1.9.2..1.10.0": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "script-injection",
-          "rest-api"
-        ],
-        "verify": "验证站点 Halo ≥2.28.0；核对全局 index.iife.js/index.css 注入、custom-icon 独立图标覆盖（含跳过远端抓取条件）、含特殊字符 URL 的 encodeURIComponent link-detail 查询及常规卡片描述截断（line-clamp）与骨架屏 min-h-0。"
-      },
-      {
-        "interfaces": [
-          "css-vars",
-          "color-scheme"
-        ],
-        "verify": "核对 @layer halo-plugins.editor-hyperlink-card 与主题未分层覆写的层级优先级，以及 [data-theme=\"dark\"] 与 .dark / [data-color-scheme=\"dark\"] 下 11 个 --halo-hyperlink-card-* 变量（含 skeleton-color）的亮暗配色。"
-      }
+      {"interfaces":["script-injection","rest-api"],"verify":"验证站点 Halo ≥2.28.0；核对全局 index.iife.js/index.css 注入、custom-icon 独立图标覆盖（含跳过远端抓取条件）、含特殊字符 URL 的 encodeURIComponent link-detail 查询及常规卡片描述截断（line-clamp）与骨架屏 min-h-0。"},
+      {"interfaces":["css-vars","color-scheme"],"verify":"核对 @layer halo-plugins.editor-hyperlink-card 与主题未分层覆写的层级优先级，以及 [data-theme=\"dark\"] 与 .dark / [data-color-scheme=\"dark\"] 下 11 个 --halo-hyperlink-card-* 变量（含 skeleton-color）的亮暗配色。"}
     ]
   },
   "ai-page-builder@1.3.0..1.4.0": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "template",
-          "permission"
-        ],
-        "verify": "验证站点 Halo ≥2.28.0；若安装 PluginSitemap ≥1.4.0，核对仅已发布且公开可访问、slug 合法的 AI 页面进入站点地图，受限页（authorizeRequired）、草稿、删除中及保留前缀路径不会泄漏；前台布局与超管脚本禁用保持不变。"
-      }
+      {"interfaces":["route","template","permission"],"verify":"验证站点 Halo ≥2.28.0；若安装 PluginSitemap ≥1.4.0，核对仅已发布且公开可访问、slug 合法的 AI 页面进入站点地图，受限页（authorizeRequired）、草稿、删除中及保留前缀路径不会泄漏；前台布局与超管脚本禁用保持不变。"}
     ]
   },
   "plugin-docsme@1.11.0..1.12.0": {
     "mode": "review",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "template",
-          "fragment",
-          "finder",
-          "permission"
-        ],
-        "verify": "闭源发行需在 Halo ≥2.28.0 人工复核新增站点地图来源仅收录已发布公开文档且不泄漏受限文档/草稿，核对多语言与多版本文档 URL 与路由一致，并复核主题覆盖模板、modules/* 片段参数、CSS 层优先级及 docsmeProjectsFinder 过滤无回归。"
-      }
+      {"interfaces":["route","template","fragment","finder","permission"],"verify":"闭源发行需在 Halo ≥2.28.0 人工复核新增站点地图来源仅收录已发布公开文档且不泄漏受限文档/草稿，核对多语言与多版本文档 URL 与路由一致，并复核主题覆盖模板、modules/* 片段参数、CSS 层优先级及 docsmeProjectsFinder 过滤无回归。"}
     ]
   },
   "plugin-katex@3.0.0..3.1.0": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "dom-selector",
-          "script-injection"
-        ],
-        "verify": "验证站点 Halo ≥2.28.0（Halo 2.22–2.27 站点保留 3.0.0）；核对默认编辑器新保存的 span.katex-inline（margin: 0 0.05em）与 div.katex-block（text-align: center; display: block; margin: 1em 0）内联 style 与主题自定义公式样式的优先级，以及历史未重保存文章兼容；若开启客户端渲染，确认已修正 settings.yaml inline_selector 默认值尾引号缺陷。"
-      }
+      {"interfaces":["dom-selector","script-injection"],"verify":"验证站点 Halo ≥2.28.0（Halo 2.22–2.27 站点保留 3.0.0）；核对默认编辑器新保存的 span.katex-inline（margin: 0 0.05em）与 div.katex-block（text-align: center; display: block; margin: 1em 0）内联 style 与主题自定义公式样式的优先级，以及历史未重保存文章兼容；若开启客户端渲染，确认已修正 settings.yaml inline_selector 默认值尾引号缺陷。"}
     ]
   },
   "plugin-ncm@1.0.9..1.0.10": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "script-injection",
-          "css-vars",
-          "color-scheme"
-        ],
-        "verify": "验证站点 Halo ≥2.28.1；核对 card.css 统一选择器 :is(.ncm-card, .music-card)[data-music-card] 在水合前消除 CLS 且主题自定义覆盖优先级无误（旧 .ncm-pc__* 规则已移除）；检查小播放器在旧 Safari 偏好刷新、.panel > .status 可见状态/错误提示、暗色站点图标（site.darkLogo / darkIcon）及 Folia bfcache 恢复后的 BroadcastChannel 重连。"
-      },
-      {
-        "interfaces": [
-          "finder",
-          "rest-api",
-          "js-api",
-          "route",
-          "availability-guard"
-        ],
-        "verify": "确认 musicFinder.searchTracks 在 frontstage.publicSearchAudience 非 ALL 时对游客返回空；核对历史兼容路由 /music/lyric/{id} 与 /music/card/{type}/{id} 公开限流、/branding 返回可选 darkIcon 及 Folia 动态登录态 AI 能力判定。"
-      }
+      {"interfaces":["script-injection","css-vars","color-scheme"],"verify":"验证站点 Halo ≥2.28.1；核对 card.css 统一选择器 :is(.ncm-card, .music-card)[data-music-card] 在水合前消除 CLS 且主题自定义覆盖优先级无误（旧 .ncm-pc__* 规则已移除）；检查小播放器在旧 Safari 偏好刷新、.panel > .status 可见状态/错误提示、暗色站点图标（site.darkLogo / darkIcon）及 Folia bfcache 恢复后的 BroadcastChannel 重连。"},
+      {"interfaces":["finder","rest-api","js-api","route","availability-guard"],"verify":"确认 musicFinder.searchTracks 在 frontstage.publicSearchAudience 非 ALL 时对游客返回空；核对历史兼容路由 /music/lyric/{id} 与 /music/card/{type}/{id} 公开限流、/branding 返回可选 darkIcon 及 Folia 动态登录态 AI 能力判定。"}
     ]
   },
   "restricted-reading@1.9.4..1.10.0": {
     "mode": "review",
     "checks": [
-      {
-        "interfaces": [
-          "script-injection",
-          "permission"
-        ],
-        "verify": "闭源发行需在 Halo ≥2.28.0（Halo 2.26/2.27 站点保留 1.9.4）运行态复核前台组件（content-restrict-widget.iife.js / var.css）是否仍仅识别 .color-scheme-dark 类或已支持 data-color-scheme/data-theme，复核局部导航/PJAX 离页时 7 个 body > content-restrict-* 宿主清理与重挂载，并确认分隔标记及首页/列表引用受限文章不白屏。"
-      }
+      {"interfaces":["script-injection","permission"],"verify":"闭源发行需在 Halo ≥2.28.0（Halo 2.26/2.27 站点保留 1.9.4）运行态复核前台组件（content-restrict-widget.iife.js / var.css）是否仍仅识别 .color-scheme-dark 类或已支持 data-color-scheme/data-theme，复核局部导航/PJAX 离页时 7 个 body > content-restrict-* 宿主清理与重挂载，并确认分隔标记及首页/列表引用受限文章不白屏。"}
     ]
   },
   "auth-passkey@2.0.0..3.0.0": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "login-template",
-          "auth-flow"
-        ],
-        "verify": "验证 Halo ≥2.28.0（2.26–2.27 保留 2.0.0）且控制台已启用“通行密钥”提供者；核对登录页通行密钥链接与直接 ?method=passkey 提交按钮事件绑定修复后无报错、OIDC 回跳与 remember-me 状态保留；若主题覆写登录模板，确认保留 .halo-form、.pill-items、#passkey-warn、#passkey-error 并核对 @layer halo-plugins.auth-passkey 下 form:has(#passkey-error) button[type=\"submit\"] 样式优先级。"
-      },
-      {
-        "interfaces": [
-          "rest-api"
-        ],
-        "verify": "核对 /apis/api.passkey.halo.run/v1alpha1 注册、认证与凭据管理路径及 Cookie 会话语义保持不变（真实 WebAuthn 签名与跨设备恢复需独立授权与真实认证器）。"
-      }
+      {"interfaces":["login-template","auth-flow"],"verify":"验证 Halo ≥2.28.0（2.26–2.27 保留 2.0.0）且控制台已启用“通行密钥”提供者；核对登录页通行密钥链接与直接 ?method=passkey 提交按钮事件绑定修复后无报错、OIDC 回跳与 remember-me 状态保留；若主题覆写登录模板，确认保留 .halo-form、.pill-items、#passkey-warn、#passkey-error 并核对 @layer halo-plugins.auth-passkey 下 form:has(#passkey-error) button[type=\"submit\"] 样式优先级。"},
+      {"interfaces":["rest-api"],"verify":"核对 /apis/api.passkey.halo.run/v1alpha1 注册、认证与凭据管理路径及 Cookie 会话语义保持不变（真实 WebAuthn 签名与跨设备恢复需独立授权与真实认证器）。"}
     ]
   },
   "lottery@1.1.0..1.1.1": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "rest-api"
-        ],
-        "verify": "核对 GET /apis/api.lottery.xhhao.com/v1alpha1/lotteries/{name} 仅消费脱敏后的 PublicWinner（identifier/prizeName/winTime，已剥离 sourceToken 与 drawSource），自定义找回流程须向 POST /lotteries/{name}/recover 传 verificationCode 邮箱验证码；用户中心查询核对 page>=1、size<=100 与空邮箱边界。"
-      },
-      {
-        "interfaces": [
-          "script-injection",
-          "css-vars",
-          "color-scheme"
-        ],
-        "verify": "核对 lottery-card.js/lottery-card.css 注入、<lottery-card> 属性及 --lottery-bg/--lottery-text 明暗配色无回归（渲染检查仅使用只读流程，不触发验证码或参与）。"
-      }
+      {"interfaces":["rest-api"],"verify":"核对 GET /apis/api.lottery.xhhao.com/v1alpha1/lotteries/{name} 仅消费脱敏后的 PublicWinner（identifier/prizeName/winTime，已剥离 sourceToken 与 drawSource），自定义找回流程须向 POST /lotteries/{name}/recover 传 verificationCode 邮箱验证码；用户中心查询核对 page>=1、size<=100 与空邮箱边界。"},
+      {"interfaces":["script-injection","css-vars","color-scheme"],"verify":"核对 lottery-card.js/lottery-card.css 注入、<lottery-card> 属性及 --lottery-bg/--lottery-text 明暗配色无回归（渲染检查仅使用只读流程，不触发验证码或参与）。"}
     ]
   },
   "text-diagram@1.5.2..1.6.0": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "script-injection",
-          "dom-selector"
-        ],
-        "verify": "验证 Halo ≥2.28.0（2.11–2.27 保留 1.5.2）；同时检查文章页与独立页（新增 DefaultSinglePageContentHandler）正文前置的 Mermaid 13.x（^13.0.0）渲染、无 ?version= 时的静态资源缓存刷新、移动端横向溢出、RSS 正文输出与 PJAX/Swup 软路由重载边界。"
-      },
-      {
-        "interfaces": [
-          "color-scheme"
-        ],
-        "verify": "核对根元素 data-theme=\"dark\"|\"light\" 优先判定（data-theme=\"light\" 会覆盖 dark_class_selector 命中），确认 dark_class_selector/mermaid_selector 不含单引号 '，以及主题自建的动态切色 WeakMap + 清理 data-processed + 串行化重绘在 Mermaid 13.x 下无回归。"
-      }
+      {"interfaces":["script-injection","dom-selector"],"verify":"验证 Halo ≥2.28.0（2.11–2.27 保留 1.5.2）；同时检查文章页与独立页（新增 DefaultSinglePageContentHandler）正文前置的 Mermaid 13.x（^13.0.0）渲染、无 ?version= 时的静态资源缓存刷新、移动端横向溢出、RSS 正文输出与 PJAX/Swup 软路由重载边界。"},
+      {"interfaces":["color-scheme"],"verify":"核对根元素 data-theme=\"dark\"|\"light\" 优先判定（data-theme=\"light\" 会覆盖 dark_class_selector 命中），确认 dark_class_selector/mermaid_selector 不含单引号 '，以及主题自建的动态切色 WeakMap + 清理 data-processed + 串行化重绘在 Mermaid 13.x 下无回归。"}
     ]
   },
   "plugin-bilibili-bangumi@1.4.1..1.5.1": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "template"
-        ],
-        "verify": "验证 Halo ≥2.23.0（2.21–2.22 保留 1.4.1；已装 1.5.0 须直升 1.5.1 修复生产 Console 菜单 404）；核对 /bangumis 与 /bangumis/page/{page} 仅读本地 SQLite 缓存、后台设为隐藏的条目已自动排除、bangumis.html 展示可选 myScore/myRemark 与 B 站封面 referrerpolicy=\"no-referrer\"，以及非法参数仍返回 404。"
-      },
-      {
-        "interfaces": [
-          "finder"
-        ],
-        "verify": "核对旧版 bangumiFinder 兼容签名及返回结构无回归；如迁移至新版扁平 bangumiV2Finder（list/overview/stats/get），确认使用 pluginFinder.available('plugin-bilibili-bangumi', '>=1.5.0') and bangumiV2Finder != null 门控、不手写 .block()、处理 overview.ready == false 首次同步空态，并避免在首页调用 getBiliDataAll 全量内联。"
-      }
+      {"interfaces":["route","template"],"verify":"验证 Halo ≥2.23.0（2.21–2.22 保留 1.4.1；已装 1.5.0 须直升 1.5.1 修复生产 Console 菜单 404）；核对 /bangumis 与 /bangumis/page/{page} 仅读本地 SQLite 缓存、后台设为隐藏的条目已自动排除、bangumis.html 展示可选 myScore/myRemark 与 B 站封面 referrerpolicy=\"no-referrer\"，以及非法参数仍返回 404。"},
+      {"interfaces":["finder"],"verify":"核对旧版 bangumiFinder 兼容签名及返回结构无回归；如迁移至新版扁平 bangumiV2Finder（list/overview/stats/get），确认使用 pluginFinder.available('plugin-bilibili-bangumi', '>=1.5.0') and bangumiV2Finder != null 门控、不手写 .block()、处理 overview.ready == false 首次同步空态，并避免在首页调用 getBiliDataAll 全量内联。"}
     ]
   },
   "PluginPhotos@2.1.2..2.2.0": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "template"
-        ],
-        "verify": "验证 Halo ≥2.28.0（2.22–2.27 保留 2.1.2）；核对 /photos 新增 group 上下文变量且主题覆写 photos.html/photo.html 仍优先于插件内置默认模板；若未自定义模板而使用内置默认模板，验证主题提供标准 layout :: html(head, content) 布局契约以及 :where(...) / BEM 类名与主题样式无冲突。"
-      },
-      {
-        "interfaces": [
-          "finder",
-          "rest-api"
-        ],
-        "verify": "核对 photoFinder 与公开只读 REST API（新增可选 language BCP 47 查询参数）、无 EXIF 判空、隐私 GPS 字段剥离、分页/分组筛选及详情 neighbors/backUrl 上下文无回归。"
-      }
+      {"interfaces":["route","template"],"verify":"验证 Halo ≥2.28.0（2.22–2.27 保留 2.1.2）；核对 /photos 新增 group 上下文变量且主题覆写 photos.html/photo.html 仍优先于插件内置默认模板；若未自定义模板而使用内置默认模板，验证主题提供标准 layout :: html(head, content) 布局契约以及 :where(...) / BEM 类名与主题样式无冲突。"},
+      {"interfaces":["finder","rest-api"],"verify":"核对 photoFinder 与公开只读 REST API（新增可选 language BCP 47 查询参数）、无 EXIF 判空、隐私 GPS 字段剥离、分页/分组筛选及详情 neighbors/backUrl 上下文无回归。"}
     ]
   },
   "PluginContactForm@2.1.3..2.2.0": {
     "mode": "review",
     "checks": [
-      {
-        "interfaces": [
-          "css-vars",
-          "script-injection",
-          "application-form"
-        ],
-        "verify": "验证站点 Halo ≥2.28.0（免费/授权需应用市场 ≥1.19.0；Halo 2.26/2.27 保留 2.1.3）；闭源发行需人工复核自动投放弹窗、内联触发按钮与公开表单改用 Halo 语义主题色后在明暗主题切换下的对比度、--cf-*/--halo-contact-form-* 与 color-scheme 覆写优先级、--halo-contact-form-stack-offset 及 10 个自定义元素宿主的离页清理。"
-      },
-      {
-        "interfaces": [
-          "rest-api",
-          "script-injection"
-        ],
-        "verify": "人工复核嵌入脚本（contact-form-display.iife.js、/contact-form/embed.js）、全局变量（autoContactFrom、window.contactFormTracking）与 /apis/api.forms.halo.run/v1alpha1/forms 提交契约无回归。"
-      }
+      {"interfaces":["css-vars","script-injection","application-form"],"verify":"验证站点 Halo ≥2.28.0（免费/授权需应用市场 ≥1.19.0；Halo 2.26/2.27 保留 2.1.3）；闭源发行需人工复核自动投放弹窗、内联触发按钮与公开表单改用 Halo 语义主题色后在明暗主题切换下的对比度、--cf-*/--halo-contact-form-* 与 color-scheme 覆写优先级、--halo-contact-form-stack-offset 及 10 个自定义元素宿主的离页清理。"},
+      {"interfaces":["rest-api","script-injection"],"verify":"人工复核嵌入脚本（contact-form-display.iife.js、/contact-form/embed.js）、全局变量（autoContactFrom、window.contactFormTracking）与 /apis/api.forms.halo.run/v1alpha1/forms 提交契约无回归。"}
     ]
   },
   "plugin-docsme@1.12.0..1.13.0": {
     "mode": "review",
     "checks": [
-      {
-        "interfaces": [
-          "template",
-          "route",
-          "fragment",
-          "finder",
-          "permission"
-        ],
-        "verify": "闭源发行需在 Halo ≥2.28.0 人工复核自定义主题渲染 Docsme 项目列表时已为项目卡片链接同步添加 data-multilingual-ignore；若启用 plugin-multilingual，核对项目列表、文档详情、目录、搜索、Sitemap、语言切换器与 SEO 按当前语言呈现且不干扰内置多语言根项目版本；同时复核 docs.html/doc.html/doc-catalog.html、modules/* 片段与 docsmeProjectsFinder 权限过滤无回归。"
-      }
+      {"interfaces":["template","route","fragment","finder","permission"],"verify":"闭源发行需在 Halo ≥2.28.0 人工复核自定义主题渲染 Docsme 项目列表时已为项目卡片链接同步添加 data-multilingual-ignore；若启用 plugin-multilingual，核对项目列表、文档详情、目录、搜索、Sitemap、语言切换器与 SEO 按当前语言呈现且不干扰内置多语言根项目版本；同时复核 docs.html/doc.html/doc-catalog.html、modules/* 片段与 docsmeProjectsFinder 权限过滤无回归。"}
     ]
   },
   "PluginMoments@1.19.0..1.20.0": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "template",
-          "route",
-          "finder"
-        ],
-        "verify": "验证站点 Halo ≥2.28.0（2.26/2.27 保留 1.19.0）；若主题自定义 moments.html/moment.html，评估补齐可选 moment.spec.emotion（mood/location/weather/weatherSource）与 moment.spec.followUps 展示（须判空且 followUps[].content 必须用 th:text 纯文本转义）；核对多语言下列表分页 nextUrl/prevUrl、标签 permalink 与详情页本地化呈现无回归。"
-      },
-      {
-        "interfaces": [
-          "rest-api",
-          "rss-feed"
-        ],
-        "verify": "核对公开只读 REST API 返回的可选 spec.emotion 与 spec.followUps 判空及纯文本转义，验证可选 PluginSitemap（>=1.4.0 & <2.0.0）仅收录公开已审核瞬间且 RSS/已删除作者兜底无回归。"
-      }
+      {"interfaces":["template","route","finder"],"verify":"验证站点 Halo ≥2.28.0（2.26/2.27 保留 1.19.0）；若主题自定义 moments.html/moment.html，评估补齐可选 moment.spec.emotion（mood/location/weather/weatherSource）与 moment.spec.followUps 展示（须判空且 followUps[].content 必须用 th:text 纯文本转义）；核对多语言下列表分页 nextUrl/prevUrl、标签 permalink 与详情页本地化呈现无回归。"},
+      {"interfaces":["rest-api","rss-feed"],"verify":"核对公开只读 REST API 返回的可选 spec.emotion 与 spec.followUps 判空及纯文本转义，验证可选 PluginSitemap（>=1.4.0 & <2.0.0）仅收录公开已审核瞬间且 RSS/已删除作者兜底无回归。"}
     ]
   },
   "multilingual@1.1.0..1.2.0": {
     "mode": "review",
     "checks": [
-      {
-        "interfaces": [
-          "route",
-          "finder",
-          "availability-guard",
-          "script-injection",
-          "permission",
-          "plugin-sdk"
-        ],
-        "verify": "闭源发行需在 Halo ≥2.28.0 人工复核前台语言前缀路由、multilingualFinder、th:hreflang/data-multilingual-ignore 防改写、RTL/SEO/Sitemap 与 theme.config 运行期投影无回归；若启用新增 Halo MCP Server 集成，核对仅经授权 RBAC 访问且不暴露至匿名主题脚本。"
-      }
+      {"interfaces":["route","finder","availability-guard","script-injection","permission","plugin-sdk"],"verify":"闭源发行需在 Halo ≥2.28.0 人工复核前台语言前缀路由、multilingualFinder、th:hreflang/data-multilingual-ignore 防改写、RTL/SEO/Sitemap 与 theme.config 运行期投影无回归；若启用新增 Halo MCP Server 集成，核对仅经授权 RBAC 访问且不暴露至匿名主题脚本。"}
     ]
   },
   "plugin-ncm@1.0.10..1.0.12": {
     "mode": "targeted",
     "checks": [
-      {
-        "interfaces": [
-          "finder",
-          "rest-api"
-        ],
-        "verify": "验证站点 Halo ≥2.28.1；核对 musicFinder.featuredPlaylists/track*/playlist*/searchTracks 返回的 NAS Showcase 等代理封面 URL 已自动附带同源签名票据并可在主题模板正常加载，核对 GET /apis/api.music.5ee.net/v1alpha1/{branding,providers,config-defaults} 按 IP 限流与 config-defaults 角色权限对齐。"
-      },
-      {
-        "interfaces": [
-          "route",
-          "js-api",
-          "css-vars",
-          "color-scheme",
-          "script-injection",
-          "availability-guard"
-        ],
-        "verify": "核对前台小播放器、文章卡片与 Swup 桥接零破坏；复核 Folia Web 在 Emoji/扩展汉字曲目下的占位封面不再触发 URIError 白屏、LRC 整秒 [00:01]/双括号 [[00:01]] 时间戳解析及 QQ 音乐简介 HTML 清理正常。"
-      }
+      {"interfaces":["finder","rest-api"],"verify":"验证站点 Halo ≥2.28.1；核对 musicFinder.featuredPlaylists/track*/playlist*/searchTracks 返回的 NAS Showcase 等代理封面 URL 已自动附带同源签名票据并可在主题模板正常加载，核对 GET /apis/api.music.5ee.net/v1alpha1/{branding,providers,config-defaults} 按 IP 限流与 config-defaults 角色权限对齐。"},
+      {"interfaces":["route","js-api","css-vars","color-scheme","script-injection","availability-guard"],"verify":"核对前台小播放器、文章卡片与 Swup 桥接零破坏；复核 Folia Web 在 Emoji/扩展汉字曲目下的占位封面不再触发 URIError 白屏、LRC 整秒 [00:01]/双括号 [[00:01]] 时间戳解析及 QQ 音乐简介 HTML 清理正常。"}
     ]
   }
 }
