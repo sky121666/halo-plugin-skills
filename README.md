@@ -97,7 +97,7 @@ halo-plugin-skills/
 
 | 产品 | 技能目录 | 当前文档基线 | 发行来源 | 升级边界 |
 | :--- | :--- | :--- | :--- | :--- |
-| `Halo`（community） | `skills/halo-core-adaptation-contract` | `2.28.1` | [Halo 版本发布页](https://releases.halo.run/) | 官方 Halo MCP/`@halo-dev/cli` 负责运行态站点操作，不提供核心服务升级命令；核心升级按部署方式执行并人工复核 |
+| `Halo`（community） | `skills/halo-core-adaptation-contract` | `2.28.2` | [Halo 版本发布页](https://releases.halo.run/) | 官方 Halo MCP/`@halo-dev/cli` 负责运行态站点操作，不提供核心服务升级命令；核心升级按部署方式执行并人工复核 |
 
 
 ### 插件契约基线（41 个）
@@ -110,9 +110,9 @@ halo-plugin-skills/
 | `auth-passkey` | `skills/halo-plugin-auth-passkey` | `3.0.0` | `>=2.28.0` | `login-template, auth-flow, rest-api` |
 | `plugin-bilibili-bangumi` | `skills/halo-plugin-bilibili-bangumi` | `1.5.1` | `>=2.23.0` | `route, template, finder` |
 | `PluginCommentWidget` | `skills/halo-plugin-comment-widget` | `3.6.0` | `>=2.28.0` | `template-tag, css-vars, permalink, color-scheme, script-injection` |
-| `PluginContactForm` | `skills/halo-plugin-contact-form` | `2.1.3` | `>=2.26.0` | `script-injection, rest-api, application-form, css-vars` |
+| `PluginContactForm` | `skills/halo-plugin-contact-form` | `2.2.0` | `>=2.28.0` | `script-injection, rest-api, application-form, css-vars` |
 | `dishes` | `skills/halo-plugin-dishes` | `1.0.5` | `>=2.23.0` | `route, template, rest-api, permission` |
-| `plugin-docsme` | `skills/halo-plugin-docsme` | `1.12.0` | `>=2.28.0` | `route, template, fragment, finder, permission` |
+| `plugin-docsme` | `skills/halo-plugin-docsme` | `1.13.0` | `>=2.28.0` | `route, template, fragment, finder, permission` |
 | `plugin-douban` | `skills/halo-plugin-douban` | `1.2.7` | `>=2.26.0` | `route, template, finder, rest-api` |
 | `editor-hyperlink-card` | `skills/halo-plugin-editor-hyperlink-card` | `1.10.0` | `>=2.28.0` | `script-injection, css-vars, color-scheme, rest-api` |
 | `equipment` | `skills/halo-plugin-equipment` | `1.1.1` | `>=2.22.0` | `route, template, fragment, finder, rest-api` |
@@ -127,18 +127,18 @@ halo-plugin-skills/
 | `PluginLive2d` | `skills/halo-plugin-live2d` | `2.2.0` | `>=2.25.0` | `script-injection, js-api, rest-api` |
 | `lottery` | `skills/halo-plugin-lottery` | `1.1.1` | `>=2.28.0` | `script-injection, css-vars, color-scheme, rest-api` |
 | `maintenance` | `skills/halo-plugin-maintenance` | `1.1.0` | `>=2.22.10` | `route, template` |
-| `PluginMoments` | `skills/halo-plugin-moments` | `1.19.0` | `>=2.26.0` | `route, template, finder, rest-api, rss-feed` |
-| `multilingual` | `skills/halo-plugin-multilingual` | `1.1.0` | `>=2.28.0` | `route, finder, availability-guard, script-injection, permission, plugin-sdk` |
-| `plugin-ncm` | `skills/halo-plugin-ncm` | `1.0.10` | `>=2.28.1` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
+| `PluginMoments` | `skills/halo-plugin-moments` | `1.20.1` | `>=2.28.0` | `route, template, finder, rest-api, rss-feed` |
+| `multilingual` | `skills/halo-plugin-multilingual` | `1.2.0` | `>=2.28.0` | `route, finder, availability-guard, script-injection, permission, plugin-sdk` |
+| `plugin-ncm` | `skills/halo-plugin-ncm` | `1.0.12` | `>=2.28.1` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
 | `plugin-oauth2` | `skills/halo-plugin-oauth2` | `1.7.2` | `>=2.20.0` | `login-template, auth-flow` |
 | `online` | `skills/halo-plugin-online` | `1.0.5` | `>=2.23.0` | `script-injection, websocket, rest-api, reading-progress` |
-| `PluginPhotos` | `skills/halo-plugin-photos` | `2.2.0` | `>=2.28.0` | `route, template, finder, rest-api` |
+| `PluginPhotos` | `skills/halo-plugin-photos` | `2.2.1` | `>=2.28.0` | `route, template, finder, rest-api` |
 | `restricted-reading` | `skills/halo-plugin-restricted-reading` | `1.10.0` | `>=2.28.0` | `script-injection, permission` |
 | `schedule-calendar` | `skills/halo-plugin-schedule-calendar` | `3.6.0` | `>=2.28.1` | `route, template, finder, availability-guard, rest-api` |
 | `PluginSearchWidget` | `skills/halo-plugin-search-widget` | `1.8.0` | `>=2.26.0` | `availability-guard, js-api, css-vars, color-scheme` |
 | `seo-tools` | `skills/halo-plugin-seo-tools` | `1.12.0` | `>=2.28.0` | `availability-guard, script-injection` |
 | `shiki` | `skills/halo-plugin-shiki` | `1.5.2` | `>=2.26.0` | `code-dom, script-injection, color-scheme` |
-| `PluginSitemap` | `skills/halo-plugin-sitemap` | `1.4.0` | `>=2.28.0` | `route, plugin-sdk` |
+| `PluginSitemap` | `skills/halo-plugin-sitemap` | `1.5.0` | `>=2.28.0` | `route, plugin-sdk` |
 | `plugin-social-login` | `skills/halo-plugin-social-login` | `1.7.0` | `>=2.23.0` | `login-template, auth-flow` |
 | `steam` | `skills/halo-plugin-steam` | `1.0.0` | `>=2.22.1` | `route, template, finder, rest-api` |
 | `steamview` | `skills/halo-plugin-steamview` | `1.2.0` | `>=2.27.0` | `route, template, availability-guard, css-vars, color-scheme, rest-api` |

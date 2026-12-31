@@ -8,10 +8,16 @@
 | --- | --- |
 | Plugin ID | `multilingual` |
 | Aliases / Store App | `plugin-multilingual`；应用市场 `app-dyauyz31` |
-| Documentation baseline | `1.1.0` |
+| Documentation baseline | `1.2.0` |
 | Baseline Halo requirement | `>=2.28.0` |
-| Evidence | 2026-12-25 核对官方发行 `1.1.0`（`app-release-1c1nxytp`、`plugin-multilingual-1.1.0.jar`）、商店元数据及官方主题／字段声明／架构／SEO／设置／权限／授权文档；无公开固定源码与 `compareUrl` |
+| Evidence | 2026-12-29 核对官方发行 `1.2.0`（`app-release-gyp1noz6`、`multilingual` `1.2.0`）、商店元数据及官方主题／字段声明／架构／SEO／设置／权限／授权文档；无公开固定源码与 `compareUrl` |
 | Skill policy | `report-only` |
+
+## 1.1.0 → 1.2.0 变更摘要（含闭源人工复核项）
+
+- **插件资源类型目录分组**：控制台将插件资源类型归组到单个目录选项卡中，改善多插件译文管理导航。
+- **Halo MCP Server 集成**：新增 Halo MCP Server 集成（需经显式授权与 RBAC 控制；匿名主题脚本不得调用控制台或 MCP 接口）。
+- **闭源人工复核项（无 `compareUrl`）**：官方发行说明未声明前台路由、`multilingualFinder`、`th:hreflang` / `data-multilingual-ignore`、RTL / SEO / Sitemap 或 YAML 资源清单变更；升级至 `1.2.0` 时仍须人工复核上述前台切面及 `theme.config` 运行期投影与 [1.1.0 快照](history/1.1.0/contract.md) 一致，并在启用 MCP 集成时核对权限隔离。
 
 ## 1.0.0 → 1.1.0 变更摘要（含闭源人工复核项）
 
@@ -72,7 +78,7 @@
 
 ## 验证边界
 
-本记录基于官方发行元数据与可变文档编写，无公开固定源码，未执行站点运行时实测。接入或升级至 `1.1.0` 时须人工回归：
+本记录基于官方发行元数据与可变文档编写，无公开固定源码，未执行站点运行时实测。接入或升级至 `1.2.0` 时须人工回归：
 
 1. 站点 Halo 满足 `>=2.28.0`；确认未重复渲染内置切换器与主题自定义切换器，后台拖拽排序语言后两者顺序一致。
 2. 在 `/<slug>/...` 目标语言页检查自定义切换器链接是否均带 `th:hreflang`（或 `data-multilingual-ignore`）且能正确切回主语言与其他语言；验证 `<form action>`、脚本与 `data-*` URL 经 `localizeUrl(...)` 正确保留前缀。
@@ -82,7 +88,7 @@
 
 ## 来源与时效
 
-- [1.1.0 发行说明与 Halo 版本要求](https://www.halo.run/store/apps/app-dyauyz31/releases/app-release-1c1nxytp)、[1.0.0 发行说明](https://www.halo.run/store/apps/app-dyauyz31/releases/app-release-ufim4vze)
-- [商店应用元数据](https://www.halo.run/apis/api.store.halo.run/v1alpha1/applications/app-dyauyz31)（随上游更新，仅当 `latestRelease.release.spec.version` 为 `1.1.0` 时作为本版附件元数据证据）
+- [1.2.0 发行说明与 Halo 版本要求](https://www.halo.run/store/apps/app-dyauyz31/releases/app-release-gyp1noz6)、[1.1.0 发行说明](https://www.halo.run/store/apps/app-dyauyz31/releases/app-release-1c1nxytp)（历史快照见 [1.1.0](history/1.1.0/contract.md)）、[1.0.0 发行说明](https://www.halo.run/store/apps/app-dyauyz31/releases/app-release-ufim4vze)
+- [商店应用元数据](https://www.halo.run/apis/api.store.halo.run/v1alpha1/applications/app-dyauyz31)（随上游更新，仅当 `latestRelease.release.spec.version` 为 `1.2.0` 时作为本版附件元数据证据）
 - [发行历史](https://www.halo.run/store/apps/app-dyauyz31/releases)
 - 官方可变文档：[主题接入与自定义语言切换器](https://www.halo.run/docs/plugin-multilingual/development/theme-integration)、[声明可翻译字段](https://www.halo.run/docs/plugin-multilingual/development/field-declarations)、[架构与 Core 边界](https://www.halo.run/docs/plugin-multilingual/development/architecture)、[开发概览](https://www.halo.run/docs/plugin-multilingual/development/overview)、[多语言 SEO](https://www.halo.run/docs/plugin-multilingual/usage/seo)、[翻译设置字段](https://www.halo.run/docs/plugin-multilingual/usage/translating-settings)、[多语言设置](https://www.halo.run/docs/plugin-multilingual/usage/settings)、[权限](https://www.halo.run/docs/plugin-multilingual/usage/permissions)、[免费与专业版授权](https://www.halo.run/docs/plugin-multilingual/usage/licensing)

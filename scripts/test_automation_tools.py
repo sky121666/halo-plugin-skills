@@ -100,11 +100,15 @@ class ContractUpdaterTests(unittest.TestCase):
             _copy_skills_fixture(tmp_root)
 
             cur_fields = checker.fields(tmp_root / 'skills/halo-plugin-moments/SOURCE.md', [])
-            old_ver = cur_fields['version']
+            cur_ver = cur_fields['version']
             old_ref = cur_fields['sourceRef']
+            cur_halo_req = cur_fields['requiresHalo']
             old_commit = cur_fields['sourceCommit']
-            major, minor, _ = updater._parse_semver(old_ver)
+            major, minor, _ = updater._parse_semver(cur_ver)
             next_ver = f'{major}.{minor + 1}.0'
+            h_major, h_minor, _ = updater._parse_semver(cur_halo_req.lstrip('>='))
+            next_halo_req = f'>={h_major}.{h_minor + 1}.0'
+            self.assertNotEqual(cur_halo_req, next_halo_req)
             new_commit = 'a' * 40
             probe = {
                 'sourceKind': 'github',
@@ -112,7 +116,7 @@ class ContractUpdaterTests(unittest.TestCase):
                 'version': next_ver,
                 'sourceRef': f'v{next_ver}',
                 'sourceCommit': new_commit,
-                'requiresHalo': '>=2.27.0',
+                'requiresHalo': next_halo_req,
                 'manifestUrl': f'https://github.com/halo-sigs/plugin-moments/blob/{new_commit}/src/main/resources/plugin.yaml',
                 'documentationUrl': f'https://github.com/halo-sigs/plugin-moments/blob/{new_commit}/dev/theme-api.md',
                 'releaseNotesUrl': f'https://github.com/halo-sigs/plugin-moments/releases/tag/v{next_ver}',
@@ -130,16 +134,28 @@ class ContractUpdaterTests(unittest.TestCase):
                 compare_info=cmp_info,
             )
             self.assertEqual('updated_draft', res['status'])
-            self.assertEqual(old_ver, res['oldVersion'])
+            self.assertEqual(cur_ver, res['oldVersion'])
             self.assertEqual(next_ver, res['version'])
 
-            hist_src = tmp_root / f'skills/halo-plugin-moments/references/history/{old_ver}/SOURCE.md'
-            hist_cnt = tmp_root / f'skills/halo-plugin-moments/references/history/{old_ver}/contract.md'
+            hist_src = tmp_root / f'skills/halo-plugin-moments/references/history/{cur_ver}/SOURCE.md'
+            hist_cnt = tmp_root / f'skills/halo-plugin-moments/references/history/{cur_ver}/contract.md'
             self.assertTrue(hist_src.is_file())
             self.assertTrue(hist_cnt.is_file())
-            self.assertIn('contractReference: contract.md', hist_src.read_text(encoding='utf-8'))
-            self.assertIn(f'sourceCommit: {old_commit}', hist_src.read_text(encoding='utf-8'))
+            hist_src_text = hist_src.read_text(encoding='utf-8')
+            self.assertIn('contractReference: contract.md', hist_src_text)
+            self.assertIn(f'sourceCommit: {old_commit}', hist_src_text)
+            self.assertIn(f'requiresHalo: {cur_halo_req}', hist_src_text)
             self.assertIn('[SOURCE.md](SOURCE.md)', hist_cnt.read_text(encoding='utf-8'))
+
+            new_src_text = (tmp_root / 'skills/halo-plugin-moments/SOURCE.md').read_text(encoding='utf-8')
+            self.assertIn(f'requiresHalo: {next_halo_req}', new_src_text)
+            self.assertIn(f'latestRequiresHalo: {next_halo_req}', new_src_text)
+            new_cnt_text = (tmp_root / 'skills/halo-plugin-moments/references/contract.md').read_text(encoding='utf-8')
+            self.assertIn(next_halo_req, new_cnt_text)
+            readme_lines = (tmp_root / 'README.md').read_text(encoding='utf-8').splitlines()
+            moments_rows = [line for line in readme_lines if line.startswith('| `PluginMoments` |')]
+            self.assertEqual(1, len(moments_rows))
+            self.assertIn(f'`{next_halo_req}`', moments_rows[0])
 
             chk = checker.inspect(tmp_root / 'skills')
             self.assertEqual(['halo-plugin-moments: contract contains unfinished TODO placeholder'], chk['errors'])

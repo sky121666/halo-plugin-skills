@@ -1,6 +1,6 @@
 ---
 name: halo-plugin-moments
-description: "Halo 瞬间（PluginMoments）插件契约：列表/详情路由、Finder API、RSS、多媒体与版本变更。"
+description: "Halo 瞬间（PluginMoments）插件契约：列表/详情路由、Finder API、心情与天气/后续字段、多语言呈现、RSS、Sitemap、多媒体与版本变更。"
 ---
 
 # Halo `PluginMoments` 插件适配契约
@@ -18,3 +18,4 @@ description: "Halo 瞬间（PluginMoments）插件契约：列表/详情路由�
 
 - 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。
 - 升级契约基线时保留旧主题分支所需的兼容说明。
+- `1.20.0` 要求 Halo `>=2.28.0`（Halo 2.26 / 2.27 站点请保留 `1.19.0`）；新增可选 `spec.emotion`（心情／位置／天气快照）与 `spec.followUps`（纯文本后续记录，展示时必须使用 `th:text` 或 `textContent` 转义，严禁作为原始 HTML 渲染），接入 Halo 2.28 多语言呈现（`localization-manifest.yaml`）与可选 `PluginSitemap` 站点地图来源（`>=1.4.0 & <2.0.0`）。

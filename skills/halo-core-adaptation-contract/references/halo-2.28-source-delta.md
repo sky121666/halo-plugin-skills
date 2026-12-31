@@ -1,10 +1,14 @@
-# Halo 2.28 核心与主题适配变化（2.27 → 2.28.1）
+# Halo 2.28 核心与主题适配变化（2.27 → 2.28.2）
 
-核对日期：2026-12-25。官方稳定版基线为 **2.28.1**，社区版标签 `v2.28.1` 指向 `800cb339e1eb33e954b2a083003460c35db25cc1`（`v2.28.0` 指向 `e216b987583f78fc44eab0be174be8cdda9c3dd1`）。这是来源观察，不是任何站点的安装状态。
+核对日期：2026-12-30。官方稳定版基线为 **2.28.2**，社区版标签 `v2.28.2` 指向 `ee52cd97d6c9ed4f012c2e9d6300acb32dcd84c3`（`v2.28.1` 指向 `800cb339e1eb33e954b2a083003460c35db25cc1`，`v2.28.0` 指向 `e216b987583f78fc44eab0be174be8cdda9c3dd1`）。这是来源观察，不是任何站点的安装状态。
 
-审查范围：Halo `2.27.3`–`2.27.4`、`2.28.0` 与 `2.28.1` 官方发布说明，以及固定源码中的 `SiteSettingVo`、`gateway_fragments/signup.html`、`ui/src/formkit/inputs/array/` 与 `ui/packages/ui-plugin-bundler-kit/package.json`。这里不替代完整核心 API 文档；未执行线上升级、注册、表单或主题实测。
+审查范围：Halo `2.27.3`–`2.27.4`、`2.28.0`、`2.28.1` 与 `2.28.2` 官方发布说明，以及固定源码中的 `SiteSettingVo`、`gateway_fragments/signup.html`、`HaloTrackerProcessor`、`HttpSecurityUtils`、`ui/src/formkit/inputs/array/` 与 `ui/packages/ui-plugin-bundler-kit/package.json`。这里不替代完整核心 API 文档；未执行线上升级、注册、表单或主题实测。
 
 ## 对主题与网关模板的影响
+
+- **`2.28.2` 安全更新、追踪脚本转义与预览权限加固（#10978、#10980–#10984、#10986–#10988、#10990、#10992、#10995、#10997）**：
+  - `HaloTrackerProcessor`（#10978）对注入主题页的 `halo-tracker.js` 脚本标签全部属性执行 `HtmlUtils.htmlEscape` 转义，防止属性注入；`PreviewRouterFunction`（#10987）校验内容预览快照归属权限，文章与独立页更新遵守路径名（#10983）。
+  - `HttpSecurityUtils`（#10982）阻断 IPv4 嵌入 IPv6 地址防 SSRF 绕过，认证流程拦截不安全 `redirect_uri` 防开放重定向（#10986）；控制台升级 Reka UI `2.13.1`（#10990）并修复 FormKit Repeater／复选框／已删密钥清理／代码块对比度问题；同步更新安装包内置预设插件版本（#10985/#10998/#10999）。
 
 - **深色主题独立 Logo（`site.darkLogo`，2.28.1 / #10971）**：`SystemSetting.Basic` 与 `SiteSettingVo` 新增 `darkLogo` 字段，后台未配置时自动回退为 `site.logo`。仍声明兼容 Halo `<2.28.1`（含 `2.28.0`、`2.27.x`）的主题不得无保护直读 `${site.darkLogo}`，应增加安全属性判空或将主题最低要求提升至 `>=2.28.1` 后再启用。
 - **主题／系统设置数组（FormKit Array）DOM 与间距变更（2.28.0 / #10554、#10610、#10632、#10724）**：
@@ -30,15 +34,16 @@
   - 升级 Spring Boot 至 `4.2.0`（#10528）、Apache Tika `4.1.0`、Lucene `10.5.2`、jsoup `1.23.2`、Tiptap `3.35.0`，并移除已归档的 `openapi4j` 依赖（#10530，直接引用 `org.openapi4j.*` 的插件需自行声明依赖或迁移）。
   - `2.28.1` 修复本地存储附件上传因 Tika 流未重置导致的截断／空文件问题（#10970）与富文本编辑器 Vue NodeView 内容清空问题（#10974），建议 `2.28.0` 站点优先升级至 `2.28.1`。
 
-## Halo Commerce Edition（2.28.1）店面契约入口
+## Halo Commerce Edition（2.28.2）店面契约入口
 
-- Halo 官方发布页同步发布 `2.28.1` 付费版（含 Halo Commerce Edition 商城能力），商业闭源制品不借用社区版 `sourceCommit`，也不使用猜测或虚构的插件 ID。
+- Halo 官方发布页同步发布 `2.28.2` 付费版（含 Halo Commerce Edition 商城能力），商业闭源制品不借用社区版 `sourceCommit`，也不使用猜测或虚构的插件 ID。
 - 商城版前台主题适配（商品列表／详情、分类与订阅 Finder、预设购物组件、购物车／结算／支付与订单路由）以官方 [Halo 商城主题开发文档](https://docs.halo.run/developer-guide/shop/theme/)（含[页面与模板变量](https://docs.halo.run/developer-guide/shop/theme/pages-and-variables)、[Finder API](https://docs.halo.run/developer-guide/shop/theme/finder-apis)、[商城组件](https://docs.halo.run/developer-guide/shop/theme/components)、[前台接口与交易流程](https://docs.halo.run/developer-guide/shop/theme/storefront-api)、[版本差异](https://docs.halo.run/developer-guide/shop/theme/api-changelog)）及官方模板仓库 [`lxware-dev/shop-templates`](https://github.com/lxware-dev/shop-templates) 为准，并分流至专用商城主题适配契约技能（`halo-theme-commerce-contract`）独立评估与验收。
 
 ## 来源
 
-- [Halo 2.28.1](https://github.com/halo-dev/halo/releases/tag/v2.28.1)、[Halo 2.28.0](https://github.com/halo-dev/halo/releases/tag/v2.28.0)、[Halo 2.27.4](https://github.com/halo-dev/halo/releases/tag/v2.27.4)、[Halo 2.27.3](https://github.com/halo-dev/halo/releases/tag/v2.27.3)
-- [固定 SiteSettingVo](https://github.com/halo-dev/halo/blob/800cb339e1eb33e954b2a083003460c35db25cc1/application/src/main/java/run/halo/app/theme/finders/vo/SiteSettingVo.java)
-- [固定 gateway_fragments/signup.html](https://github.com/halo-dev/halo/blob/800cb339e1eb33e954b2a083003460c35db25cc1/application/src/main/resources/templates/gateway_fragments/signup.html)
-- [固定 ui-plugin-bundler-kit/package.json](https://github.com/halo-dev/halo/blob/800cb339e1eb33e954b2a083003460c35db25cc1/ui/packages/ui-plugin-bundler-kit/package.json)
+- [Halo 2.28.2](https://github.com/halo-dev/halo/releases/tag/v2.28.2)、[Halo 2.28.1](https://github.com/halo-dev/halo/releases/tag/v2.28.1)、[Halo 2.28.0](https://github.com/halo-dev/halo/releases/tag/v2.28.0)、[Halo 2.27.4](https://github.com/halo-dev/halo/releases/tag/v2.27.4)、[Halo 2.27.3](https://github.com/halo-dev/halo/releases/tag/v2.27.3)
+- [固定 HaloTrackerProcessor](https://github.com/halo-dev/halo/blob/ee52cd97d6c9ed4f012c2e9d6300acb32dcd84c3/application/src/main/java/run/halo/app/theme/dialect/HaloTrackerProcessor.java)、[固定 HttpSecurityUtils](https://github.com/halo-dev/halo/blob/ee52cd97d6c9ed4f012c2e9d6300acb32dcd84c3/api/src/main/java/run/halo/app/infra/utils/HttpSecurityUtils.java)
+- [固定 SiteSettingVo](https://github.com/halo-dev/halo/blob/ee52cd97d6c9ed4f012c2e9d6300acb32dcd84c3/application/src/main/java/run/halo/app/theme/finders/vo/SiteSettingVo.java)
+- [固定 gateway_fragments/signup.html](https://github.com/halo-dev/halo/blob/ee52cd97d6c9ed4f012c2e9d6300acb32dcd84c3/application/src/main/resources/templates/gateway_fragments/signup.html)
+- [固定 ui-plugin-bundler-kit/package.json](https://github.com/halo-dev/halo/blob/ee52cd97d6c9ed4f012c2e9d6300acb32dcd84c3/ui/packages/ui-plugin-bundler-kit/package.json)
 - [Halo 官方发布页](https://releases.halo.run/) · [Halo 商城主题开发文档](https://docs.halo.run/developer-guide/shop/theme/) · [lxware-dev/shop-templates](https://github.com/lxware-dev/shop-templates)

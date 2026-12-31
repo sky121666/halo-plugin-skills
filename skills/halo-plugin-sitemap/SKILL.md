@@ -19,3 +19,4 @@ description: "Halo 站点地图 (PluginSitemap) 插件适配契约：/sitemap.xm
 - 规范 ID 为 `PluginSitemap`；自 `1.4.0` 起 `/sitemap.xml` 变为站点地图索引（`sitemapindex`），并按来源分页提供 `/sitemaps/{name}-{page}.xml` 子站点地图，最低 Halo 要求提升至 `>=2.28.0`（低于 `1.4.0` 的站点不适用本基线）。
 - 主题引用 `/sitemap.xml` 链接前建议用 `pluginFinder.available('PluginSitemap')` 守卫，并注意插件默认接管 `/robots.txt` 路由。
 - 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。
+- `1.5.0` 新增内置 Halo 商城版商品数据源 `products`（`/sitemaps/products-{page}.xml`），内置保留来源名现为 `posts`、`pages`、`categories`、`tags`、`list-pages`、`products`，第三方 `SitemapSource` 避免同名冲突。
