@@ -95,33 +95,35 @@ class RepoPurityAndBotTests(unittest.TestCase):
         self.assertFalse(insp.is_test_path('src/main/java/run/halo/mcpserver/McpAccessKeyEndpoint.java'))
         self.assertFalse(insp.is_test_path('dev/theme-integration.md'))
 
-    def test_scaffold_rejects_already_managed_plugin_before_git_checkout(self):
+    def _assert_scaffold_rejected(self, issue_number, url, probe, needle, records=None):
         fake_inspector = mock.Mock()
-        fake_inspector.inspect_url.return_value = {
-            'suggestedSlug': 'photos',
-            'haloPluginId': 'PluginPhotos',
-            'version': '2.2.0',
-            'requiresHalo': '>=2.22.0',
-            'candidateSurfaces': ['route'],
-        }
+        fake_inspector.inspect_url.return_value = probe
         fake_checker = mock.Mock()
-        fake_checker.inspect.return_value = {
-            'records': [{'pluginId': 'PluginPhotos', 'skill': 'halo-plugin-photos', 'documentationBaseline': '2.1.2'}]
-        }
-
-        def _fake_load(name, _path):
-            if name == 'inspect_url':
-                return fake_inspector
-            if name == 'check_contracts':
-                return fake_checker
-            return mock.Mock()
-
-        with mock.patch.object(bot, 'load_module', side_effect=_fake_load), \
+        fake_checker.inspect.return_value = {'records': records or []}
+        fake_scaffolder = mock.Mock()
+        fake_scaffolder.load_existing_aliases.return_value = {}
+        mods = {'inspect_url': fake_inspector, 'check_contracts': fake_checker, 'scaffold_skill': fake_scaffolder}
+        with mock.patch.object(bot, 'load_module', side_effect=lambda name, _p: mods[name]), \
              mock.patch.object(bot.subprocess, 'check_call') as git_mock:
             with self.assertRaises(RuntimeError) as ctx:
-                bot.run_scaffold_branch(42, 'https://github.com/halo-sigs/plugin-photos')
-            self.assertIn('already managed', str(ctx.exception))
+                bot.run_scaffold_branch(issue_number, url)
+            self.assertIn(needle, str(ctx.exception))
             git_mock.assert_not_called()
+
+    def test_scaffold_rejects_already_managed_plugin_before_git_checkout(self):
+        self._assert_scaffold_rejected(
+            42,
+            'https://github.com/halo-sigs/plugin-photos',
+            {
+                'suggestedSlug': 'photos',
+                'haloPluginId': 'PluginPhotos',
+                'version': '2.2.0',
+                'requiresHalo': '>=2.22.0',
+                'candidateSurfaces': ['route'],
+            },
+            'already managed',
+            records=[{'pluginId': 'PluginPhotos', 'skill': 'halo-plugin-photos', 'documentationBaseline': '2.1.2'}],
+        )
 
     def test_triage_markdown_renders_github_fallback_and_unverified_id_warning(self):
         probe = {
@@ -153,30 +155,20 @@ class RepoPurityAndBotTests(unittest.TestCase):
         self.assertIn('halo-plugin-steamview', md_existing)
 
     def test_scaffold_rejects_unverified_inferred_plugin_id_before_git_checkout(self):
-        fake_inspector = mock.Mock()
-        fake_inspector.inspect_url.return_value = {
-            'suggestedSlug': 'brandnew',
-            'haloPluginId': 'brandnew',
-            'pluginIdSource': 'jar-filename',
-            'pluginIdNeedsVerification': True,
-            'version': '1.0.0',
-            'requiresHalo': '>=2.27.0',
-            'upstream': 'https://www.halo.run/store/apps/app-brandnew',
-        }
-        fake_checker = mock.Mock()
-        fake_checker.inspect.return_value = {'records': []}
-        fake_scaffolder = mock.Mock()
-        fake_scaffolder.load_existing_aliases.return_value = {}
-
-        def _fake_load(name, _path):
-            return {'inspect_url': fake_inspector, 'check_contracts': fake_checker, 'scaffold_skill': fake_scaffolder}[name]
-
-        with mock.patch.object(bot, 'load_module', side_effect=_fake_load), \
-             mock.patch.object(bot.subprocess, 'check_call') as git_mock:
-            with self.assertRaises(RuntimeError) as ctx:
-                bot.run_scaffold_branch(99, 'https://www.halo.run/store/apps/app-brandnew')
-            self.assertIn('unverified', str(ctx.exception))
-            git_mock.assert_not_called()
+        self._assert_scaffold_rejected(
+            99,
+            'https://www.halo.run/store/apps/app-brandnew',
+            {
+                'suggestedSlug': 'brandnew',
+                'haloPluginId': 'brandnew',
+                'pluginIdSource': 'jar-filename',
+                'pluginIdNeedsVerification': True,
+                'version': '1.0.0',
+                'requiresHalo': '>=2.27.0',
+                'upstream': 'https://www.halo.run/store/apps/app-brandnew',
+            },
+            'unverified',
+        )
 
     def test_extract_target_url_skips_attachments_and_core_repo_and_purity_blocks_win_path_and_symlink_dir(self):
         self.assertEqual(
@@ -248,18 +240,7 @@ class RepoPurityAndBotTests(unittest.TestCase):
                 'upstream': 'https://github.com/o/brandnew',
             }, 'requiresHalo'),
         ):
-            fake_insp = mock.Mock()
-            fake_insp.inspect_url.return_value = bad_probe
-            fake_chk = mock.Mock()
-            fake_chk.inspect.return_value = {'records': []}
-            fake_scf = mock.Mock()
-            fake_scf.load_existing_aliases.return_value = {}
-            with mock.patch.object(bot, 'load_module', side_effect=lambda n, _p: {'inspect_url': fake_insp, 'check_contracts': fake_chk, 'scaffold_skill': fake_scf}[n]), \
-                 mock.patch.object(bot.subprocess, 'check_call') as git_mock:
-                with self.assertRaises(RuntimeError) as ctx:
-                    bot.run_scaffold_branch(101, 'https://github.com/o/brandnew')
-                self.assertIn(needle, str(ctx.exception))
-                git_mock.assert_not_called()
+            self._assert_scaffold_rejected(101, 'https://github.com/o/brandnew', bad_probe, needle)
 
 
 if __name__ == '__main__':

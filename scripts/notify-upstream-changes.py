@@ -61,41 +61,51 @@ def _is_store_layout_error(err: dict) -> bool:
     )
 
 
-def _validate_report_lists(report: dict, label: str):
+def _validate_int_count(label: str, field: str, declared, actual: int) -> None:
+    if declared is not None and (not isinstance(declared, int) or isinstance(declared, bool) or declared != actual):
+        raise ValueError(f'{label} report mismatch: {field}={declared!r} != len({actual})')
+
+
+def _validate_report_lists(report: dict):
     if not isinstance(report, dict):
-        raise ValueError(f'{label} report must be a JSON object')
+        raise ValueError('plugin report must be a JSON object')
     updates, errors = report.get('updates'), report.get('errors')
     if not isinstance(updates, list) or not isinstance(errors, list):
-        raise ValueError(f'{label} report must contain list fields `updates` and `errors`')
-    u_field = 'updatesCount' if label == 'plugin' else 'coreUpdatesCount'
-    e_field = 'errorCount' if label == 'plugin' else 'coreErrorCount'
-    declared_u = report.get(u_field)
-    declared_e = report.get('pluginErrorCount', report.get('errorCount')) if label == 'plugin' else report.get('coreErrorCount')
-    for field, declared, actual in ((u_field, declared_u, len(updates)), (e_field, declared_e, len(errors))):
-        if declared is not None and (not isinstance(declared, int) or isinstance(declared, bool) or declared != actual):
-            raise ValueError(f'{label} report mismatch: {field}={declared!r} != len({actual})')
+        raise ValueError('plugin report must contain list fields `updates` and `errors`')
+    _validate_int_count('plugin', 'updatesCount', report.get('updatesCount'), len(updates))
+    declared_e = report.get('pluginErrorCount', report.get('errorCount'))
+    _validate_int_count('plugin', 'errorCount', declared_e, len(errors))
     return updates, errors
 
 
 def classify_report(report: dict) -> dict:
-    """Validate and summarize plugin and optional Halo core JSON reports."""
-    updates, errors = _validate_report_lists(report, 'plugin')
-    if 'coreChecked' in report:
-        if not isinstance(report['coreChecked'], bool):
-            raise ValueError('Combined report field `coreChecked` must be a boolean')
-        core_checked = report['coreChecked']
+    """Validate and summarize plugin, standalone Halo core, or combined JSON reports."""
+    if not isinstance(report, dict):
+        raise ValueError('report must be a JSON object')
+    is_standalone_core = 'totalCoreEditions' in report and 'coreUpdates' not in report and 'totalPlugins' not in report
+    if is_standalone_core:
+        core_updates, core_errors = report.get('updates'), report.get('errors')
+        if not isinstance(core_updates, list) or not isinstance(core_errors, list):
+            raise ValueError('core report must contain list fields `updates` and `errors`')
+        _validate_int_count('core', 'coreUpdatesCount', report.get('coreUpdatesCount'), len(core_updates))
+        _validate_int_count('core', 'errorCount', report.get('errorCount'), len(core_errors))
+        updates, errors, core_checked = [], [], True
     else:
-        core_checked = any(k in report for k in ('coreUpdates', 'coreErrors', 'coreUpdatesCount', 'coreErrorCount'))
-    core_updates, core_errors = report.get('coreUpdates', []), report.get('coreErrors', [])
-    if not isinstance(core_updates, list) or not isinstance(core_errors, list):
-        raise ValueError('Combined report fields `coreUpdates` and `coreErrors` must be lists')
-    if report.get('coreUpdatesCount') is not None and report['coreUpdatesCount'] != len(core_updates):
-        raise ValueError('Combined report mismatch: coreUpdatesCount does not match coreUpdates')
-    if report.get('coreErrorCount') is not None and report['coreErrorCount'] != len(core_errors):
-        raise ValueError('Combined report mismatch: coreErrorCount does not match coreErrors')
+        updates, errors = _validate_report_lists(report)
+        if 'coreChecked' in report:
+            if not isinstance(report['coreChecked'], bool):
+                raise ValueError('Combined report field `coreChecked` must be a boolean')
+            core_checked = report['coreChecked']
+        else:
+            core_checked = any(k in report for k in ('coreUpdates', 'coreErrors', 'coreUpdatesCount', 'coreErrorCount'))
+        core_updates, core_errors = report.get('coreUpdates', []), report.get('coreErrors', [])
+        if not isinstance(core_updates, list) or not isinstance(core_errors, list):
+            raise ValueError('Combined report fields `coreUpdates` and `coreErrors` must be lists')
+        _validate_int_count('Combined', 'coreUpdatesCount', report.get('coreUpdatesCount'), len(core_updates))
+        _validate_int_count('Combined', 'coreErrorCount', report.get('coreErrorCount'), len(core_errors))
 
     total_errors = errors + core_errors
-    store_errors = [e for e in errors if isinstance(e, dict) and _is_store_layout_error(e)]
+    store_errors = [e for e in total_errors if isinstance(e, dict) and _is_store_layout_error(e)]
     other_errors = [e for e in total_errors if not (isinstance(e, dict) and _is_store_layout_error(e))]
     has_updates, has_errors = bool(updates or core_updates), bool(total_errors)
     status = (
@@ -138,7 +148,7 @@ def classify_report(report: dict) -> dict:
         ]
         body_parts.append('插件更新: ' + ', '.join(u_items) + (f' 等 {len(updates)} 个' if len(updates) > 4 else ''))
     if store_errors:
-        s_items = [_clean_text(e.get('pluginId') or e.get('skill') or 'store', 32) for e in store_errors[:3]]
+        s_items = [_clean_text(e.get('pluginId') or e.get('skill') or e.get('edition') or 'store', 32) for e in store_errors[:3]]
         body_parts.append('商店解析异常: ' + ', '.join(s_items) + (f' 等 {len(store_errors)} 项' if len(store_errors) > 3 else ''))
     if other_errors:
         o_items = [
@@ -360,9 +370,10 @@ def send_webhook_notification(url: str, payload: dict, http_safe=None, timeout: 
         http_safe = _load_bundled_module('halo_skills_http_safe', BUNDLED_HTTP_SAFE_PATH)
     try:
         http_code, resp_body = http_safe.http_post_json(url, payload, timeout=timeout, user_agent='halo-plugin-skills-notifier/1.0', allowed_hosts=None)
+    except ValueError as exc:
+        raise ValueError(_scrub_webhook_url(str(exc), str(url or '').strip())) from None
     except Exception as exc:
-        safe_msg = str(exc).replace(str(url or '').strip(), '[REDACTED_WEBHOOK]')
-        raise type(exc)(safe_msg) from None
+        raise RuntimeError(_scrub_webhook_url(str(exc), str(url or '').strip())) from None
     validate_webhook_response(fmt, http_code, resp_body)
     return http_code
 

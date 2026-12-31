@@ -398,6 +398,37 @@ class SecurityAndQualityAuditTests(unittest.TestCase):
             self.assertEqual('passed', report['status'])
             self.assertEqual([], report['errors'])
 
+    def test_security_gate_catches_env_flags_yaml_import_multiline_run_zero_indent_on_and_null_marketplace(self):
+        self.assertIn(
+            'pull_request_target',
+            audit._extract_workflow_events(['on:', '- push', '- pull_request_target']),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'scripts').mkdir()
+            (root / 'scripts/evade2.py').write_text(
+                'import subprocess, yaml\n'
+                'from yaml import load as yload\n'
+                'subprocess.run(["env", "-i", "FOO=1", "bash", "-c", "id"])\n'
+                'yload("a: 1")\n'
+                'yaml.load("a: 1", yaml.SafeLoader)\n',
+                encoding='utf-8',
+            )
+            (root / '.github/workflows').mkdir(parents=True)
+            (root / '.github/workflows/t.yml').write_text(
+                'name: t\non:\n- pull_request_target\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n'
+                '      - run:\n          echo "${{ github.event.issue.title }}"\n',
+                encoding='utf-8',
+            )
+            (root / '.claude-plugin').mkdir()
+            (root / '.claude-plugin/marketplace.json').write_text('null\n', encoding='utf-8')
+            errs = audit.audit_repo(root)['errors']
+            self.assertTrue(any('shell wrapper invocation `bash`' in e for e in errs), errs)
+            self.assertEqual(1, sum('`yaml.load()` requires SafeLoader' in e for e in errs), errs)
+            self.assertTrue(any('`pull_request_target` trigger is disallowed' in e for e in errs), errs)
+            self.assertTrue(any('untrusted GitHub event expression' in e for e in errs), errs)
+            self.assertTrue(any('marketplace manifest must be a JSON object' in e for e in errs), errs)
+
 
 if __name__ == '__main__':
     unittest.main()

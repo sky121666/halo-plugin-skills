@@ -265,8 +265,6 @@ policy:
             active_count = len(sorted_rows)
             lines[first_idx:end_idx] = sorted_rows
         updated_index = '\n'.join(lines) + '\n'
-        if active_count is not None:
-            updated_index = re.sub(r'active skill 数量仍为 \d+', f'active skill 数量仍为 {active_count}', updated_index)
 
     repo_readme = skills_root.parent / 'README.md'
     updated_readme = None
@@ -278,13 +276,12 @@ policy:
             if span['table_error']:
                 raise ValueError(span['table_error'])
             data_start, data_end = span['data_start'], span['data_end']
-            readme_row_re = re.compile(r'^[ ]{0,3}\| `([^`]+)` \| `(skills/halo-plugin-[^`]+)` \|')
             rmap = {}
             for i in range(data_start, data_end):
-                m = readme_row_re.match(r_lines[i])
+                m = checker_mod.README_ROW_RE.match(r_lines[i])
                 if not m:
                     raise ValueError(f'README.md: malformed row inside baseline table: {r_lines[i].strip()}')
-                rmap[m.group(2)] = r_lines[i]
+                rmap[f'skills/{m.group(2)}'] = r_lines[i]
             rmap[f'skills/{skill_name}'] = (
                 f'| `{pid}` | `skills/{skill_name}` | `{args.version}` | `{args.requires_halo}` | `{surfaces_str}` |'
             )

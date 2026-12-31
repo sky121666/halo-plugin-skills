@@ -116,6 +116,26 @@ class ClassifyAndFormatTests(unittest.TestCase):
             payload = notifier.build_webhook_payload(s2, fmt)
             self.assertIsInstance(payload, dict)
             json.dumps(payload)
+            if fmt == 'json':
+                self.assertEqual('halo-plugin-skills.upstream-check', payload['event'])
+                self.assertEqual('updates_and_errors', payload['status'])
+                self.assertEqual(1, payload['updatesCount'])
+            elif fmt == 'bark':
+                self.assertEqual('halo-plugin-skills', payload['group'])
+                self.assertTrue(payload['title'] and payload['body'])
+            elif fmt == 'feishu':
+                self.assertEqual('text', payload['msg_type'])
+                self.assertIn('PluginPhotos', payload['content']['text'])
+            elif fmt == 'dingtalk':
+                self.assertEqual('markdown', payload['msgtype'])
+                self.assertIn('PluginPhotos', payload['markdown']['text'])
+            elif fmt == 'wecom':
+                self.assertEqual('markdown', payload['msgtype'])
+                self.assertIn('PluginPhotos', payload['markdown']['content'])
+            elif fmt == 'slack':
+                self.assertIn('PluginPhotos', payload['text'])
+            elif fmt == 'discord':
+                self.assertIn('PluginPhotos', payload['content'])
 
     def test_core_update_is_included_in_summary_without_changing_plugin_counts(self):
         report = {
@@ -169,9 +189,41 @@ class ClassifyAndFormatTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             notifier.classify_report({'updates': [], 'errors': [], 'errorCount': True})
         with self.assertRaises(ValueError):
+            notifier.classify_report({'updates': [], 'errors': [], 'coreUpdatesCount': True})
+        with self.assertRaises(ValueError):
+            notifier.classify_report({'updates': [], 'errors': [], 'coreErrorCount': False})
+        with self.assertRaises(ValueError):
             notifier.classify_report({'updates': [], 'errors': [], 'coreChecked': 'false'})
         with self.assertRaises(ValueError):
             notifier.classify_report([])
+
+    def test_standalone_core_report_and_core_store_errors_are_classified(self):
+        standalone = {
+            'checkedAt': '2026-12-20T00:00:00Z',
+            'totalCoreEditions': 2,
+            'coreUpdatesCount': 1,
+            'errorCount': 1,
+            'updates': [{
+                'edition': 'community',
+                'baselineVersion': '2.28.0',
+                'upstreamVersion': '2.29.0',
+                'releaseUrl': 'https://github.com/halo-dev/halo/releases/tag/v2.29.0',
+            }],
+            'errors': [{
+                'edition': 'official-distribution',
+                'upstream': 'https://www.halo.run/store/apps/app-core',
+                'message': 'Could not parse stable release version',
+            }],
+        }
+        summary = notifier.classify_report(standalone)
+        self.assertTrue(summary['coreChecked'])
+        self.assertEqual('updates_and_errors', summary['status'])
+        self.assertEqual(0, summary['updatesCount'])
+        self.assertEqual(1, summary['coreUpdatesCount'])
+        self.assertEqual(1, summary['errorCount'])
+        self.assertEqual(1, summary['storeErrorCount'])
+        self.assertIn('[商店解析/改版]', summary['markdown'])
+        self.assertIn('商店解析异常', summary['body'])
 
 
 class DeliverySecurityTests(unittest.TestCase):
@@ -298,6 +350,15 @@ class DeliverySecurityTests(unittest.TestCase):
                 notifier.send_webhook_notification(bad_url, {'a': 1}, http_safe=http_safe)
             self.assertNotIn('top-secret-key', str(ctx.exception))
             self.assertNotIn('tok=999', str(ctx.exception))
+
+        # Multi-arg transport exceptions (e.g., TimeoutExpired) must wrap as RuntimeError without TypeError (F022)
+        boom_http = mock.Mock()
+        boom_http.http_post_json.side_effect = notifier.subprocess.TimeoutExpired(
+            ['curl', secret_url], 12
+        )
+        with self.assertRaises(RuntimeError) as ctx:
+            notifier.send_webhook_notification(secret_url, {'a': 1}, http_safe=boom_http)
+        self.assertNotIn('secret-token-xyz-999', str(ctx.exception))
 
 
 class CliIntegrationTests(unittest.TestCase):

@@ -275,7 +275,12 @@ def scan_theme(theme_dir, skills_root, theme_revision=None):
 
                 base_ver = meta['baselineVersion']
                 base_tuple = parse_semver(base_ver)
-                if base_tuple and ver_tuple < base_tuple:
+                if base_tuple is None:
+                    status = 'version-unknown'
+                    warnings.append(
+                        f'{loc}: {meta["skill"]} baselineVersion {base_ver!r} is not a valid X.Y.Z semver'
+                    )
+                elif ver_tuple < base_tuple:
                     status = 'upgrade-available'
                     upgrades.append({
                         'file': rel_path,

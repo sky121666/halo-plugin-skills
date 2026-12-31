@@ -259,6 +259,12 @@ def extract_workflow_events(lines: list) -> set:
             continue
         indent = len(line) - len(line.lstrip(' \t'))
         if indent == 0:
+            if in_on and stripped.startswith('-'):
+                ev = _unquote_yaml_key(stripped[1:]).lower()
+                if ev:
+                    events.add(ev)
+                idx += 1
+                continue
             in_on = False
             on_child_indent = None
             m_on = re.match(r'^(?:["\']?on["\']?)\s*:\s*(.*)$', stripped)
@@ -474,11 +480,12 @@ def check_plugin_manifests_and_skill_spec(all_rel_paths: set, validated_texts: d
 
     mkt_rel = '.claude-plugin/marketplace.json'
     if mkt_rel in validated_texts:
+        _parse_err = object()
         try:
             mkt = json.loads(validated_texts[mkt_rel])
         except json.JSONDecodeError as exc:
             errors.append(f'{mkt_rel}: invalid JSON: {exc.msg}')
-            mkt = None
+            mkt = _parse_err
         if isinstance(mkt, dict):
             mname = mkt.get('name')
             if not isinstance(mname, str) or not _SPEC_NAME_RE.fullmatch(mname) or len(mname) > 64:
@@ -522,7 +529,7 @@ def check_plugin_manifests_and_skill_spec(all_rel_paths: set, validated_texts: d
                             errors.append(f'{mkt_rel}: invalid plugins[{idx}].version: {ev!r}')
                         else:
                             seen_versions[f'{mkt_rel}#plugins[{idx}]'] = ev
-        elif mkt is not None:
+        elif mkt is not _parse_err:
             errors.append(f'{mkt_rel}: marketplace manifest must be a JSON object')
 
     if len(set(seen_names.values())) > 1:

@@ -69,6 +69,9 @@ def _is_repo_layout(root: Path) -> bool:
     return resolved_root.name == 'skills' and has_repo_markers
 
 
+FIELD_LINE_RE = re.compile(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', re.M)
+
+
 def fields(path, errors):
     values = {}
     try:
@@ -76,7 +79,7 @@ def fields(path, errors):
     except (OSError, UnicodeError) as exc:
         errors.append(f'{path}: {exc}')
         return values
-    for key, value in re.findall(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', text, re.M):
+    for key, value in FIELD_LINE_RE.findall(text):
         if key in values:
             errors.append(f'{path}: duplicate field {key}')
         values[key] = value
@@ -311,7 +314,7 @@ def revision_errors(root, base):
             rel = f'skills/{skill}/SOURCE.md'
             if not src.is_file() or not git('ls-tree', ref, '--', rel):
                 continue
-            old = dict(re.findall(r'^(\w+):[ \t]*(.*)$', git('show', f'{ref}:{rel}'), re.M))
+            old = dict(FIELD_LINE_RE.findall(git('show', f'{ref}:{rel}')))
             now = fields(src, errors)
             if old.get('version') != now.get('version'):
                 continue
