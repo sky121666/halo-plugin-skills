@@ -505,5 +505,22 @@ class ThemeStampScannerTests(unittest.TestCase):
         self.assertNotIn('testedVersion', guards[0])
         self.assertEqual('unlinked', guards[1]['evidenceStatus'])
 
+    def test_invalid_skill_baseline_version_marks_version_unknown_instead_of_up_to_date(self):
+        # F043: external --skills-root with unparseable baselineVersion must warn and report version-unknown
+        custom_skills = self.theme / 'custom-skills'
+        bad_skill = custom_skills / 'halo-plugin-broken'
+        bad_skill.mkdir(parents=True)
+        (bad_skill / 'SOURCE.md').write_text(
+            'haloPluginId: PluginBroken\nversion: invalid-ver\nsurfaces: js-api\n',
+            encoding='utf-8',
+        )
+        (self.theme / 'templates/test.html').write_text(
+            '<!--/* @halo-contract plugin=PluginBroken surface=js-api contract=1.0.0 */-->\n',
+            encoding='utf-8',
+        )
+        report = scanner.scan_theme(self.theme, custom_skills)
+        self.assertEqual('version-unknown', report['stamps'][0]['status'])
+        self.assertTrue(any('not a valid X.Y.Z semver' in w for w in report['warnings']))
+
 if __name__ == '__main__':
     unittest.main()

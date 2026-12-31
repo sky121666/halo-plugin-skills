@@ -38,9 +38,17 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual(['2.27.4', '2.28.0'], [item['version'] for item in core.extract_official_stable_versions(html)])
 
     def test_requires_halo_lower_bound_and_invalid_range(self):
-        self.assertEqual((2, 27, 0), core.parse_min_halo_requirement('>=2.25.0 <3.0.0, >=2.27.0'))
-        self.assertEqual((2, 25, 0), core.parse_min_halo_requirement('^2.25.0'))
-        self.assertIsNone(core.parse_min_halo_requirement('latest'))
+        self.assertEqual((2, 27, 0), core.parse_halo_requirement('>=2.25.0 <3.0.0, >=2.27.0')['minimum'])
+        self.assertEqual((2, 25, 0), core.parse_halo_requirement('^2.25.0')['minimum'])
+        self.assertIsNone(core.parse_halo_requirement('latest'))
+
+    def test_requires_halo_exact_pin_sets_both_bounds(self):
+        for expr in ('=2.20.0', '2.20.0'):
+            parsed = core.parse_halo_requirement(expr)
+            self.assertEqual((2, 20, 0), parsed['minimum'])
+            self.assertTrue(parsed['minimumInclusive'])
+            self.assertEqual((2, 20, 0), parsed['maximum'])
+            self.assertTrue(parsed['maximumInclusive'])
 
     def test_requires_halo_preserves_upper_bound(self):
         parsed = core.parse_halo_requirement('>=2.28.0 <2.30.0')
@@ -107,15 +115,28 @@ class CompatibilityTests(unittest.TestCase):
     def test_plugin_upper_bound_is_a_conflict(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            plugin = root / 'halo-plugin-bounded'
-            plugin.mkdir()
-            (plugin / 'SOURCE.md').write_text(
-                'haloPluginId: PluginBounded\nrequiresHalo: ">=2.28.0 <2.30.0"\nlifecycle: active\n',
-                encoding='utf-8',
-            )
-            report = core.scan_plugin_compatibility(root, '2.30.0')
-        self.assertEqual(['halo-plugin-bounded'], [item['skill'] for item in report['conflicts']])
-        self.assertEqual('2.30.0', report['conflicts'][0]['maximumHalo'])
+            for name, req in (
+                ('halo-plugin-bounded', '>=2.28.0 <2.30.0'),
+                ('halo-plugin-upper-only', '<2.30.0'),
+                ('halo-plugin-exact-pin', '=2.28.0'),
+            ):
+                plugin = root / name
+                plugin.mkdir()
+                (plugin / 'SOURCE.md').write_text(
+                    f'haloPluginId: {name}\nrequiresHalo: "{req}"\nlifecycle: active\n',
+                    encoding='utf-8',
+                )
+            report_230 = core.scan_plugin_compatibility(root, '2.30.0')
+            report_228 = core.scan_plugin_compatibility(root, '2.28.0')
+        self.assertEqual(
+            ['halo-plugin-bounded', 'halo-plugin-exact-pin', 'halo-plugin-upper-only'],
+            [item['skill'] for item in report_230['conflicts']],
+        )
+        self.assertEqual(0, report_230['reviewCount'])
+        self.assertEqual(
+            ['halo-plugin-bounded', 'halo-plugin-exact-pin', 'halo-plugin-upper-only'],
+            [item['skill'] for item in report_228['compatible']],
+        )
 
 
 class DetectorTests(unittest.TestCase):

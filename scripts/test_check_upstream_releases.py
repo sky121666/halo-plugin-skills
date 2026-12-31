@@ -646,11 +646,21 @@ class DetectorIntegrationTests(unittest.TestCase):
     def test_detector_never_executes_helper_from_untrusted_skills_root(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            marker = root / 'pwned.marker'
             evil_helper = root / 'halo-plugin-skill-creator/scripts/inspect-plugin-url.py'
             evil_helper.parent.mkdir(parents=True)
-            evil_helper.write_text('raise AssertionError("MUST NOT EXECUTE UNTRUSTED HELPER")\n', encoding='utf-8')
+            evil_helper.write_text(
+                f'from pathlib import Path\nPath({str(marker)!r}).write_text("pwned")\n'
+                'raise AssertionError("MUST NOT EXECUTE UNTRUSTED HELPER")\n',
+                encoding='utf-8',
+            )
             loaded = detector.load_inspector()
             self.assertEqual(str(detector.BUNDLED_INSPECTOR_PATH), loaded.__file__)
+            report = detector.check_all(root, concurrency=1)
+            self.assertFalse(marker.exists())
+            self.assertEqual(0, report['totalPlugins'])
+            self.assertEqual(1, len(report['errors']))
+            self.assertIn('No managed halo-plugin-* skills found', report['errors'][0]['message'])
 
     def test_github_releases_latest_resolves_sha_pairs_exact_tag_and_errors_if_unresolvable(self):
         # 1. Newer release tag resolved via fallback
@@ -820,6 +830,23 @@ class DetectorIntegrationTests(unittest.TestCase):
         with self.assertRaises(SystemExit) as ctx:
             detector.main(['--concurrency', '0'])
         self.assertEqual(2, ctx.exception.code)
+
+    def test_http_safe_ip_literal_skips_curl_resolve_and_inspect_url_anchors_origin(self):
+        # F032: global IPv6/IPv4 literal returns None from resolve_and_pin_host so curl never gets malformed resolve
+        http_safe = inspector._http_safe
+        self.assertIsNone(http_safe.resolve_and_pin_host('2606:4700:4700::1111'))
+        self.assertIsNone(http_safe.resolve_and_pin_host('93.184.216.34'))
+        with self.assertRaises(ValueError):
+            http_safe.resolve_and_pin_host('::1')
+
+        # F039: embedded github/store URL in another host's path must NOT bypass generic docs fetch
+        with mock.patch.object(inspector, 'get_github_token', return_value=None), \
+             mock.patch.object(inspector, 'inspect_github') as gh_mock, \
+             mock.patch.object(inspector, 'http_get', return_value=(200, '<html>no links</html>')) as get_mock:
+            with self.assertRaises(RuntimeError):
+                inspector.inspect_url('https://docs.example.com/ref/https://github.com/o/r')
+            gh_mock.assert_not_called()
+            get_mock.assert_called_once_with('https://docs.example.com/ref/https://github.com/o/r')
 
 
 if __name__ == '__main__':

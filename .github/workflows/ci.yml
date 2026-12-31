@@ -46,12 +46,7 @@ jobs:
       - name: Verify package version consistency and mandatory bump on skill changes
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          DIFF_ARGS=()
-          if [[ -n "$BASE_SHA" && "$BASE_SHA" != "0000000000000000000000000000000000000000" ]]; then
-            DIFF_ARGS=(--diff-base "$BASE_SHA")
-          fi
-          python3 scripts/bump-package-version.py --check "${DIFF_ARGS[@]}"
+        run: python3 scripts/bump-package-version.py --check --diff-base "$BASE_SHA"
 
       - name: Run all offline unit test suites
         run: |

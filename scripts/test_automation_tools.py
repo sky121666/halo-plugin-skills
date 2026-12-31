@@ -19,6 +19,28 @@ def _load(name: str, rel: str):
     return mod
 
 
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.check_output(['git', *args], cwd=repo, text=True).strip()
+
+
+def _init_git_repo(repo: Path) -> None:
+    _git(repo, 'init')
+    _git(repo, 'config', 'user.name', 'Tester')
+    _git(repo, 'config', 'user.email', 'tester@example.org')
+
+
+def _git_commit_all(repo: Path, message: str) -> str:
+    _git(repo, 'add', '.')
+    _git(repo, 'commit', '-m', message)
+    return _git(repo, 'rev-parse', 'HEAD')
+
+
+def _copy_skills_fixture(tmp_root: Path) -> None:
+    shutil.copytree(REPO_ROOT / 'skills', tmp_root / 'skills')
+    shutil.copy2(REPO_ROOT / 'README.md', tmp_root / 'README.md')
+    (tmp_root / 'LICENSE').write_text('MIT\n', encoding='utf-8')
+
+
 updater = _load('contract_updater', 'scripts/_contract_updater.py')
 bot = _load('github_issue_bot', 'scripts/github-issue-bot.py')
 tagger = _load('detect_release_tags', 'scripts/detect-release-tags.py')
@@ -75,12 +97,11 @@ class ContractUpdaterTests(unittest.TestCase):
     def test_prepare_contract_update_archives_history_and_passes_offline_schema_except_todo(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)
-            shutil.copytree(REPO_ROOT / 'skills', tmp_root / 'skills')
-            shutil.copy2(REPO_ROOT / 'README.md', tmp_root / 'README.md')
-            (tmp_root / 'LICENSE').write_text('MIT\n', encoding='utf-8')
+            _copy_skills_fixture(tmp_root)
 
             cur_fields = checker.fields(tmp_root / 'skills/halo-plugin-moments/SOURCE.md', [])
             cur_ver = cur_fields['version']
+            old_ref = cur_fields['sourceRef']
             cur_halo_req = cur_fields['requiresHalo']
             old_commit = cur_fields['sourceCommit']
             major, minor, _ = updater._parse_semver(cur_ver)
@@ -102,7 +123,7 @@ class ContractUpdaterTests(unittest.TestCase):
                 'keyFilesToReview': {'docs': ['dev/theme-api.md']},
             }
             cmp_info = {
-                'compareUrl': f'https://github.com/halo-sigs/plugin-moments/compare/v{cur_ver}...v{next_ver}',
+                'compareUrl': f'https://github.com/halo-sigs/plugin-moments/compare/{old_ref}...v{next_ver}',
                 'highSignalFiles': [{'status': 'modified', 'filename': 'dev/theme-api.md', 'previousFilename': ''}],
             }
             res = updater.prepare_contract_update(
@@ -143,9 +164,7 @@ class ContractUpdaterTests(unittest.TestCase):
     def test_prepare_contract_update_supports_official_distribution(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)
-            shutil.copytree(REPO_ROOT / 'skills', tmp_root / 'skills')
-            shutil.copy2(REPO_ROOT / 'README.md', tmp_root / 'README.md')
-            (tmp_root / 'LICENSE').write_text('MIT\n', encoding='utf-8')
+            _copy_skills_fixture(tmp_root)
 
             cur_ver = checker.fields(tmp_root / 'skills/halo-plugin-docsme/SOURCE.md', [])['version']
             major, minor, _ = updater._parse_semver(cur_ver)
@@ -162,8 +181,18 @@ class ContractUpdaterTests(unittest.TestCase):
             }
             res = updater.prepare_contract_update(tmp_root / 'skills', 'halo-plugin-docsme', probe, date_str='2026-12-10')
             self.assertEqual(next_ver, res['version'])
+            # Official-distribution index row must retain updated release notes link (F028)
+            idx_text = (tmp_root / 'skills/halo-plugin-adaptation-contract/references/plugin-skill-index.md').read_text(encoding='utf-8')
+            self.assertIn(f'[{next_ver} 发行说明](https://www.halo.run/store/apps/app-yffxw/releases/app-release-new123)', idx_text)
             chk = checker.inspect(tmp_root / 'skills')
             self.assertEqual(['halo-plugin-docsme: contract contains unfinished TODO placeholder'], chk['errors'])
+
+    def test_replace_version_tokens_does_not_double_replace_prefix_versions(self):
+        # F026: 1.2.3 -> 1.2.30 must not corrupt v1.2.3 into v1.2.300
+        self.assertEqual(
+            'upstream stable tag v1.2.30 (1.2.30)',
+            updater._replace_version_tokens('upstream stable tag v1.2.3 (1.2.3)', 'v1.2.3', 'v1.2.30', '1.2.3', '1.2.30'),
+        )
 
 
 class IssueBotUpgradeTests(unittest.TestCase):
@@ -266,32 +295,48 @@ class IssueBotUpgradeTests(unittest.TestCase):
                 self.assertEqual('bot/update-demo-issue-11', res_upd['branch'])
                 git_mock.assert_called_once_with(['git', 'checkout', '-B', 'bot/update-demo-issue-11'], cwd=bot.REPO_ROOT)
 
+            # F030: validation failure during dry_run must abort BEFORE git checkout -B
+            fake_upd.prepare_contract_update.side_effect = ValueError('Missing HTTPS releaseNotesUrl')
+            with mock.patch.object(bot, 'SKILLS_ROOT', tmp_skills), \
+                 mock.patch.object(bot, 'load_module', side_effect=_load), \
+                 mock.patch.object(bot.subprocess, 'check_call') as git_mock:
+                with self.assertRaises(ValueError):
+                    bot.run_approved_branch(13, 'https://github.com/o/demo')
+                git_mock.assert_not_called()
+            fake_upd.prepare_contract_update.side_effect = None
+
+            fake_insp.inspect_url.return_value = {
+                'sourceKind': 'github',
+                'haloPluginId': 'plugin-new',
+                'suggestedSlug': 'new',
+                'version': '0.1.0',
+                'upstream': 'https://github.com/o/new-plugin',
+            }
+            with mock.patch.object(bot, 'SKILLS_ROOT', tmp_skills), \
+                 mock.patch.object(bot, 'load_module', side_effect=_load), \
+                 mock.patch.object(bot, 'run_scaffold_branch', return_value={'action': 'scaffold', 'branch': 'bot/plugin-new-issue-12'}) as scf_mock:
+                res_scf = bot.run_approved_branch(12, 'https://github.com/o/new-plugin')
+                self.assertEqual('scaffold', res_scf['action'])
+                self.assertEqual('bot/plugin-new-issue-12', res_scf['branch'])
+                scf_mock.assert_called_once_with(12, 'https://github.com/o/new-plugin')
+
 
 class DetectReleaseTagsTests(unittest.TestCase):
-    def _git(self, repo: Path, *args: str) -> str:
-        return subprocess.check_output(['git', *args], cwd=repo, text=True).strip()
-
     def test_detects_halo_core_version_tag(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            self._git(repo, 'init')
-            self._git(repo, 'config', 'user.name', 'Tester')
-            self._git(repo, 'config', 'user.email', 'tester@example.org')
+            _init_git_repo(repo)
             source = repo / 'skills/halo-core-adaptation-contract/SOURCE.md'
             source.parent.mkdir(parents=True)
             source.write_text('product: Halo\nversion: 2.28.0\nlifecycle: active\nauditScope: halo-core\n', encoding='utf-8')
-            self._git(repo, 'add', '.')
-            self._git(repo, 'commit', '-m', 'core baseline')
-            sha = self._git(repo, 'rev-parse', 'HEAD')
+            sha = _git_commit_all(repo, 'core baseline')
             report = tagger.detect_release_tags(repo, before='0' * 40, after=sha)
             self.assertEqual(['Halo@2.28.0'], [item['tag'] for item in report['candidates']])
 
     def test_detects_only_version_bumps_and_new_skills_and_creates_annotated_tags(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            self._git(repo, 'init')
-            self._git(repo, 'config', 'user.name', 'Tester')
-            self._git(repo, 'config', 'user.email', 'tester@example.org')
+            _init_git_repo(repo)
 
             for s, pid, ver in (('halo-plugin-alpha', 'PluginAlpha', '1.0.0'), ('halo-plugin-gamma', 'gamma', '3.0.0')):
                 (repo / 'skills' / s).mkdir(parents=True)
@@ -299,9 +344,7 @@ class DetectReleaseTagsTests(unittest.TestCase):
                     f'haloPluginId: {pid}\nversion: {ver}\nlifecycle: active\nlastChecked: 2026-12-08\n',
                     encoding='utf-8',
                 )
-            self._git(repo, 'add', '.')
-            self._git(repo, 'commit', '-m', 'init')
-            c1 = self._git(repo, 'rev-parse', 'HEAD')
+            c1 = _git_commit_all(repo, 'init')
 
             (repo / 'skills/halo-plugin-alpha/SOURCE.md').write_text(
                 'haloPluginId: PluginAlpha\nversion: 1.1.0\nlifecycle: active\nlastChecked: 2026-12-10\n',
@@ -321,9 +364,7 @@ class DetectReleaseTagsTests(unittest.TestCase):
                 'haloPluginId: plugin-beta\nversion: 2.0.0\nlifecycle: active\n',
                 encoding='utf-8',
             )
-            self._git(repo, 'add', '.')
-            self._git(repo, 'commit', '-m', 'update alpha and add beta')
-            c2 = self._git(repo, 'rev-parse', 'HEAD')
+            c2 = _git_commit_all(repo, 'update alpha and add beta')
 
             report = tagger.detect_release_tags(repo, before=c1, after=c2, apply=True)
             self.assertEqual(['PluginAlpha@1.1.0', 'plugin-beta@2.0.0'], report['created'])
@@ -337,9 +378,7 @@ class DetectReleaseTagsTests(unittest.TestCase):
     def test_include_package_tag_creates_once_skips_existing_and_blocks_drift(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            self._git(repo, 'init')
-            self._git(repo, 'config', 'user.name', 'Tester')
-            self._git(repo, 'config', 'user.email', 'tester@example.org')
+            _init_git_repo(repo)
             (repo / '.claude-plugin').mkdir()
             (repo / '.codex-plugin').mkdir()
             (repo / 'README.md').write_text('# demo\n', encoding='utf-8')
@@ -348,9 +387,7 @@ class DetectReleaseTagsTests(unittest.TestCase):
                 ('.codex-plugin/plugin.json', '1.0.0'),
             ):
                 (repo / rel).write_text(json.dumps({'name': 'halo-plugin-skills', 'version': ver}) + '\n', encoding='utf-8')
-            self._git(repo, 'add', '.')
-            self._git(repo, 'commit', '-m', 'v1.0.0')
-            c1 = self._git(repo, 'rev-parse', 'HEAD')
+            c1 = _git_commit_all(repo, 'v1.0.0')
 
             # 1. Initial release creates v1.0.0
             first = tagger.detect_release_tags(repo, before='0' * 40, after=c1, apply=True, include_package_tag=True)
@@ -359,9 +396,7 @@ class DetectReleaseTagsTests(unittest.TestCase):
 
             # 2. Doc-only commit with existing v1.0.0 silently skips
             (repo / 'README.md').write_text('# demo updated\n', encoding='utf-8')
-            self._git(repo, 'add', '.')
-            self._git(repo, 'commit', '-m', 'docs only')
-            c2 = self._git(repo, 'rev-parse', 'HEAD')
+            c2 = _git_commit_all(repo, 'docs only')
             noop = tagger.detect_release_tags(repo, before=c1, after=c2, apply=True, include_package_tag=True)
             self.assertEqual([], noop['candidates'])
             self.assertEqual([], noop['created'])
@@ -369,9 +404,7 @@ class DetectReleaseTagsTests(unittest.TestCase):
             # 3. Version bump to 1.1.0 creates v1.1.0 once, second run skips existing
             for rel in ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json'):
                 (repo / rel).write_text(json.dumps({'name': 'halo-plugin-skills', 'version': '1.1.0'}) + '\n', encoding='utf-8')
-            self._git(repo, 'add', '.')
-            self._git(repo, 'commit', '-m', 'bump 1.1.0')
-            c3 = self._git(repo, 'rev-parse', 'HEAD')
+            c3 = _git_commit_all(repo, 'bump 1.1.0')
             bumped = tagger.detect_release_tags(repo, before=c2, after=c3, apply=True, include_package_tag=True)
             self.assertEqual(['v1.1.0'], bumped['created'])
             again = tagger.detect_release_tags(repo, before=c2, after=c3, apply=True, include_package_tag=True)
@@ -380,11 +413,20 @@ class DetectReleaseTagsTests(unittest.TestCase):
 
             # 4. Manifest version drift blocks with ValueError
             (repo / '.codex-plugin/plugin.json').write_text(json.dumps({'name': 'halo-plugin-skills', 'version': '1.2.0'}) + '\n', encoding='utf-8')
-            self._git(repo, 'add', '.')
-            self._git(repo, 'commit', '-m', 'drifted manifests')
-            c4 = self._git(repo, 'rev-parse', 'HEAD')
+            c4 = _git_commit_all(repo, 'drifted manifests')
             with self.assertRaises(ValueError):
                 tagger.detect_release_tags(repo, before=c3, after=c4, apply=False, include_package_tag=True)
+
+            # 5. Unhashable non-string version values (dict/list) block cleanly without TypeError (F008/F009)
+            (repo / '.codex-plugin/plugin.json').write_text(json.dumps({'name': 'halo-plugin-skills', 'version': {'bad': 1}}) + '\n', encoding='utf-8')
+            (repo / '.claude-plugin/plugin.json').write_text(json.dumps({'name': 'halo-plugin-skills', 'version': ['1.2.0']}) + '\n', encoding='utf-8')
+            bad_report = bumper.inspect_package_versions(repo)
+            self.assertEqual('blocked', bad_report['status'])
+            self.assertFalse(bad_report['consistent'])
+            self.assertTrue(any('invalid version' in e for e in bad_report['errors']))
+            c5 = _git_commit_all(repo, 'unhashable version')
+            with self.assertRaises(ValueError):
+                tagger.detect_release_tags(repo, before=c4, after=c5, apply=False, include_package_tag=True)
 
 
 class CommunityQueueAndPackageVersionTests(unittest.TestCase):
@@ -472,21 +514,13 @@ class CommunityQueueAndPackageVersionTests(unittest.TestCase):
     def test_check_bump_against_base_enforces_mandatory_skill_bump(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-
-            def git(*args):
-                return subprocess.check_output(['git', *args], cwd=repo, text=True).strip()
-
-            git('init')
-            git('config', 'user.name', 'Tester')
-            git('config', 'user.email', 'tester@example.org')
+            _init_git_repo(repo)
             shutil.copytree(REPO_ROOT / '.claude-plugin', repo / '.claude-plugin')
             shutil.copytree(REPO_ROOT / '.codex-plugin', repo / '.codex-plugin')
             (repo / 'README.md').write_text('# demo\n', encoding='utf-8')
             (repo / 'skills/demo').mkdir(parents=True)
             (repo / 'skills/demo/SKILL.md').write_text('# demo\n', encoding='utf-8')
-            git('add', '.')
-            git('commit', '-m', 'base')
-            base_sha = git('rev-parse', 'HEAD')
+            base_sha = _git_commit_all(repo, 'base')
             base_ver = bumper.inspect_package_versions(repo)['currentVersion']
 
             # 1. Non-skill change passes without version bump
@@ -541,18 +575,22 @@ class CommunityQueueAndPackageVersionTests(unittest.TestCase):
                 encoding='utf-8',
             )
 
+            core_fields = checker.fields(tmp_root / 'skills/halo-core-adaptation-contract/SOURCE.md', [])
+            core_ver = core_fields['version']
+            delta_ref = core_fields['sourceDeltaReference']
+
             ok = checker.inspect(tmp_root / 'skills')
             self.assertEqual([], ok['errors'])
-            expected_core_ver = checker.fields(tmp_root / 'skills/halo-core-adaptation-contract/SOURCE.md', [])['version']
-            self.assertEqual(expected_core_ver, ok['coreRecord']['documentationBaseline'])
+            self.assertEqual(core_ver, ok['coreRecord']['documentationBaseline'])
 
             # Missing core sourceDeltaReference is blocked
-            (tmp_root / 'skills/halo-core-adaptation-contract/references/halo-2.28-source-delta.md').unlink()
+            delta_path = tmp_root / 'skills/halo-core-adaptation-contract' / delta_ref
+            delta_path.unlink()
             bad_core = checker.inspect(tmp_root / 'skills')
-            self.assertTrue(any('missing reference: references/halo-2.28-source-delta.md' in e for e in bad_core['errors']))
+            self.assertTrue(any(f'missing reference: {delta_ref}' in e for e in bad_core['errors']))
             shutil.copy2(
-                REPO_ROOT / 'skills/halo-core-adaptation-contract/references/halo-2.28-source-delta.md',
-                tmp_root / 'skills/halo-core-adaptation-contract/references/halo-2.28-source-delta.md',
+                REPO_ROOT / 'skills/halo-core-adaptation-contract' / delta_ref,
+                delta_path,
             )
 
             # Declaring an undocumented surface in SOURCE.md is blocked

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Detect and optionally create `<haloPluginId>@<version>`, `Halo@<version>`, and optional `v<X.Y.Z>` package tags for merged main commits."""
 import argparse
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -13,17 +14,24 @@ NON_PLUGIN_SKILLS = frozenset({
 })
 SOURCE_PATH_RE = re.compile(r'^skills/(halo-plugin-[^/]+)/SOURCE\.md$')
 CORE_SOURCE_PATH = 'skills/halo-core-adaptation-contract/SOURCE.md'
-PLUGIN_MANIFEST_PATHS = (
-    'plugin.json',
-    '.claude-plugin/plugin.json',
-    '.codex-plugin/plugin.json',
-    '.antigravity-plugin/plugin.json',
-)
-MARKETPLACE_PATH = '.claude-plugin/marketplace.json'
 SAFE_GIT_REF_RE = re.compile(r'^[A-Za-z0-9._/^~@{}-]{1,128}$')
 PID_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 SEMVER_RE = re.compile(r'^\d+\.\d+\.\d+$')
 ZERO_SHA = '0' * 40
+
+
+def _load_bumper():
+    spec = importlib.util.spec_from_file_location(
+        'bump_package_version', Path(__file__).resolve().with_name('bump-package-version.py')
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_BUMPER = _load_bumper()
+_git_show = _BUMPER._git_show_text
+_inspect_package_version_at_ref = _BUMPER._inspect_package_version_at_ref
 
 
 def _validate_ref(ref: str, label: str) -> str:
@@ -31,18 +39,6 @@ def _validate_ref(ref: str, label: str) -> str:
     if not val or val.startswith('-') or not SAFE_GIT_REF_RE.fullmatch(val):
         raise ValueError(f'Invalid git ref for {label}: {ref!r}')
     return val
-
-
-def _git_show(repo_root: Path, ref: str, rel_path: str):
-    proc = subprocess.run(
-        ['git', 'show', f'{ref}:{rel_path}'],
-        cwd=repo_root,
-        text=True,
-        capture_output=True,
-        check=False,
-        timeout=15,
-    )
-    return proc.stdout if proc.returncode == 0 else None
 
 
 def _parse_fields(text: str) -> dict:
@@ -62,42 +58,6 @@ def _resolve_base_ref(repo_root: Path, before: str, after: str):
         timeout=15,
     )
     return proc.stdout.strip() if proc.returncode == 0 and proc.stdout.strip() else None
-
-
-def _inspect_package_version_at_ref(repo_root: Path, ref: str):
-    """Read and validate synchronized X.Y.Z package version across plugin manifests at a Git ref."""
-    slots, errors = {}, []
-
-    def _record(rel: str, slot: str, ver):
-        slots[f'{rel}#{slot}'] = ver
-        if not isinstance(ver, str) or not SEMVER_RE.fullmatch(ver):
-            errors.append(f'{rel}: invalid {slot} {ver!r}')
-
-    for rel in (*PLUGIN_MANIFEST_PATHS, MARKETPLACE_PATH):
-        raw = _git_show(repo_root, ref, rel)
-        if raw is None:
-            continue
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError as exc:
-            errors.append(f'{rel}: invalid JSON ({exc.msg})')
-            continue
-        if rel != MARKETPLACE_PATH:
-            _record(rel, 'version', data.get('version') if isinstance(data, dict) else None)
-        elif isinstance(data, dict):
-            meta = data.get('metadata')
-            if isinstance(meta, dict) and 'version' in meta:
-                _record(rel, 'metadata.version', meta.get('version'))
-            for idx, entry in enumerate(data.get('plugins') if isinstance(data.get('plugins'), list) else ()):
-                if isinstance(entry, dict) and 'version' in entry:
-                    _record(rel, f'plugins[{idx}].version', entry.get('version'))
-
-    if not slots and not errors:
-        return None, []
-    unique = set(slots.values())
-    if len(unique) > 1:
-        errors.append(f'Manifest versions disagree at {ref}: {slots}')
-    return (None, errors) if errors else (next(iter(unique)), [])
 
 
 def detect_release_tags(

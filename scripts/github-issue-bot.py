@@ -416,6 +416,9 @@ def _prepare_matched_update(issue_number: int, probe: dict, matched: dict, basel
     if (SKILLS_ROOT / matched['skill'] / 'references/history' / cur_ver).exists():
         raise FileExistsError(f'Historical snapshot already exists for {matched["skill"]} {cur_ver}')
 
+    # Validate probe and target files before switching git branches (prevents dirty checkout on ValueError).
+    updater.prepare_contract_update(SKILLS_ROOT, matched['skill'], probe, compare_info=compare_info, dry_run=True)
+
     slug = matched['skill'].removeprefix('halo-plugin-')
     branch = f'bot/update-{slug}-issue-{issue_number}'
     subprocess.check_call(['git', 'checkout', '-B', branch], cwd=REPO_ROOT)

@@ -68,7 +68,7 @@ def inspect_package_versions(repo_root: Path) -> dict:
     )
     if not slots and not errors:
         errors.append('No plugin manifests found')
-    unique_versions = set(slots.values())
+    unique_versions = {v for v in slots.values() if isinstance(v, str)}
     if len(unique_versions) > 1:
         errors.append(f'Manifest versions disagree: {slots}')
 
@@ -99,7 +99,7 @@ def _inspect_package_version_at_ref(repo_root: Path, ref: str):
     slots, errors = _collect_manifest_slots(lambda rel: _git_show_text(repo_root, ref, rel), at_ref=ref)
     if not slots and not errors:
         return None, []
-    unique = set(slots.values())
+    unique = {v for v in slots.values() if isinstance(v, str)}
     if len(unique) > 1:
         errors.append(f'Manifest versions disagree at {ref}: {slots}')
     return (None, errors) if errors else (next(iter(unique)), [])

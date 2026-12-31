@@ -58,14 +58,14 @@ def is_disallowed_ip_literal(hostname: str) -> bool:
     return not addr.is_global
 
 
-def resolve_and_pin_host(hostname: str, port: int = 443) -> str:
-    """Resolve `hostname` and ensure EVERY returned IP is global; return first IP for curl `--resolve`."""
+def resolve_and_pin_host(hostname: str, port: int = 443) -> str | None:
+    """Resolve `hostname` and ensure EVERY returned IP is global; return first IP for curl `--resolve` (None for IP literals)."""
     host = hostname.strip('[]').lower()
     if is_disallowed_ip_literal(host):
         raise ValueError(f'Non-global host is not allowed: {host}')
     try:
-        literal = ipaddress.ip_address(host)
-        return str(literal)
+        ipaddress.ip_address(host)
+        return None
     except ValueError:
         pass
 
@@ -391,8 +391,6 @@ def http_get(
         if 200 <= http_code < 300:
             return http_code, body
         raise RuntimeError(f'HTTP {http_code} fetching {current_url}')
-
-    raise RuntimeError(f'Too many redirects (>{max_redirs}) fetching {url}')
 
 
 def http_post_json(

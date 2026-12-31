@@ -267,6 +267,15 @@ def _build_todo_banner(old_ver: str, new_ver: str, compare_info: dict | None, re
     return lines
 
 
+def _replace_version_tokens(text: str, old_ref: str, new_ref: str, old_ver: str, new_ver: str) -> str:
+    tokens = [t for t in (old_ref, old_ver) if t]
+    if not tokens:
+        return text
+    ordered = sorted(set(tokens), key=len, reverse=True)
+    pat = re.compile(r'(?<![0-9A-Za-z._-])(?:' + '|'.join(re.escape(t) for t in ordered) + r')(?![0-9A-Za-z._-])')
+    return pat.sub(lambda m: new_ref if (old_ref and m.group(0) == old_ref) else new_ver, text)
+
+
 def prepare_contract_update(
     skills_root: Path,
     skill_name: str,
@@ -274,6 +283,7 @@ def prepare_contract_update(
     *,
     date_str: str = '',
     compare_info: dict | None = None,
+    dry_run: bool = False,
 ) -> dict:
     """Archive old baseline to references/history/<oldVer>/ and prepare Draft PR contract updates."""
     sroot = skills_root.resolve()
@@ -285,7 +295,7 @@ def prepare_contract_update(
 
     old_src_text = src_path.read_text(encoding='utf-8')
     old_contract_text = contract_path.read_text(encoding='utf-8')
-    old_fields = dict(re.findall(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', old_src_text, re.M))
+    old_fields = {m.group(1): m.group(2) for line in old_src_text.splitlines() if (m := FIELD_LINE_RE.match(line))}
 
     old_ver = old_fields.get('version', '').strip()
     pid = old_fields.get('haloPluginId', '').strip()
@@ -293,6 +303,7 @@ def prepare_contract_update(
     old_ref = old_fields.get('sourceRef', '').strip()
     old_req = old_fields.get('requiresHalo', '').strip()
     source_kind = old_fields.get('sourceKind', '').strip()
+    effective_kind = str(probe.get('sourceKind') or source_kind).strip()
     old_doc = old_fields.get('documentation', '').strip()
     old_pid_ev = old_fields.get('pluginIdEvidence', '').strip()
 
@@ -316,7 +327,7 @@ def prepare_contract_update(
     if not new_release_notes.startswith('https://'):
         raise ValueError(f'Missing HTTPS releaseNotesUrl for {skill_name} {new_ver}')
 
-    if source_kind == 'github':
+    if effective_kind == 'github':
         new_commit = str(probe.get('sourceCommit') or '').strip()
         new_ref = str(probe.get('sourceRef') or '').strip()
         new_req = str(probe.get('requiresHalo') or '').strip()
@@ -329,13 +340,12 @@ def prepare_contract_update(
             raise ValueError(f'Missing pinned plugin.yaml or requiresHalo for {skill_name} {new_ver}')
         new_pid_ev = new_req_ev
         old_ver_src = old_fields.get('versionSource', '')
-        if old_ref and old_ref in old_ver_src:
-            new_ver_src = old_ver_src.replace(old_ref, new_ref).replace(old_ver, new_ver)
-        elif old_ver and old_ver in old_ver_src:
-            new_ver_src = old_ver_src.replace(old_ver, new_ver)
+        replaced_ver_src = _replace_version_tokens(old_ver_src, old_ref, new_ref, old_ver, new_ver)
+        if old_ver_src and replaced_ver_src != old_ver_src:
+            new_ver_src = replaced_ver_src
         else:
             new_ver_src = f'upstream stable tag {new_ref}; fixed manifest and theme-facing source reviewed separately'
-    elif source_kind == 'official-distribution':
+    elif effective_kind == 'official-distribution':
         new_commit = ''
         new_ref = new_ver
         new_req = str(probe.get('requiresHalo') or old_req).strip()
@@ -344,12 +354,13 @@ def prepare_contract_update(
             raise ValueError(f'Missing requiresHalo or requirementsEvidence for {skill_name}')
         new_pid_ev = old_pid_ev if old_pid_ev.startswith('https://') else new_req_ev
         old_ver_src = old_fields.get('versionSource', '')
-        if old_ver and old_ver in old_ver_src:
-            new_ver_src = old_ver_src.replace(old_ver, new_ver)
+        replaced_ver_src = _replace_version_tokens(old_ver_src, '', '', old_ver, new_ver)
+        if old_ver_src and replaced_ver_src != old_ver_src:
+            new_ver_src = replaced_ver_src
         else:
             new_ver_src = f'Halo Store stable release {new_ver}; official theme guide reviewed separately'
     else:
-        raise ValueError(f'Unsupported sourceKind for contract update: {source_kind!r}')
+        raise ValueError(f'Unsupported sourceKind for contract update: {effective_kind!r}')
 
     new_doc = _resolve_updated_doc(old_doc, old_commit, new_commit, probe)
 
@@ -380,7 +391,9 @@ def prepare_contract_update(
         'requirementsEvidence': new_req_ev,
         'pluginIdEvidence': new_pid_ev,
     }
-    if source_kind == 'github':
+    if effective_kind != source_kind:
+        top_updates['sourceKind'] = effective_kind
+    if effective_kind == 'github':
         top_updates['sourceRef'] = new_ref
         top_updates['sourceCommit'] = new_commit
 
@@ -417,7 +430,12 @@ def prepare_contract_update(
         row_prefix = f'| `{pid}` | [{skill_name}](../../{skill_name}/SOURCE.md) | '
         for i, line in enumerate(idx_lines):
             if line.startswith(row_prefix):
-                idx_lines[i] = f'{row_prefix}[主文档]({new_doc}) |'
+                suffix = (
+                    f' · [{new_ver} 发行说明]({new_release_notes})'
+                    if (effective_kind == 'official-distribution' or '发行说明](' in line)
+                    else ''
+                )
+                idx_lines[i] = f'{row_prefix}[主文档]({new_doc}){suffix} |'
                 break
         updated_index = '\n'.join(idx_lines) + '\n'
 
@@ -436,26 +454,26 @@ def prepare_contract_update(
         if span['heading_idx'] is not None:
             if span['table_error']:
                 raise ValueError(span['table_error'])
-            row_re = re.compile(r'^[ ]{0,3}\| `([^`]+)` \| `(skills/halo-plugin-[^`]+)` \| `([^`]+)` \| `([^`]+)` \| `([^`]+)` \|[ \t]*$')
             for i in range(span['data_start'], span['data_end']):
-                rm = row_re.match(r_lines[i])
-                if rm and rm.group(2) == f'skills/{skill_name}':
+                rm = checker.README_ROW_RE.match(r_lines[i])
+                if rm and rm.group(2) == skill_name:
                     r_lines[i] = f'| `{pid}` | `skills/{skill_name}` | `{new_ver}` | `{new_req}` | `{rm.group(5)}` |'
                     break
             updated_readme = '\n'.join(r_lines) + '\n'
 
     # Commit all file writes atomically after validation
-    history_dir.mkdir(parents=True, exist_ok=True)
-    (history_dir / 'SOURCE.md').write_text(hist_source_text, encoding='utf-8')
-    (history_dir / 'contract.md').write_text(hist_contract_text, encoding='utf-8')
-    src_path.write_text(top_source_text, encoding='utf-8')
-    contract_path.write_text(new_contract_text, encoding='utf-8')
-    if updated_index is not None:
-        index_path.write_text(updated_index, encoding='utf-8')
-    if updated_router_src is not None:
-        router_src_path.write_text(updated_router_src, encoding='utf-8')
-    if updated_readme is not None:
-        readme_path.write_text(updated_readme, encoding='utf-8')
+    if not dry_run:
+        history_dir.mkdir(parents=True, exist_ok=True)
+        (history_dir / 'SOURCE.md').write_text(hist_source_text, encoding='utf-8')
+        (history_dir / 'contract.md').write_text(hist_contract_text, encoding='utf-8')
+        src_path.write_text(top_source_text, encoding='utf-8')
+        contract_path.write_text(new_contract_text, encoding='utf-8')
+        if updated_index is not None:
+            index_path.write_text(updated_index, encoding='utf-8')
+        if updated_router_src is not None:
+            router_src_path.write_text(updated_router_src, encoding='utf-8')
+        if updated_readme is not None:
+            readme_path.write_text(updated_readme, encoding='utf-8')
 
     return {
         'status': 'updated_draft',

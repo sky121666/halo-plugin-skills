@@ -69,8 +69,24 @@ def _check_subprocess_call(rel: str, lineno: int, call_node: ast.Call, errors: l
         if elems:
             exe = Path(elems[0]).name.lower()
             rest = elems[1:]
-            if exe == 'env' and rest:
-                exe, rest = Path(rest[0]).name.lower(), rest[1:]
+            while exe == 'env' and rest:
+                idx = 0
+                while idx < len(rest):
+                    tok = rest[idx]
+                    if tok == '--':
+                        idx += 1
+                        break
+                    if tok in {'-u', '-C', '--unset', '--chdir'} and idx + 1 < len(rest):
+                        idx += 2
+                        continue
+                    if tok.startswith('-') or ('=' in tok and not tok.startswith('/')):
+                        idx += 1
+                        continue
+                    break
+                if idx >= len(rest):
+                    exe, rest = '', []
+                else:
+                    exe, rest = Path(rest[idx]).name.lower(), rest[idx + 1:]
             if exe in R.SHELL_WRAPPERS and any(f.lower() in R.SHELL_EXEC_FLAGS for f in rest):
                 errors.append(f'{rel}:{lineno}: shell wrapper invocation `{exe}` in subprocess is disallowed')
             if exe == 'curl':
@@ -118,6 +134,20 @@ def _check_python_ast(rel: str, text: str, errors: list, warnings: list):
             expr = expr.value
         return [expr.id, *reversed(parts)] if isinstance(expr, ast.Name) else None
 
+    def _check_yaml_load(lineno_val, call_node):
+        has_safe_kw = any(
+            kw.arg == 'Loader' and isinstance(kw.value, (ast.Name, ast.Attribute))
+            and getattr(kw.value, 'id', getattr(kw.value, 'attr', '')) in {'SafeLoader', 'CSafeLoader'}
+            for kw in call_node.keywords
+        )
+        has_safe_pos = (
+            len(call_node.args) >= 2
+            and isinstance(call_node.args[1], (ast.Name, ast.Attribute))
+            and getattr(call_node.args[1], 'id', getattr(call_node.args[1], 'attr', '')) in {'SafeLoader', 'CSafeLoader'}
+        )
+        if not (has_safe_kw or has_safe_pos):
+            errors.append(f'{rel}:{lineno_val}: `yaml.load()` requires SafeLoader')
+
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
@@ -137,6 +167,8 @@ def _check_python_ast(rel: str, text: str, errors: list, warnings: list):
                 mod_name, attr_name = resolved
                 if (mod_name, attr_name) in R.DANGEROUS_MODULE_ATTRS:
                     errors.append(f'{rel}:{lineno}: disallowed call `{mod_name}.{attr_name}()`')
+                if mod_name == 'yaml' and attr_name == 'load':
+                    _check_yaml_load(lineno, node)
                 if mod_name == 'subprocess' and attr_name in {'getoutput', 'getstatusoutput'}:
                     errors.append(f'{rel}:{lineno}: disallowed shell call `subprocess.{attr_name}()`')
                 if mod_name == 'subprocess' and attr_name in R.SUBPROCESS_FUNCS:
@@ -150,13 +182,7 @@ def _check_python_ast(rel: str, text: str, errors: list, warnings: list):
                 if (mapped_prefix, attr) in R.DANGEROUS_MODULE_ATTRS:
                     errors.append(f'{rel}:{lineno}: disallowed call `{mapped_prefix}.{attr}()`')
                 if mapped_prefix == 'yaml' and attr == 'load':
-                    has_safe = any(
-                        kw.arg == 'Loader' and isinstance(kw.value, (ast.Name, ast.Attribute))
-                        and getattr(kw.value, 'id', getattr(kw.value, 'attr', '')) in {'SafeLoader', 'CSafeLoader'}
-                        for kw in node.keywords
-                    )
-                    if not has_safe:
-                        errors.append(f'{rel}:{lineno}: `yaml.load()` requires SafeLoader')
+                    _check_yaml_load(lineno, node)
                 if mapped_prefix == 'subprocess' and attr in {'getoutput', 'getstatusoutput'}:
                     errors.append(f'{rel}:{lineno}: disallowed shell call `subprocess.{attr}()`')
                 if mapped_prefix == 'subprocess' and attr in R.SUBPROCESS_FUNCS:
@@ -201,11 +227,13 @@ def _check_workflow_yaml(rel: str, text: str, errors: list):
         m_run = re.match(r'^(\s*(?:-\s+)?)run\s*:\s*(.*)$', line)
         if m_run:
             rest = m_run.group(2).strip()
-            if rest.startswith(('|', '>')):
+            if R.UNTRUSTED_GHA_EXPR_RE.search(rest):
+                errors.append(f'{rel}:{idx}: untrusted GitHub event expression interpolated directly inside `run:` (pass via `env:`)')
+            if not rest or rest.startswith(('|', '>')) or (
+                rest[0] in ('"', "'") and (len(rest) == 1 or not rest.endswith(rest[0]))
+            ):
                 in_run_block = True
                 run_indent = len(m_run.group(1))
-            elif R.UNTRUSTED_GHA_EXPR_RE.search(rest):
-                errors.append(f'{rel}:{idx}: untrusted GitHub event expression interpolated directly inside `run:` (pass via `env:`)')
 
 
 def _check_markdown_and_yaml(rel: str, text: str, errors: list):

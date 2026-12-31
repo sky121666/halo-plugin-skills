@@ -33,7 +33,6 @@ _build_curl_config = _http_safe.build_curl_config
 http_get = _http_safe.http_get
 get_github_token = _http_safe.get_github_token
 
-SEMVER_RE = _halo_store.SEMVER_RE
 HALO_STORE_RE = _halo_store.HALO_STORE_RE
 parse_stable_semver = _halo_store.parse_stable_semver
 _iter_jar_filenames = _halo_store.iter_jar_filenames
@@ -45,6 +44,8 @@ parse_halo_store_releases = _halo_store.parse_halo_store_releases
 HEX_SHA_RE = re.compile(r'^[0-9a-f]{40}$')
 GITHUB_REPO_RE = re.compile(r'https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)')
 GITHUB_UPSTREAM_EXACT_RE = re.compile(r'^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$')
+GITHUB_URL_PREFIX_RE = re.compile(r'^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:/.*)?$')
+HALO_STORE_URL_PREFIX_RE = re.compile(r'^https://www\.halo\.run/store/apps/(app-[A-Za-z0-9]+)(?:/.*)?$')
 GITHUB_SLUG_PART_RE = re.compile(r'^[A-Za-z0-9_.-]+$')
 IGNORED_GH_OWNERS = frozenset({
     'user-attachments', 'orgs', 'topics', 'sponsors', 'apps', 'marketplace',
@@ -134,8 +135,7 @@ def resolve_github_tag_commit(owner, repo, tag_name, timeout=15):
         return None
     parsed = parse_git_ls_remote_tags(raw)
     entry = parsed.get(tag_name)
-    sha = entry['commit'] if entry else None
-    return sha if sha and HEX_SHA_RE.fullmatch(sha) else None
+    return entry['commit'] if entry else None
 
 
 def suggest_slug(repo_or_id):
@@ -328,7 +328,7 @@ def inspect_github(owner, repo, gh_token):
     manifest_pid = manifest_info.get('haloPluginId')
     pid = manifest_pid or repo
     pid_verified = bool(manifest_path and manifest_pid)
-    slug = suggest_slug(repo if repo != pid else pid)
+    slug = suggest_slug(pid)
     aliases = sorted({pid, repo}, key=lambda x: (x != pid, x))
     manifest_url = (
         f'{upstream}/blob/{commit}/{manifest_path}'
@@ -470,18 +470,19 @@ def inspect_halo_store(app_id, gh_token, allow_incomplete=False):
 
 def inspect_url(url, allow_incomplete=False):
     gh_token = get_github_token()
-    m_gh = GITHUB_REPO_RE.search(url)
+    clean_url = str(url or '').strip()
+    m_gh = GITHUB_URL_PREFIX_RE.match(clean_url)
     if m_gh:
         return inspect_github(m_gh.group(1), m_gh.group(2), gh_token)
-    m_store = HALO_STORE_RE.search(url)
+    m_store = HALO_STORE_URL_PREFIX_RE.match(clean_url)
     if m_store:
         return inspect_halo_store(m_store.group(1), gh_token, allow_incomplete=allow_incomplete)
 
     # Generic docs URL: pin redirects to the initial HTTPS origin (rejecting non-global IP literals)
-    _, page_html = http_get(url)
+    _, page_html = http_get(clean_url)
     seen_gh = set()
     for owner, repo in GITHUB_REPO_RE.findall(page_html):
-        repo_clean = repo.rstrip('/').removesuffix('.git')
+        repo_clean = repo.removesuffix('.git')
         key = (owner.lower(), repo_clean.lower())
         if key in seen_gh or key[0] in IGNORED_GH_OWNERS or key in IGNORED_GH_REPOS or key[1] == 'halo-plugin-skills':
             continue

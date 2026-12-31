@@ -39,10 +39,7 @@ def classify_version_token(raw_ver):
     token = m.group(1)
     if '-' in token:
         return 'prerelease', token
-    parsed = parse_stable_semver(token)
-    if not parsed:
-        return None, None
-    return 'stable', parsed
+    return 'stable', parse_stable_semver(token)
 
 
 def iter_jar_filenames(raw_html: str):
@@ -211,22 +208,6 @@ class ReleaseLinkParser(HTMLParser):
         if aria and not aria.startswith('版本号'):
             kind, val = self._classify_label(aria)
             self._record(slug, 3, kind, val)
-
-
-def extract_halo_store_release_entries(releases_html, app_id=None, page_url=None):
-    """Extract ordered `[{'slug': ..., 'kind': ..., 'value': ...}]` entries from a Halo Store listing."""
-    parser = ReleaseLinkParser(app_id=app_id, page_url=page_url)
-    parser.feed(str(releases_html or ''))
-    parser.close()
-    return [
-        {'slug': slug, 'kind': parser.entries[slug]['kind'], 'value': parser.entries[slug]['value']}
-        for slug in parser.order
-    ]
-
-
-def extract_halo_store_release_slugs(releases_html, app_id=None):
-    """Extract unique Halo Store `app-release-*` slugs in display order."""
-    return [item['slug'] for item in extract_halo_store_release_entries(releases_html, app_id=app_id)]
 
 
 class _ReleaseDetailSectionParser(HTMLParser):

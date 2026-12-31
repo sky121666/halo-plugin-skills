@@ -203,12 +203,13 @@ def parse_halo_requirement(requirement: str):
     lower_bounds = []
     upper_bounds = []
     for match in re.finditer(r'(?P<op>\^|~|>=|<=|>|<|=)?\s*(\d+\.\d+\.\d+)', text):
-        version = parse_version(match.group(2))
-        if not version:
-            continue
+        version = tuple(int(part) for part in match.group(2).split('.'))
         op = match.group('op') or '='
         if op in {'<', '<='}:
             upper_bounds.append((version, op == '<='))
+        elif op == '=':
+            lower_bounds.append((version, True))
+            upper_bounds.append((version, True))
         elif op == '^':
             lower_bounds.append((version, True))
             if version[0] > 0:
@@ -234,12 +235,6 @@ def parse_halo_requirement(requirement: str):
     }
 
 
-def parse_min_halo_requirement(requirement: str):
-    """Return the strongest lower bound from a simple Halo requirement expression."""
-    parsed = parse_halo_requirement(requirement)
-    return parsed['minimum'] if parsed else None
-
-
 def scan_plugin_compatibility(skills_root: Path, target_version: str) -> dict:
     target = parse_version(target_version)
     if target is None:
@@ -263,10 +258,10 @@ def scan_plugin_compatibility(skills_root: Path, target_version: str) -> dict:
             'pluginId': fields.get('haloPluginId') or skill_dir.name.removeprefix('halo-plugin-'),
             'requiresHalo': requirement or None,
         }
-        if minimum is None:
+        if parsed_requirement is None:
             item.update(status='review', reason='requiresHalo is missing or not a supported semver range')
             reviews.append(item)
-        elif target < minimum or (target == minimum and not parsed_requirement['minimumInclusive']):
+        elif minimum is not None and (target < minimum or (target == minimum and not parsed_requirement['minimumInclusive'])):
             item.update(status='conflict', minimumHalo=format_version(minimum), reason='plugin requires a newer Halo core')
             conflicts.append(item)
         elif parsed_requirement['maximum'] is not None and (
@@ -280,7 +275,11 @@ def scan_plugin_compatibility(skills_root: Path, target_version: str) -> dict:
             )
             conflicts.append(item)
         else:
-            item.update(status='compatible', minimumHalo=format_version(minimum))
+            item['status'] = 'compatible'
+            if minimum is not None:
+                item['minimumHalo'] = format_version(minimum)
+            if parsed_requirement['maximum'] is not None:
+                item['maximumHalo'] = format_version(parsed_requirement['maximum'])
             compatible.append(item)
     return {
         'targetVersion': format_version(target),
