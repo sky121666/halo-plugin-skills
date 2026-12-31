@@ -5,7 +5,7 @@
 | 规范插件 ID | 技能 / 来源记录 | 主契约文档证据 |
 | --- | --- | --- |
 | `ai-assistant` | [halo-plugin-ai-assistant](../../halo-plugin-ai-assistant/SOURCE.md) | [主文档](https://www.halo.run/docs/ai-assistant) |
-| `ai-foundation` | [halo-plugin-ai-foundation](../../halo-plugin-ai-foundation/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-ai-foundation/blob/21979a1fc89124748d93ff8920a2248a4b446934/dev/zh-CN/README.md) |
+| `ai-foundation` | [halo-plugin-ai-foundation](../../halo-plugin-ai-foundation/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-ai-foundation/blob/4c772b582d977394d116c3e1a49bb3a679ad84a0/dev/zh-CN/README.md) |
 | `ai-page-builder` | [halo-plugin-ai-page-builder](../../halo-plugin-ai-page-builder/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-ai-page-builder/blob/adb6d1fdce0eec349828196d7e846af02b6bd563/README.md) |
 | `auth-passkey` | [halo-plugin-auth-passkey](../../halo-plugin-auth-passkey/SOURCE.md) | [主文档](https://github.com/iLay1678/halo-plugin-auth-passkey/blob/d75964e6b843be76a2e576e41597825db64a6c37/README.md#api-%E6%96%87%E6%A1%A3) |
 | `plugin-bilibili-bangumi` | [halo-plugin-bilibili-bangumi](../../halo-plugin-bilibili-bangumi/SOURCE.md) | [主文档](https://github.com/Roozenlz/plugin-bilibili-bangumi/blob/1fd1fe057ddd6b6e704f715184f7c7ffc021ae95/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
@@ -29,7 +29,7 @@
 | `maintenance` | [halo-plugin-maintenance](../../halo-plugin-maintenance/SOURCE.md) | [主文档](https://github.com/chengzhongxue/plugin-maintenance/blob/38ceb3af4ff07348c075f555490074ded2f43cd8/README.md) |
 | `PluginMoments` | [halo-plugin-moments](../../halo-plugin-moments/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-moments/blob/8b6231a6ce77b27d8bcbc39f4f36656aa507a725/dev/theme-api.md) |
 | `multilingual` | [halo-plugin-multilingual](../../halo-plugin-multilingual/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-multilingual/development/theme-integration) · [1.2.0 发行说明](https://www.halo.run/store/apps/app-dyauyz31/releases/app-release-gyp1noz6) |
-| `plugin-ncm` | [halo-plugin-ncm](../../halo-plugin-ncm/SOURCE.md) | [主文档](https://github.com/sky121666/halo-plugin-ncm/blob/a2ba47c4baaa20b0f6432bb5acc1eeb3b36fbf28/docs/%E5%BC%80%E5%8F%91%E4%B8%8E%E6%8E%A5%E5%8F%A3.md) |
+| `plugin-ncm` | [halo-plugin-ncm](../../halo-plugin-ncm/SOURCE.md) | [主文档](https://github.com/sky121666/halo-plugin-ncm/blob/77131e2e4f0eb8a2b162accfda9a44c7ac0484f1/docs/%E5%BC%80%E5%8F%91%E4%B8%8E%E6%8E%A5%E5%8F%A3.md) |
 | `plugin-oauth2` | [halo-plugin-oauth2](../../halo-plugin-oauth2/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-oauth2/blob/4e3443f2bf0711ea55a79f3327c9a0b173231a96/README.md) |
 | `online` | [halo-plugin-online](../../halo-plugin-online/SOURCE.md) | [主文档](https://github.com/Zyx-2012/plugin-online/blob/b8e9a1721716b7154280eb50199305e5c8207f74/README.md#api) |
 | `PluginPhotos` | [halo-plugin-photos](../../halo-plugin-photos/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-photos/blob/c834c34a43fbd1075085ba5fd621de70026570d1/dev/theme-api.md) |

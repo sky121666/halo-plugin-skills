@@ -105,7 +105,7 @@ halo-plugin-skills/
 | Canonical Plugin ID | 技能目录 | 当前文档基线 | Halo 约束 | 适配切面 (`surfaces`) |
 | --- | --- | --- | --- | --- |
 | `ai-assistant` | `skills/halo-plugin-ai-assistant` | `3.1.0` | `>=2.26.0` | `script-injection` |
-| `ai-foundation` | `skills/halo-plugin-ai-foundation` | `1.5.0` | `>=2.28.0` | `availability-guard, js-api, rest-api, permission, plugin-sdk` |
+| `ai-foundation` | `skills/halo-plugin-ai-foundation` | `1.6.0` | `>=2.28.0` | `availability-guard, js-api, rest-api, permission, plugin-sdk` |
 | `ai-page-builder` | `skills/halo-plugin-ai-page-builder` | `1.4.0` | `>=2.28.0` | `route, template, permission` |
 | `auth-passkey` | `skills/halo-plugin-auth-passkey` | `3.0.0` | `>=2.28.0` | `login-template, auth-flow, rest-api` |
 | `plugin-bilibili-bangumi` | `skills/halo-plugin-bilibili-bangumi` | `1.5.1` | `>=2.23.0` | `route, template, finder` |
@@ -129,7 +129,7 @@ halo-plugin-skills/
 | `maintenance` | `skills/halo-plugin-maintenance` | `1.1.0` | `>=2.22.10` | `route, template` |
 | `PluginMoments` | `skills/halo-plugin-moments` | `1.20.1` | `>=2.28.0` | `route, template, finder, rest-api, rss-feed` |
 | `multilingual` | `skills/halo-plugin-multilingual` | `1.2.0` | `>=2.28.0` | `route, finder, availability-guard, script-injection, permission, plugin-sdk` |
-| `plugin-ncm` | `skills/halo-plugin-ncm` | `1.0.12` | `>=2.28.1` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
+| `plugin-ncm` | `skills/halo-plugin-ncm` | `1.0.13` | `>=2.28.1` | `route, finder, availability-guard, js-api, css-vars, color-scheme, script-injection, rest-api` |
 | `plugin-oauth2` | `skills/halo-plugin-oauth2` | `1.7.2` | `>=2.20.0` | `login-template, auth-flow` |
 | `online` | `skills/halo-plugin-online` | `1.0.5` | `>=2.23.0` | `script-injection, websocket, rest-api, reading-progress` |
 | `PluginPhotos` | `skills/halo-plugin-photos` | `2.2.1` | `>=2.28.0` | `route, template, finder, rest-api` |

@@ -303,5 +303,17 @@
     "checks": [
       {"interfaces":["route","plugin-sdk"],"verify":"核对 /sitemap.xml 与 /robots.txt 路由零破坏；Halo 商城版站点确认已发布可索引商品自动通过 /sitemaps/products-{page}.xml 纳入索引；第三方 SitemapSource 插件避免使用新增内置保留名 products。"}
     ]
+  },
+  "ai-foundation@1.5.0..1.6.0": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["js-api","plugin-sdk","rest-api","availability-guard","permission"],"verify":"维持 Halo ≥2.28.0 且仍无公开 Finder/匿名推理端点；若上层业务插件或主题消费 @halo-dev/ai-foundation-sdk（包版本仍为 1.1.0）UI Message SSE 或 RAG/工具流，复核流解析、残缺 JSON、取消/告警传播及失败/超时降级；下游插件关注新增 OpenCode Zen/Go 供应商与模型同步/批量 API。"}
+    ]
+  },
+  "plugin-ncm@1.0.12..1.0.13": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["route","finder","availability-guard","js-api","css-vars","color-scheme","script-injection","rest-api"],"verify":"1.0.13 仅修复稳定性缺陷与死代码（含歌单卡片空标题 NPE、跨号缓存/配置同步隔离、小播放器监听器生命周期），界面、样式与对外接口契约零变化，确认 1.0.12 既有适配无回归即可。"}
+    ]
   }
 }
