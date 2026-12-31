@@ -18,3 +18,4 @@ description: "Halo AI Foundation（ai-foundation）插件契约：Java SDK Core�
 
 - 禁止仅因插件出现在站点清单或上游已发布，就将其标记为“主题已适配”。
 - 底座不提供公开 Finder 或匿名推理端点；主题只能通过上层业务插件的受控接口接入 AI 能力。
+- `1.6.0` 维持 Halo `>=2.28.0` 且安全边界不变：新增 OpenCode Zen / OpenCode Go 内置供应商与模型差异同步/批量操作 API；修复 `@halo-dev/ai-foundation-sdk`（包版本仍为 `1.1.0`）流解析、消息归约与残缺 JSON 解析，以及公共 RAG / UI Message API 的重排截断、取消与告警传播缺陷。

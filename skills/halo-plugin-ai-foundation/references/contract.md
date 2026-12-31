@@ -1,15 +1,15 @@
 # ai-foundation Contract
 
-版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录基于 `v1.5.0` 固定源码与开发者文档审查，不代表真实 Provider 凭据连通性或目标站点实测；上一版 `1.4.0`（适用于 Halo 2.26 / 2.27）见 [history/1.4.0/contract.md](history/1.4.0/contract.md)。
+版本、来源和适用范围见 [SOURCE.md](../SOURCE.md)。本记录基于 `v1.6.0` 固定源码与开发者文档审查，不代表真实 Provider 凭据连通性或目标站点实测；上一版 `1.5.0` 见 [history/1.5.0/contract.md](history/1.5.0/contract.md)，`1.4.0`（适用于 Halo 2.26 / 2.27）见 [history/1.4.0/contract.md](history/1.4.0/contract.md)。
 
 ## Baseline
 
 | Field | Value |
 | --- | --- |
 | Plugin ID | `ai-foundation` |
-| Documentation baseline | `1.5.0` |
+| Documentation baseline | `1.6.0` |
 | Baseline Halo requirement | `>=2.28.0` |
-| Evidence | `v1.5.0` / `21979a1fc89124748d93ff8920a2248a4b446934`；2026-12-20 核对 `app/src/main/resources/plugin.yaml`、`v1.4.0...v1.5.0` 差异、`sdk-core`、`@halo-dev/ai-foundation-sdk`、`aiModelSelector` 与 `v1.5.0` 发行说明 |
+| Evidence | `v1.6.0` / `4c772b582d977394d116c3e1a49bb3a679ad84a0`；2026-12-31 核对 `app/src/main/resources/plugin.yaml`、`v1.5.0...v1.6.0` 差异、`ui/packages/sdk/package.json`、`api/` 与 `v1.6.0` 发行说明 |
 | Skill policy | `report-only` |
 
 Canonical runtime plugin ID 为 `ai-foundation`；仓库名 `plugin-ai-foundation` 与应用市场 `app-acslk9nu` 仅作检索别名。
@@ -24,7 +24,7 @@ Canonical runtime plugin ID 为 `ai-foundation`；仓库名 `plugin-ai-foundatio
 
 ## 前端流式协议与 SDK UI (`@halo-dev/ai-foundation-sdk`)
 
-- **包版本独立于插件版本**：在插件 `v1.5.0` 提交点，`ui/packages/sdk/package.json` 的 npm 包 `@halo-dev/ai-foundation-sdk` 版本号仍为 **`1.1.0`**（切勿盲目写 `1.5.0`）。`vue`（`^3.5.x`）为 peer dependency，`zod` 为可选 peer dependency。
+- **包版本独立于插件版本**：在插件 `v1.6.0` 提交点，`ui/packages/sdk/package.json` 的 npm 包 `@halo-dev/ai-foundation-sdk` 版本号仍为 **`1.1.0`**（切勿盲目写 `1.6.0`）。`vue`（`^3.5.x`）为 peer dependency，`zod` 为可选 peer dependency。
 - **非 Vue 主题与 Vue 组件双入口**：
   - **原生 JS / 任意框架主题**：可直接导入框架无关的 `Chat` 控制器、`DefaultChatTransport`（消费 Halo UI Message SSE）、`TextStreamChatTransport`（纯文本流）、`readUIMessageStream`（脱离 Chat 直接聚合流）、`validateUIMessages`／`assertValidUIMessages` 与 `pruneMessages`，包在无全局 `fetch` 或 SSR 阶段可安全导入。
   - **Vue 3 应用／插件 UI**：提供 `useChat`、`useCompletion`、`experimental_useObject` 组合式入口及决策请求客户端。
@@ -34,13 +34,19 @@ Canonical runtime plugin ID 为 `ai-foundation`；仓库名 `plugin-ai-foundatio
 
 - **依赖声明与 Classloader 铁律**：
   - `plugin.yaml` 声明 `spec.pluginDependencies.ai-foundation`（或按可选依赖仅在运行时通过 `ExtensionGetter` 查询）。
-  - Gradle 必须使用 `compileOnly "run.halo.aifoundation:api:<version>"`（`v1.5.0` 标签对应 `1.5.0`），**严禁使用 `implementation` 将 API 打入调用方 JAR**，否则会导致跨插件 Classloader 类型冲突。
+  - Gradle 必须使用 `compileOnly "run.halo.aifoundation:api:<version>"`（`v1.6.0` 标签对应 `1.6.0`），**严禁使用 `implementation` 将 API 打入调用方 JAR**，否则会导致跨插件 Classloader 类型冲突。
 - **模型解析 (`AiModelService`)**：
   - 通过 `extensionGetter.getEnabledExtension(AiModelService.class)` 响应式获取，支持 `languageModel([modelName])`、`embeddingModel([modelName])`、`rerankingModel([modelName])`、`imageGenerationModel([modelName])` 及 `decisionModel([modelName])`。
   - 参数 `modelName` 必须是 Halo 资源 `AiModel.metadata.name`（空值回退对应默认模型槽位），**不是** OpenAI／DeepSeek 等供应方原始模型字符串。
 - **设置表单组件 (`$formkit: aiModelSelector`)**：
   - `modelType` 支持 `language`、`embedding`、`rerank`、`image-generation`、`decision`（带服务商筛选栏）。
   - `requiredFeatures`（如 `vision`、`audio-input`）仅对不满足能力的模型显示警告提示、**不会隐藏或禁止选中**；需要硬性过滤不兼容模型时必须使用 `requiredCapabilities`。
+
+## 1.5.0 → 1.6.0 关键增量
+
+- **新增供应商、模型差异同步与控制台布局（#154, #155, #156, #157）**：新增 **OpenCode Zen** 与 **OpenCode Go** 内置供应商（支持模型发现、对话、嵌入与决策模型）；增强模型发现后同步流程（支持差异分类、保留手动配置、按需批量同步及批量启用／禁用／删除 API）；模型配置页改为整页滚动并固定供应商列表，修复高级设置折叠面板内边距与边框。
+- **浏览器 SDK 与流式／RAG／后端修复（消费 UI Message SSE 的主题与下游插件重点关注）**：修复 `@halo-dev/ai-foundation-sdk`（`1.1.0`）流解析、消息归约与残缺 JSON 解析（#152）；修复公共 RAG 中间件与 UI Message API 的重排截断、请求可变性、取消与告警传播、编解码／校验／归约及工具入参上下文问题（#151）；修复 system 提示词 + 结构化输出多条 system 消息失败（#148）、流式生命周期回调／重复结束块去重／推理空白保留／工具聚合／结构化输出误脱敏／重试与结束原因映射（#149）、Ollama／Anthropic 流式空白与音频 MIME 及 OpenRouter 探测误报（#150）；完善控制台校验并完整统计失败、超时、取消和中止记录（#138），修复测试工作台并发状态串扰与中止监听泄漏（#139），恢复 FreeBSD 内置 SQLite 原生库（#153）。
+- **主题安全边界不变**：仍不提供公开 Finder 或匿名推理端点；下游插件与主题升级后须重点复核流式解析、取消／告警传播与失败／超时降级表现。
 
 ## 1.4.0 → 1.5.0 关键增量
 
@@ -54,8 +60,8 @@ Canonical runtime plugin ID 为 `ai-foundation`；仓库名 `plugin-ai-foundatio
 
 ## 固定来源
 
-- [`v1.5.0` 发行说明](https://github.com/halo-dev/plugin-ai-foundation/releases/tag/v1.5.0)、[`v1.4.0...v1.5.0` 源码对比](https://github.com/halo-dev/plugin-ai-foundation/compare/v1.4.0...v1.5.0)
-- [开发者文档总览（`v1.5.0`）](https://github.com/halo-dev/plugin-ai-foundation/blob/21979a1fc89124748d93ff8920a2248a4b446934/dev/zh-CN/README.md)、[SDK Core 单页指南](https://github.com/halo-dev/plugin-ai-foundation/blob/21979a1fc89124748d93ff8920a2248a4b446934/dev/zh-CN/dev.md)
-- [SDK UI (`@halo-dev/ai-foundation-sdk` `1.1.0`)](https://github.com/halo-dev/plugin-ai-foundation/blob/21979a1fc89124748d93ff8920a2248a4b446934/dev/zh-CN/sdk-ui/README.md)、[`ui/packages/sdk/package.json`](https://github.com/halo-dev/plugin-ai-foundation/blob/21979a1fc89124748d93ff8920a2248a4b446934/ui/packages/sdk/package.json)
-- [FormKit `aiModelSelector`](https://github.com/halo-dev/plugin-ai-foundation/blob/21979a1fc89124748d93ff8920a2248a4b446934/dev/zh-CN/model-selector.md)、[`ui/uno.config.mjs`](https://github.com/halo-dev/plugin-ai-foundation/blob/21979a1fc89124748d93ff8920a2248a4b446934/ui/uno.config.mjs)、[决策模型 `DecisionModel`](https://github.com/halo-dev/plugin-ai-foundation/blob/21979a1fc89124748d93ff8920a2248a4b446934/dev/zh-CN/sdk-core/decision-models.md)
-- [插件清单 `plugin.yaml`](https://github.com/halo-dev/plugin-ai-foundation/blob/21979a1fc89124748d93ff8920a2248a4b446934/app/src/main/resources/plugin.yaml)
+- [`v1.6.0` 发行说明](https://github.com/halo-dev/plugin-ai-foundation/releases/tag/v1.6.0)、[`v1.5.0...v1.6.0` 源码对比](https://github.com/halo-dev/plugin-ai-foundation/compare/v1.5.0...v1.6.0)、[`v1.5.0` 发行说明](https://github.com/halo-dev/plugin-ai-foundation/releases/tag/v1.5.0)、[`v1.4.0...v1.5.0` 源码对比](https://github.com/halo-dev/plugin-ai-foundation/compare/v1.4.0...v1.5.0)
+- [开发者文档总览（`v1.6.0`）](https://github.com/halo-dev/plugin-ai-foundation/blob/4c772b582d977394d116c3e1a49bb3a679ad84a0/dev/zh-CN/README.md)、[SDK Core 单页指南](https://github.com/halo-dev/plugin-ai-foundation/blob/4c772b582d977394d116c3e1a49bb3a679ad84a0/dev/zh-CN/dev.md)、[模型目录文档](https://github.com/halo-dev/plugin-ai-foundation/blob/4c772b582d977394d116c3e1a49bb3a679ad84a0/dev/zh-CN/model-catalog.md)
+- [SDK UI (`@halo-dev/ai-foundation-sdk` `1.1.0`)](https://github.com/halo-dev/plugin-ai-foundation/blob/4c772b582d977394d116c3e1a49bb3a679ad84a0/dev/zh-CN/sdk-ui/README.md)、[`ui/packages/sdk/package.json`](https://github.com/halo-dev/plugin-ai-foundation/blob/4c772b582d977394d116c3e1a49bb3a679ad84a0/ui/packages/sdk/package.json)
+- [FormKit `aiModelSelector`](https://github.com/halo-dev/plugin-ai-foundation/blob/4c772b582d977394d116c3e1a49bb3a679ad84a0/dev/zh-CN/model-selector.md)、[`ui/uno.config.mjs`](https://github.com/halo-dev/plugin-ai-foundation/blob/4c772b582d977394d116c3e1a49bb3a679ad84a0/ui/uno.config.mjs)、[决策模型 `DecisionModel`](https://github.com/halo-dev/plugin-ai-foundation/blob/4c772b582d977394d116c3e1a49bb3a679ad84a0/dev/zh-CN/sdk-core/decision-models.md)
+- [插件清单 `plugin.yaml`](https://github.com/halo-dev/plugin-ai-foundation/blob/4c772b582d977394d116c3e1a49bb3a679ad84a0/app/src/main/resources/plugin.yaml)
