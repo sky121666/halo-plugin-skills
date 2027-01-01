@@ -19,7 +19,7 @@
 | `PluginFeed` | [halo-plugin-feed](../../halo-plugin-feed/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-feed/blob/24131f1bc7d1c6bffcdf2a192127af886d0ac0bb/README.md) |
 | `plugin-friends` | [halo-plugin-friends](../../halo-plugin-friends/SOURCE.md) | [主文档](https://github.com/chengzhongxue/plugin-friends/blob/edb65d56dfa07d0cfe7fa7e670e3c172bcf9e4ea/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
 | `PluginHighlightJS` | [halo-plugin-highlightjs](../../halo-plugin-highlightjs/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-highlightjs/blob/ccfa480d6da12b36736f349d16f278488bfe47f8/README.md) |
-| `plugin-katex` | [halo-plugin-katex](../../halo-plugin-katex/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-katex/blob/aae823a1229a6183ca336a57382e9b72ea539467/README.md) |
+| `plugin-katex` | [halo-plugin-katex](../../halo-plugin-katex/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-katex/blob/82a76a654c72b95ce16b341050760dd281839daf/README.md) |
 | `plugin-ldap-login` | [halo-plugin-ldap-login](../../halo-plugin-ldap-login/SOURCE.md) | [主文档](https://www.halo.run/store/apps/app-vrSqF) · [1.3.0 发行说明](https://www.halo.run/store/apps/app-vrSqF/releases/app-release-wf3uzfck) |
 | `PluginLightGallery` | [halo-plugin-lightgallery](../../halo-plugin-lightgallery/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-lightgallery/blob/d0fb02e0b78124bf3ddacf2f5958f34b3966c879/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
 | `link-submit` | [halo-plugin-link-submit](../../halo-plugin-link-submit/SOURCE.md) | [主文档](https://github.com/chengzhongxue/link-submit/blob/3a630b91323dbe0a4d3cd96802f6705c178df232/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
@@ -36,7 +36,7 @@
 | `restricted-reading` | [halo-plugin-restricted-reading](../../halo-plugin-restricted-reading/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-restricted-reading) · [1.10.0 发行说明](https://www.halo.run/store/apps/app-TzRqd/releases/app-release-wwcpx9aj) |
 | `schedule-calendar` | [halo-plugin-schedule-calendar](../../halo-plugin-schedule-calendar/SOURCE.md) | [主文档](https://github.com/hyrchen/halo-plugin-schedule-calendar/blob/b0c16eea53fd852cc1da20a11ae17b9775491f74/README.md) |
 | `PluginSearchWidget` | [halo-plugin-search-widget](../../halo-plugin-search-widget/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-search-widget/blob/064ffbd7f0bdb6142c7e8cb66b6fd5e2e9749fe2/README.md#%E4%B8%BB%E9%A2%98%E9%80%82%E9%85%8D) |
-| `seo-tools` | [halo-plugin-seo-tools](../../halo-plugin-seo-tools/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-seo-tools) · [1.12.0 发行说明](https://www.halo.run/store/apps/app-FNGbT/releases/app-release-63iqzv7w) |
+| `seo-tools` | [halo-plugin-seo-tools](../../halo-plugin-seo-tools/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-seo-tools) · [1.12.1 发行说明](https://www.halo.run/store/apps/app-FNGbT/releases/app-release-zrh0oir9) |
 | `shiki` | [halo-plugin-shiki](../../halo-plugin-shiki/SOURCE.md) | [主文档](https://github.com/halo-sigs/plugin-shiki/blob/e55db72bf60c97338c97704dcf704cb4200f116f/README.md) |
 | `PluginSitemap` | [halo-plugin-sitemap](../../halo-plugin-sitemap/SOURCE.md) | [主文档](https://github.com/halo-dev/plugin-sitemap/blob/3b39856ecb44c152c1f91574532ae5167b2f5d80/docs/developer.md) |
 | `plugin-social-login` | [halo-plugin-social-login](../../halo-plugin-social-login/SOURCE.md) | [主文档](https://www.halo.run/docs/plugin-social-login) · [1.7.0 发行说明](https://www.halo.run/store/apps/app-IXZkJ/releases/app-release-dbseugob) |

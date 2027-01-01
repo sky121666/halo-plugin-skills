@@ -315,5 +315,17 @@
     "checks": [
       {"interfaces":["route","finder","availability-guard","js-api","css-vars","color-scheme","script-injection","rest-api"],"verify":"1.0.13 仅修复稳定性缺陷与死代码（含歌单卡片空标题 NPE、跨号缓存/配置同步隔离、小播放器监听器生命周期），界面、样式与对外接口契约零变化，确认 1.0.12 既有适配无回归即可。"}
     ]
+  },
+  "plugin-katex@3.1.0..3.1.1": {
+    "mode": "targeted",
+    "checks": [
+      {"interfaces":["dom-selector","script-injection"],"verify":"3.1.1 仅修复 settings.yaml 中 inline_selector 默认值尾部多余双引号（#46），Halo ≥2.28.0、默认编辑器预渲染 MathML 内联样式与 <script data-pjax> 注入范围不变；升级自 <=3.1.0 且保存过设置的站点核查 ConfigMap 未残留尾引号并留意 README 与源码默认选择器差异。"}
+    ]
+  },
+  "seo-tools@1.12.0..1.12.1": {
+    "mode": "review",
+    "checks": [
+      {"interfaces":["availability-guard","script-injection"],"verify":"1.12.1 维持 Halo ≥2.28.0，官方发行说明仅记录控制台页面布局边距对齐与修复 FreeBSD 下 SQLite 原生库缺失；因闭源无公开源码差异，升级仍须人工复核服务端 <head> 元数据输出无重复、局部导航与忽略大小写重定向同步及微信/QQ 分享预览。"}
+    ]
   }
 }

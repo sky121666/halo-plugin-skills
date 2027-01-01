@@ -119,7 +119,7 @@ halo-plugin-skills/
 | `PluginFeed` | `skills/halo-plugin-feed` | `1.5.0` | `>=2.21.0` | `route, rss-feed, rest-api, plugin-sdk` |
 | `plugin-friends` | `skills/halo-plugin-friends` | `1.4.6` | `>=2.22.0` | `route, template, finder, rest-api, rss-feed` |
 | `PluginHighlightJS` | `skills/halo-plugin-highlightjs` | `1.4.0` | `>=2.27.0` | `code-dom, script-injection, color-scheme` |
-| `plugin-katex` | `skills/halo-plugin-katex` | `3.1.0` | `>=2.28.0` | `dom-selector, script-injection` |
+| `plugin-katex` | `skills/halo-plugin-katex` | `3.1.1` | `>=2.28.0` | `dom-selector, script-injection` |
 | `plugin-ldap-login` | `skills/halo-plugin-ldap-login` | `1.3.0` | `>=2.21.0` | `auth-flow` |
 | `PluginLightGallery` | `skills/halo-plugin-lightgallery` | `1.2.1` | `>=2.10.0` | `dom-selector, script-injection` |
 | `link-submit` | `skills/halo-plugin-link-submit` | `1.0.7` | `>=2.22.1` | `availability-guard, js-api, css-vars, rest-api` |
@@ -136,7 +136,7 @@ halo-plugin-skills/
 | `restricted-reading` | `skills/halo-plugin-restricted-reading` | `1.10.0` | `>=2.28.0` | `script-injection, permission` |
 | `schedule-calendar` | `skills/halo-plugin-schedule-calendar` | `3.6.0` | `>=2.28.1` | `route, template, finder, availability-guard, rest-api` |
 | `PluginSearchWidget` | `skills/halo-plugin-search-widget` | `1.8.0` | `>=2.26.0` | `availability-guard, js-api, css-vars, color-scheme` |
-| `seo-tools` | `skills/halo-plugin-seo-tools` | `1.12.0` | `>=2.28.0` | `availability-guard, script-injection` |
+| `seo-tools` | `skills/halo-plugin-seo-tools` | `1.12.1` | `>=2.28.0` | `availability-guard, script-injection` |
 | `shiki` | `skills/halo-plugin-shiki` | `1.5.2` | `>=2.26.0` | `code-dom, script-injection, color-scheme` |
 | `PluginSitemap` | `skills/halo-plugin-sitemap` | `1.5.0` | `>=2.28.0` | `route, plugin-sdk` |
 | `plugin-social-login` | `skills/halo-plugin-social-login` | `1.7.0` | `>=2.23.0` | `login-template, auth-flow` |
