@@ -3,6 +3,7 @@
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -70,6 +71,13 @@ def _is_repo_layout(root: Path) -> bool:
 
 
 FIELD_LINE_RE = re.compile(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', re.M)
+SEMVER_EXACT_RE = re.compile(r'\d+\.\d+\.\d+')
+SHA40_RE = re.compile(r'[0-9a-f]{40}')
+SURFACE_TOKEN_RE = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+INDEX_ENTRY_RE = re.compile(r'\| `([^`]+)` \| \[(halo-plugin-[^\]]+)\]\(\.\./\.\./[^)]+/SOURCE\.md\)')
+REVISION_RE = re.compile(r'(\d{4}-\d\d-\d\d)\.([1-9]\d*)')
+SAFE_DIFF_BASE_RE = re.compile(r'[a-zA-Z0-9_][a-zA-Z0-9_./@~^-]*')
+HIST_DIFF_PATH_RE = re.compile(r'skills/(?:halo-plugin-[\w-]+|halo-core-adaptation-contract)/(SOURCE|references/contract)\.md')
 
 
 def fields(path, errors):
@@ -86,20 +94,20 @@ def fields(path, errors):
     return values
 
 
-def local_ref(base, value, errors):
+def local_ref(base, value, errors, base_resolved=None):
     raw = str(value or '').strip()
-    if not raw or Path(raw).is_absolute():
+    if not raw or os.path.isabs(raw):
         errors.append(f'{base}: reference escapes skill: {value}')
         return None
-    base_resolved = base.resolve()
-    target = (base / raw).resolve()
-    if not target.is_relative_to(base_resolved):
+    b_res = base_resolved if base_resolved is not None else os.path.realpath(base)
+    target = os.path.realpath(os.path.join(b_res, raw))
+    if target != b_res and not target.startswith(b_res + os.sep):
         errors.append(f'{base}: reference escapes skill: {value}')
         return None
-    if not target.is_file():
+    if not os.path.isfile(target):
         errors.append(f'{base}: missing reference: {value}')
         return None
-    return target
+    return Path(target)
 
 
 README_ROW_RE = re.compile(
@@ -285,7 +293,7 @@ def check_readme_table(root, records, errors):
 
 
 def revision_number(value):
-    match = re.fullmatch(r'(\d{4}-\d\d-\d\d)\.([1-9]\d*)', value)
+    match = REVISION_RE.fullmatch(value)
     if match:
         try:
             return dt.date.fromisoformat(match[1]), int(match[2])
@@ -294,35 +302,52 @@ def revision_number(value):
     return None
 
 
+def _git_batch_blobs(repo_dir, specs):
+    if not specs:
+        return {}
+    raw = subprocess.run(['git', 'cat-file', '--batch'], input=('\n'.join(specs) + '\n').encode('utf-8'),
+                         cwd=repo_dir, capture_output=True, check=True, timeout=15).stdout
+    out, pos = {}, 0
+    for spec in specs:
+        nl = raw.find(b'\n', pos)
+        if nl == -1:
+            break
+        hdr = raw[pos:nl].decode('utf-8', errors='replace')
+        pos = nl + 1
+        if hdr.endswith(' missing'):
+            out[spec] = None
+            continue
+        _, obj_type, size_s = hdr.rsplit(' ', 2)
+        size = int(size_s)
+        out[spec] = raw[pos:pos + size].decode('utf-8') if obj_type == 'blob' else None
+        pos += size + 1
+    return out
+
+
 def revision_errors(root, base):
     """Compare tracked baselines with the working tree, including staged and unstaged edits."""
-    if not re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_./@~^-]*', base):
+    if not SAFE_DIFF_BASE_RE.fullmatch(base):
         return ['invalid revision diff base']
-
-    def git(*args):
-        return subprocess.check_output(['git', *args], cwd=root.parent, text=True,
-                                       stderr=subprocess.PIPE, timeout=15)
-
+    git = lambda *a: subprocess.check_output(['git', *a], cwd=root.parent, text=True, stderr=subprocess.PIPE, timeout=15)
     errors = []
     try:
         ref = git('rev-parse', '--verify', base + '^{commit}').strip()
-        paths = git('diff', '--name-only', '--no-renames', ref, '--', 'skills/').splitlines()
-        changes = {path.split('/')[1] for path in paths
-                   if re.fullmatch(r'skills/(?:halo-plugin-[\w-]+|halo-core-adaptation-contract)/(SOURCE|references/contract)\.md', path)}
-        for skill in sorted(changes - NON_PLUGIN_SKILLS):
-            src = root / skill / 'SOURCE.md'
-            rel = f'skills/{skill}/SOURCE.md'
-            if not src.is_file() or not git('ls-tree', ref, '--', rel):
+        paths = set(git('diff', '--name-only', '--no-renames', ref, '--', 'skills/').splitlines())
+        changes = sorted({p.split('/')[1] for p in paths if HIST_DIFF_PATH_RE.fullmatch(p)} - NON_PLUGIN_SKILLS)
+        specs = [f'{ref}:skills/{s}/{sub}' for s in changes if (root / s / 'SOURCE.md').is_file()
+                 for sub in ('SOURCE.md', 'references/contract.md') if sub == 'SOURCE.md' or f'skills/{s}/{sub}' in paths]
+        blobs = _git_batch_blobs(root.parent, specs)
+        for skill in changes:
+            old_src = blobs.get(f'{ref}:skills/{skill}/SOURCE.md')
+            if old_src is None:
                 continue
-            old = dict(FIELD_LINE_RE.findall(git('show', f'{ref}:{rel}')))
-            now = fields(src, errors)
+            old, now = dict(FIELD_LINE_RE.findall(old_src)), fields(root / skill / 'SOURCE.md', errors)
             if old.get('version') != now.get('version'):
                 continue
-            previous = revision_number(old.get('knowledgeRevision', ''))
-            current = revision_number(now.get('knowledgeRevision', ''))
+            previous, current = revision_number(old.get('knowledgeRevision', '')), revision_number(now.get('knowledgeRevision', ''))
             contract = f'skills/{skill}/references/contract.md'
-            changed = (contract in paths and
-                       git('show', f'{ref}:{contract}') != (root.parent / contract).read_text(encoding='utf-8'))
+            old_c = blobs.get(f'{ref}:{contract}')
+            changed = old_c is not None and old_c != (root.parent / contract).read_text(encoding='utf-8')
             if not previous or not current or current < previous or (changed and current == previous):
                 errors.append(f'{skill}: knowledgeRevision must increase for same-version contract edits '
                               f'and must never regress (base {old.get("knowledgeRevision")})')
@@ -331,32 +356,33 @@ def revision_errors(root, base):
     return errors
 
 
-def _check_dates(name, d, errors, stale_notices):
+def _check_dates(name, d, errors, stale_notices, today=None):
+    ref_day = today or dt.datetime.now(dt.timezone.utc).date()
     for key in ('lastChecked', 'contentReviewedAt'):
         try:
-            age = (dt.datetime.now(dt.timezone.utc).date() - dt.date.fromisoformat(d.get(key, ''))).days
+            age = (ref_day - dt.date.fromisoformat(d.get(key, ''))).days
             if age > 14:
                 stale_notices.append(f'{name}: {key} is {age} days old; not proof of version drift')
         except ValueError:
             errors.append(f'{name}: invalid {key}')
 
 
-def _collect_history_targets(base, d, errors):
+def _collect_history_targets(base, d, errors, base_resolved=None):
     targets = []
     if d.get('historyReference') and d['historyReference'] != 'none':
-        href_main = local_ref(base, d['historyReference'], errors)
+        href_main = local_ref(base, d['historyReference'], errors, base_resolved)
         if href_main is not None:
             targets.append(href_main)
     hist_root = base / 'references/history'
     if hist_root.is_dir():
         for hdir in sorted(p for p in hist_root.iterdir() if p.is_dir()):
-            href = local_ref(base, f'references/history/{hdir.name}/contract.md', errors)
+            href = local_ref(base, f'references/history/{hdir.name}/contract.md', errors, base_resolved)
             if href is not None and href not in targets:
                 targets.append(href)
     return targets
 
 
-def check_core_contract(root, errors, warnings, stale_notices):
+def check_core_contract(root, errors, warnings, stale_notices, today=None):
     """Validate skills/halo-core-adaptation-contract when present or in repository layout."""
     base = root / CORE_SKILL
     if not base.is_dir():
@@ -365,6 +391,7 @@ def check_core_contract(root, errors, warnings, stale_notices):
         return None
     if not (base / 'SKILL.md').is_file():
         errors.append(f'{CORE_SKILL}: missing SKILL.md')
+    base_res = os.path.realpath(base)
     d = fields(base / 'SOURCE.md', errors)
     required = ['product', 'edition', 'version', 'latestVersion', 'sourceKind', 'lifecycle',
                 'policy', 'auditScope', 'upstream', 'documentation', 'requirementsEvidence',
@@ -376,11 +403,11 @@ def check_core_contract(root, errors, warnings, stale_notices):
     if d.get('policy') != 'report-only' or d.get('auditScope') != 'halo-core' or d.get('lifecycle') != 'active':
         errors.append(f'{CORE_SKILL}: unexpected source maintenance policy/scope/lifecycle')
     for key in ['version', 'latestVersion']:
-        if not re.fullmatch(r'\d+\.\d+\.\d+', d.get(key, '')):
+        if not SEMVER_EXACT_RE.fullmatch(d.get(key, '')):
             errors.append(f'{CORE_SKILL}: {key} is not an exact stable release')
     if d.get('version') != d.get('latestVersion'):
         warnings.append(f'{CORE_SKILL}: core baseline differs from observed latest; inspect release evidence')
-    _check_dates(CORE_SKILL, d, errors, stale_notices)
+    _check_dates(CORE_SKILL, d, errors, stale_notices, today)
     if not revision_number(d.get('knowledgeRevision', '')):
         errors.append(f'{CORE_SKILL}: invalid knowledgeRevision')
     for key in ['upstream', 'documentation', 'requirementsEvidence']:
@@ -392,14 +419,14 @@ def check_core_contract(root, errors, warnings, stale_notices):
     if d.get('sourceKind') == 'github':
         if not GITHUB_UPSTREAM_REPO_RE.fullmatch(d.get('upstream', '').strip()):
             errors.append(f'{CORE_SKILL}: github sourceKind requires `https://github.com/<owner>/<repo>` upstream')
-        if not re.fullmatch(r'[0-9a-f]{40}', d.get('sourceCommit', '')):
+        if not SHA40_RE.fullmatch(d.get('sourceCommit', '')):
             errors.append(f'{CORE_SKILL}: invalid sourceCommit')
         if d.get('sourceRef', '').removeprefix('v') != d.get('version'):
             errors.append(f'{CORE_SKILL}: sourceRef differs from baseline')
     for opt_ref in ['officialToolsGuide', 'sourceDeltaReference']:
         if d.get(opt_ref):
-            local_ref(base, d[opt_ref], errors)
-    contract_path = local_ref(base, d.get('contractReference', 'references/contract.md'), errors)
+            local_ref(base, d[opt_ref], errors, base_res)
+    contract_path = local_ref(base, d.get('contractReference', 'references/contract.md'), errors, base_res)
     if contract_path is not None:
         try:
             c = contract_path.read_text(encoding='utf-8')
@@ -410,8 +437,8 @@ def check_core_contract(root, errors, warnings, stale_notices):
             errors.append(f'{CORE_SKILL}: contract baseline differs from SOURCE.md')
         if 'TODO:' in c:
             errors.append(f'{CORE_SKILL}: contract contains unfinished TODO placeholder')
-    for history in _collect_history_targets(base, d, errors):
-        h_src = local_ref(base, history.parent.relative_to(base.resolve()) / 'SOURCE.md', errors)
+    for history in _collect_history_targets(base, d, errors, base_res):
+        h_src = local_ref(base, os.path.relpath(history.parent / 'SOURCE.md', base_res), errors, base_res)
         if h_src is None:
             continue
         h = fields(h_src, errors)
@@ -434,13 +461,14 @@ def check_core_contract(root, errors, warnings, stale_notices):
 
 def inspect(root, diff_base=''):
     errors, warnings, stale_notices, records = [], [], [], []
+    today = dt.datetime.now(dt.timezone.utc).date()
     router = root / 'halo-plugin-adaptation-contract'
     index_path = router / 'references/plugin-skill-index.md'
     try:
         index = index_path.read_text(encoding='utf-8')
     except (OSError, UnicodeError) as exc:
         return {'status': 'blocked', 'errors': [str(exc)], 'warnings': [], 'staleNotices': [], 'records': []}
-    indexed = re.findall(r'\| `([^`]+)` \| \[(halo-plugin-[^\]]+)\]\(\.\./\.\./[^)]+/SOURCE\.md\)', index)
+    indexed = INDEX_ENTRY_RE.findall(index)
     names = [name for _, name in indexed]
     if len(set(names)) != len(names):
         errors.append('index: duplicate skill entry')
@@ -461,6 +489,7 @@ def inspect(root, diff_base=''):
     aliases = {}
     for pid, name in indexed:
         base = root / name
+        base_res = os.path.realpath(base)
         d = fields(base / 'SOURCE.md', errors)
         for key in required:
             if not d.get(key):
@@ -474,11 +503,11 @@ def inspect(root, diff_base=''):
         if d.get('applicability') != 'exact-baseline-only':
             errors.append(f'{name}: applicability needs explicit schema/reviewer support')
         for key in ['version', 'latestVersion']:
-            if not re.fullmatch(r'\d+\.\d+\.\d+', d.get(key, '')):
+            if not SEMVER_EXACT_RE.fullmatch(d.get(key, '')):
                 errors.append(f'{name}: {key} is not an exact stable release')
         if d.get('version') != d.get('latestVersion'):
             warnings.append(f'{name}: explanation baseline differs from observed latest; inspect target-specific evidence')
-        _check_dates(name, d, errors, stale_notices)
+        _check_dates(name, d, errors, stale_notices, today)
         if not revision_number(d.get('knowledgeRevision', '')):
             errors.append(f'{name}: invalid knowledgeRevision')
         for key in ['documentation', 'requirementsEvidence', 'pluginIdEvidence', 'upstream']:
@@ -487,7 +516,7 @@ def inspect(root, diff_base=''):
         if d.get('sourceKind') == 'github':
             if not GITHUB_UPSTREAM_REPO_RE.fullmatch(d.get('upstream', '').strip()):
                 errors.append(f'{name}: github sourceKind requires `https://github.com/<owner>/<repo>` upstream')
-            if not re.fullmatch(r'[0-9a-f]{40}', d.get('sourceCommit', '')):
+            if not SHA40_RE.fullmatch(d.get('sourceCommit', '')):
                 errors.append(f'{name}: invalid sourceCommit')
             if d.get('sourceRef', '').removeprefix('v') != d.get('version'):
                 errors.append(f'{name}: sourceRef differs from baseline')
@@ -496,11 +525,11 @@ def inspect(root, diff_base=''):
                 errors.append(f'{name}: alias {alias} conflicts with {aliases[alias]}')
             aliases[alias] = name
         raw_surfaces = [x.strip() for x in d.get('surfaces', '').split(',') if x.strip()]
-        if not raw_surfaces or any(not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', s) for s in raw_surfaces):
+        if not raw_surfaces or any(not SURFACE_TOKEN_RE.fullmatch(s) for s in raw_surfaces):
             errors.append(f'{name}: invalid surfaces list')
         elif len(set(raw_surfaces)) != len(raw_surfaces):
             errors.append(f'{name}: duplicate token in surfaces')
-        contract_path = local_ref(base, d.get('contractReference', 'references/contract.md'), errors)
+        contract_path = local_ref(base, d.get('contractReference', 'references/contract.md'), errors, base_res)
         if contract_path is not None:
             try:
                 c = contract_path.read_text(encoding='utf-8')
@@ -518,8 +547,8 @@ def inspect(root, diff_base=''):
                 uncovered = [s for s in raw_surfaces if not _contract_covers_surface(s, stripped_c)]
                 if uncovered:
                     errors.append(f'{name}: contract does not cover declared surface(s): {", ".join(uncovered)}')
-        for history in _collect_history_targets(base, d, errors):
-            h_src = local_ref(base, history.parent.relative_to(base.resolve()) / 'SOURCE.md', errors)
+        for history in _collect_history_targets(base, d, errors, base_res):
+            h_src = local_ref(base, os.path.relpath(history.parent / 'SOURCE.md', base_res), errors, base_res)
             if h_src is None:
                 continue
             h = fields(h_src, errors)
@@ -538,7 +567,7 @@ def inspect(root, diff_base=''):
                         'observedLatest': d.get('latestVersion'), 'checkedAt': d.get('lastChecked'),
                         'knowledgeRevision': d.get('knowledgeRevision'), 'requiresHalo': d.get('requiresHalo'),
                         'surfaces': raw_surfaces})
-    core_record = check_core_contract(root, errors, warnings, stale_notices)
+    core_record = check_core_contract(root, errors, warnings, stale_notices, today)
     check_readme_table(root, records, errors)
     if diff_base:
         errors.extend(revision_errors(root.resolve(), diff_base))

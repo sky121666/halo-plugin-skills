@@ -82,21 +82,58 @@ def inspect_package_versions(repo_root: Path) -> dict:
     }
 
 
-def _git_show_text(repo_root: Path, ref: str, rel_path: str):
+def _git_read_blobs(repo_root: Path, specs: list[str]) -> dict[str, str | None]:
+    """Read multiple `<ref>:<path>` blobs in a single `git cat-file --batch` subprocess."""
+    if not specs:
+        return {}
+    unique_specs = list(dict.fromkeys(specs))
+    req = ('\n'.join(unique_specs) + '\n').encode('utf-8')
     proc = subprocess.run(
-        ['git', 'show', f'{ref}:{rel_path}'],
+        ['git', 'cat-file', '--batch'],
+        input=req,
         cwd=repo_root,
-        text=True,
         capture_output=True,
         check=False,
         timeout=15,
     )
-    return proc.stdout if proc.returncode == 0 else None
+    if proc.returncode != 0:
+        return {spec: None for spec in unique_specs}
+    raw = proc.stdout
+    out: dict[str, str | None] = {}
+    pos, total = 0, len(raw)
+    for spec in unique_specs:
+        if pos >= total:
+            out[spec] = None
+            continue
+        nl = raw.find(b'\n', pos)
+        if nl == -1:
+            out[spec] = None
+            break
+        header = raw[pos:nl].decode('utf-8', errors='replace')
+        pos = nl + 1
+        if header.endswith(' missing'):
+            out[spec] = None
+            continue
+        parts = header.rsplit(' ', 2)
+        if len(parts) != 3 or not parts[2].isdigit():
+            out[spec] = None
+            break
+        obj_type, size = parts[1], int(parts[2])
+        blob = raw[pos:pos + size]
+        pos += size + 1  # skip trailing LF emitted by git cat-file --batch
+        out[spec] = blob.decode('utf-8', errors='replace') if obj_type == 'blob' else None
+    return out
 
 
-def _inspect_package_version_at_ref(repo_root: Path, ref: str):
+def _git_show_text(repo_root: Path, ref: str, rel_path: str):
+    return _git_read_blobs(repo_root, [f'{ref}:{rel_path}']).get(f'{ref}:{rel_path}')
+
+
+def _inspect_package_version_at_ref(repo_root: Path, ref: str, *, preloaded_blobs: dict | None = None):
     """Read and validate synchronized X.Y.Z version across plugin and marketplace manifests at a Git ref."""
-    slots, errors = _collect_manifest_slots(lambda rel: _git_show_text(repo_root, ref, rel), at_ref=ref)
+    rels = (*PLUGIN_MANIFEST_PATHS, MARKETPLACE_PATH)
+    blobs = preloaded_blobs if preloaded_blobs is not None else _git_read_blobs(repo_root, [f'{ref}:{rel}' for rel in rels])
+    slots, errors = _collect_manifest_slots(lambda rel: blobs.get(f'{ref}:{rel}'), at_ref=ref)
     if not slots and not errors:
         return None, []
     unique = {v for v in slots.values() if isinstance(v, str)}

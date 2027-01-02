@@ -31,16 +31,15 @@ TOOL_SKILLS = R.TOOL_SKILLS
 
 
 def _scan_unicode(rel: str, text: str, errors: list):
-    for idx, ch in enumerate(text):
-        cp = ord(ch)
-        if cp in R.FORBIDDEN_CODEPOINTS or (0xE0000 <= cp <= 0xE007F) or (0xE0100 <= cp <= 0xE01EF):
-            line_no = text.count('\n', 0, idx) + 1
-            errors.append(f'{rel}:{line_no}: forbidden invisible/BiDi Unicode character U+{cp:04X}')
-            return
-        if (cp < 0x20 and ch not in ('\t', '\n', '\r')) or cp == 0x7F:
-            line_no = text.count('\n', 0, idx) + 1
-            errors.append(f'{rel}:{line_no}: forbidden control character U+{cp:04X}')
-            return
+    m = R.FORBIDDEN_UNICODE_RE.search(text)
+    if not m:
+        return
+    cp = ord(m.group(0))
+    line_no = text.count('\n', 0, m.start()) + 1
+    if cp < 0x20 or cp == 0x7F:
+        errors.append(f'{rel}:{line_no}: forbidden control character U+{cp:04X}')
+    else:
+        errors.append(f'{rel}:{line_no}: forbidden invisible/BiDi Unicode character U+{cp:04X}')
 
 
 def _resolve_module_prefix(parts: list, mod_aliases: dict) -> str:
@@ -103,15 +102,32 @@ def _check_python_ast(rel: str, text: str, errors: list, warnings: list):
         errors.append(f'{rel}:{exc.lineno}: Python syntax error: {exc.msg}')
         return
 
-    line_count = len(text.splitlines())
+    line_count = text.count('\n') + (1 if text and not text.endswith('\n') else 0)
     if not is_test and line_count > R.MAX_MODULE_LINES_WARN:
         warnings.append(f'{rel}: {line_count} lines exceeds maintainability target ({R.MAX_MODULE_LINES_WARN}); consider splitting')
 
     mod_aliases = {}     # alias -> dotted module name
     symbol_aliases = {}  # alias -> (module_name, attr_name)
+    calls = []
+    check_curl_consts = not is_test and rel not in {'scripts/security-and-quality-audit.py', 'scripts/_audit_rules.py'}
+    unsafe_curl = R.UNSAFE_CURL_FLAGS
+    ast_type = ast.AST
+    list_type = list
+    import_t = ast.Import
+    import_from_t = ast.ImportFrom
+    call_t = ast.Call
+    const_t = ast.Constant
+    str_t = str
 
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
+    int_t = int
+    # Single iterative stack traversal over node.__dict__ (replaces 3x ast.walk + deque + iter_fields overhead)
+    stack = [tree]
+    while stack:
+        node = stack.pop()
+        ntype = type(node)
+        if ntype is call_t:
+            calls.append(node)
+        elif ntype is import_t:
             for alias in node.names:
                 if alias.asname:
                     mod_aliases[alias.asname] = alias.name
@@ -120,12 +136,26 @@ def _check_python_ast(rel: str, text: str, errors: list, warnings: list):
                     if '.' in alias.name:
                         top = alias.name.split('.', 1)[0]
                         mod_aliases.setdefault(top, top)
-        elif isinstance(node, ast.ImportFrom) and node.module:
+        elif ntype is import_from_t and node.module:
+            mod = node.module
             for alias in node.names:
                 bound = alias.asname or alias.name
-                symbol_aliases[bound] = (node.module, alias.name)
-                # Also map submodule imports like `from urllib import request as r` -> `urllib.request`
-                mod_aliases[bound] = f'{node.module}.{alias.name}'
+                symbol_aliases[bound] = (mod, alias.name)
+                mod_aliases[bound] = f'{mod}.{alias.name}'
+        elif check_curl_consts and ntype is const_t:
+            val = node.value
+            if type(val) is str_t and val in unsafe_curl:
+                errors.append(f'{rel}:{getattr(node, "lineno", 1)}: disallowed curl flag literal `{val}`')
+        for val in node.__dict__.values():
+            vt = type(val)
+            if vt is int_t or vt is str_t or val is None:
+                continue
+            if vt is list_type:
+                for item in reversed(val):
+                    if isinstance(item, ast_type):
+                        stack.append(item)
+            elif isinstance(val, ast_type):
+                stack.append(val)
 
     def _resolve_dotted(expr):
         parts = []
@@ -148,9 +178,7 @@ def _check_python_ast(rel: str, text: str, errors: list, warnings: list):
         if not (has_safe_kw or has_safe_pos):
             errors.append(f'{rel}:{lineno_val}: `yaml.load()` requires SafeLoader')
 
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
+    for node in calls:
         lineno = getattr(node, 'lineno', 1)
         func = node.func
 
@@ -192,11 +220,6 @@ def _check_python_ast(rel: str, text: str, errors: list, warnings: list):
             if kw.arg == 'verify' and isinstance(kw.value, ast.Constant) and kw.value.value is False:
                 errors.append(f'{rel}:{lineno}: TLS verification disabled (`verify=False`)')
 
-    if not is_test and rel not in {'scripts/security-and-quality-audit.py', 'scripts/_audit_rules.py'}:
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in R.UNSAFE_CURL_FLAGS:
-                errors.append(f'{rel}:{getattr(node, "lineno", 1)}: disallowed curl flag literal `{node.value}`')
-
 
 _extract_workflow_events = R.extract_workflow_events
 _has_policy_allow_implicit_false = R.has_policy_allow_implicit_false
@@ -207,7 +230,7 @@ def _check_workflow_yaml(rel: str, text: str, errors: list):
     lines = text.splitlines()
     if 'pull_request_target' in _extract_workflow_events(lines):
         errors.append(f'{rel}: `pull_request_target` trigger is disallowed (privilege escalation risk)')
-    if re.search(r'^\s*permissions\s*:\s*["\']?write-all["\']?\b', text, re.M):
+    if R.PERMISSIONS_WRITE_ALL_RE.search(text):
         errors.append(f'{rel}: `permissions: write-all` is disallowed')
 
     in_run_block = False
@@ -224,7 +247,7 @@ def _check_workflow_yaml(rel: str, text: str, errors: list):
                 if R.UNTRUSTED_GHA_EXPR_RE.search(line):
                     errors.append(f'{rel}:{idx}: untrusted GitHub event expression interpolated directly inside `run:` (pass via `env:`)')
                 continue
-        m_run = re.match(r'^(\s*(?:-\s+)?)run\s*:\s*(.*)$', line)
+        m_run = R.RUN_KEY_RE.match(line)
         if m_run:
             rest = m_run.group(2).strip()
             if R.UNTRUSTED_GHA_EXPR_RE.search(rest):
@@ -237,18 +260,21 @@ def _check_workflow_yaml(rel: str, text: str, errors: list):
 
 
 def _check_markdown_and_yaml(rel: str, text: str, errors: list):
-    for label, pat in R.PROMPT_INJECTION_PATTERNS:
-        m = pat.search(text)
-        if m:
-            line_no = text.count('\n', 0, m.start()) + 1
-            errors.append(f'{rel}:{line_no}: suspicious prompt-injection / sensitive-path pattern ({label})')
-    for label, pat in R.DANGEROUS_SHELL_PATTERNS:
-        m = pat.search(text)
-        if m:
-            line_no = text.count('\n', 0, m.start()) + 1
-            errors.append(f'{rel}:{line_no}: dangerous shell execution pattern ({label})')
+    low = text.lower()
+    for (label, pat), needles in R.PROMPT_INJECTION_CHECKS:
+        if any(n in low for n in needles):
+            m = pat.search(text)
+            if m:
+                line_no = text.count('\n', 0, m.start()) + 1
+                errors.append(f'{rel}:{line_no}: suspicious prompt-injection / sensitive-path pattern ({label})')
+    for (label, pat), needles in R.DANGEROUS_SHELL_CHECKS:
+        if any(n in low for n in needles):
+            m = pat.search(text)
+            if m:
+                line_no = text.count('\n', 0, m.start()) + 1
+                errors.append(f'{rel}:{line_no}: dangerous shell execution pattern ({label})')
 
-    if rel.startswith('skills/') and rel.endswith('.md'):
+    if rel.startswith('skills/') and rel.endswith('.md') and '<!--' in text:
         for line_no, comment, unclosed, is_thymeleaf in _iter_html_comments_linear(text):
             stripped = comment.strip()
             if not unclosed:
@@ -261,11 +287,11 @@ def _check_markdown_and_yaml(rel: str, text: str, errors: list):
                 errors.append(f'{rel}:{line_no}: {kind} in skill document')
 
 
-def _check_child_skill_quality(child_skills: set, all_rel_paths: set, validated_texts: dict, rejected_paths: set, errors: list):
+def _check_child_skill_quality(child_skills: set, child_skill_files: dict, validated_texts: dict, rejected_paths: set, errors: list):
     """Validate child plugin skills strictly from first-pass validated contents (no second reads)."""
     for sname in sorted(child_skills):
         prefix = f'skills/{sname}/'
-        for rel in sorted(p for p in all_rel_paths if p.startswith(prefix)):
+        for rel in sorted(child_skill_files.get(sname, ())):
             rel_in_skill = rel[len(prefix):]
             if rel_in_skill not in R.ALLOWED_CHILD_TOP_FILES and not R.HISTORY_FILE_RE.fullmatch(rel_in_skill):
                 errors.append(
@@ -283,13 +309,13 @@ def _check_child_skill_quality(child_skills: set, all_rel_paths: set, validated_
         sm_rel = f'{prefix}SKILL.md'
         if sm_rel in validated_texts:
             sm = validated_texts[sm_rel]
-            fm_m = re.match(r'^---\r?\n([\s\S]{1,2000}?)\r?\n---', sm)
+            fm_m = R.FRONTMATTER_RE.match(sm)
             if not fm_m:
                 errors.append(f'{sm_rel}: missing YAML frontmatter')
             else:
                 fm = fm_m.group(1)
-                nm = re.search(r'^name:\s*["\']?([A-Za-z0-9_-]+)["\']?\s*$', fm, re.M)
-                dm = re.search(r'^description:\s*["\']?(.+?)["\']?\s*$', fm, re.M)
+                nm = R.FM_NAME_RE.search(fm)
+                dm = R.FM_DESC_RE.search(fm)
                 if not nm or nm.group(1) != sname:
                     errors.append(f'{sm_rel}: frontmatter `name` must equal `{sname}`')
                 if not dm or len(dm.group(1).strip()) < 10:
@@ -298,19 +324,21 @@ def _check_child_skill_quality(child_skills: set, all_rel_paths: set, validated_
         cm_rel = f'{prefix}references/contract.md'
         if cm_rel in validated_texts:
             cm = validated_texts[cm_rel]
-            for label, pat in R.CONTRACT_PLACEHOLDER_PATTERNS:
-                m = pat.search(cm)
-                if m:
-                    line_no = cm.count('\n', 0, m.start()) + 1
-                    errors.append(f'{cm_rel}:{line_no}: unfinished placeholder ({label})')
-            nonempty = [re.sub(r'\s+', ' ', l).strip() for l in cm.splitlines() if l.strip()]
+            cm_low = cm.lower()
+            for (label, pat), needles in R.CONTRACT_PLACEHOLDER_CHECKS:
+                if any(n in cm_low for n in needles):
+                    m = pat.search(cm)
+                    if m:
+                        line_no = cm.count('\n', 0, m.start()) + 1
+                        errors.append(f'{cm_rel}:{line_no}: unfinished placeholder ({label})')
+            nonempty = [' '.join(w) for l in cm.splitlines() if (w := l.split())]
             if len(nonempty) < R.MIN_CONTRACT_NONEMPTY_LINES:
                 errors.append(f'{cm_rel}: only {len(nonempty)} non-empty lines (minimum {R.MIN_CONTRACT_NONEMPTY_LINES})')
             elif len(set(nonempty)) < R.MIN_CONTRACT_UNIQUE_LINES:
                 errors.append(f'{cm_rel}: only {len(set(nonempty))} unique non-empty lines (minimum {R.MIN_CONTRACT_UNIQUE_LINES})')
             if '## Baseline' not in cm:
                 errors.append(f'{cm_rel}: missing `## Baseline` section')
-            if not re.search(r'^##\s+(?:验证边界|Validation|校验边界)', cm, re.M):
+            if not R.VALIDATION_HEADING_RE.search(cm):
                 errors.append(f'{cm_rel}: missing `## 验证边界` section')
             if 'https://' not in cm:
                 errors.append(f'{cm_rel}: missing HTTPS source citation')
@@ -415,32 +443,37 @@ def audit_repo(repo_root: Path, diff_base: str = '') -> dict:
     rejected_paths = set()
     all_rel_paths = set()
     child_skills = set()
+    child_skill_files = {}
     checked_files = 0
     checked_python = 0
 
     tracked_paths = _inspect_git_tracked(root, errors)
 
-    def _audit_single_file(fpath: Path, rel: str):
+    def _audit_single_file(fpath_str: str, rel: str, *, is_link: bool, stat_fn):
         nonlocal checked_files, checked_python
         if rel in all_rel_paths:
             return
         all_rel_paths.add(rel)
-        parts = rel.split('/')
-        if len(parts) >= 3 and parts[0] == 'skills' and parts[1].startswith('halo-plugin-') and parts[1] not in TOOL_SKILLS:
-            child_skills.add(parts[1])
+        if rel.startswith('skills/'):
+            parts = rel.split('/', 2)
+            if len(parts) == 3 and parts[1].startswith('halo-plugin-') and parts[1] not in TOOL_SKILLS:
+                child_skills.add(parts[1])
+                child_skill_files.setdefault(parts[1], []).append(rel)
 
-        if fpath.is_symlink():
+        if is_link:
             rejected_paths.add(rel)
             errors.append(f'{rel}: symlink file is disallowed')
             return
         checked_files += 1
-        ext = fpath.suffix.lower()
+        dot = rel.rfind('.')
+        slash = rel.rfind('/')
+        ext = rel[dot:].lower() if dot > slash + 1 else ''
         if ext in R.FORBIDDEN_EXTENSIONS:
             rejected_paths.add(rel)
             errors.append(f'{rel}: disallowed file extension `{ext}`')
             return
         try:
-            size = fpath.stat().st_size
+            size = stat_fn().st_size
         except OSError as exc:
             rejected_paths.add(rel)
             errors.append(f'{rel}: stat failed: {exc}')
@@ -450,7 +483,8 @@ def audit_repo(repo_root: Path, diff_base: str = '') -> dict:
             errors.append(f'{rel}: file size {size} exceeds {R.MAX_FILE_BYTES} bytes')
             return
         try:
-            text = fpath.read_text(encoding='utf-8')
+            with open(fpath_str, 'rb') as fh:
+                text = fh.read().decode('utf-8')
         except (OSError, UnicodeError) as exc:
             rejected_paths.add(rel)
             errors.append(f'{rel}: unreadable or non-UTF-8 file: {exc}')
@@ -458,11 +492,12 @@ def audit_repo(repo_root: Path, diff_base: str = '') -> dict:
 
         validated_texts[rel] = text
         _scan_unicode(rel, text, errors)
-        for label, pat in R.SECRET_AND_PATH_PATTERNS:
-            m = pat.search(text)
-            if m:
-                line_no = text.count('\n', 0, m.start()) + 1
-                errors.append(f'{rel}:{line_no}: forbidden {label} pattern detected')
+        for label, pat, needles in R.SECRET_AND_PATH_CHECKS:
+            if any(n in text for n in needles):
+                m = pat.search(text)
+                if m:
+                    line_no = text.count('\n', 0, m.start()) + 1
+                    errors.append(f'{rel}:{line_no}: forbidden {label} pattern detected')
 
         if ext == '.py':
             checked_python += 1
@@ -474,36 +509,44 @@ def audit_repo(repo_root: Path, diff_base: str = '') -> dict:
             if rel.startswith('.github/workflows/') and ext in {'.yml', '.yaml'}:
                 _check_workflow_yaml(rel, text, errors)
 
-    def _on_walk_error(exc: OSError):
-        errors.append(f'directory walk failed: {exc}')
+    def _walk_dir(dir_str: str, rel_prefix: str):
+        try:
+            with os.scandir(dir_str) as it:
+                entries = sorted(it, key=lambda e: e.name)
+        except OSError as exc:
+            errors.append(f'directory walk failed: {exc}')
+            return
+        subdirs = []
+        for entry in entries:
+            name = entry.name
+            is_link = entry.is_symlink()
+            rel = f'{rel_prefix}/{name}' if rel_prefix else name
+            if not is_link and entry.is_dir(follow_symlinks=False):
+                if name in SKIP_DIRS:
+                    continue
+                if rel_prefix == 'skills' and name.startswith('halo-plugin-') and name not in TOOL_SKILLS:
+                    child_skills.add(name)
+                subdirs.append((entry.path, rel))
+            elif is_link and os.path.isdir(entry.path):
+                if name in SKIP_DIRS:
+                    continue
+                errors.append(f'{rel}: symlink directory is disallowed')
+            else:
+                if not is_link and ((not rel_prefix and name == '.git') or name in SKIP_FILES):
+                    continue  # Linked worktree control file or local installer metadata, never repository content.
+                _audit_single_file(entry.path, rel, is_link=is_link, stat_fn=lambda e=entry: e.stat(follow_symlinks=False))
+        for sub_path, sub_rel in subdirs:
+            _walk_dir(sub_path, sub_rel)
 
-    for cur_root, dirnames, filenames in os.walk(root, followlinks=False, onerror=_on_walk_error):
-        cur_path = Path(cur_root)
-        kept_dirs = []
-        for d in sorted(dirnames):
-            if d in SKIP_DIRS:
-                continue
-            dpath = cur_path / d
-            if dpath.is_symlink():
-                errors.append(f'{dpath.relative_to(root).as_posix()}: symlink directory is disallowed')
-                continue
-            if cur_path == root / 'skills' and d.startswith('halo-plugin-') and d not in TOOL_SKILLS:
-                child_skills.add(d)
-            kept_dirs.append(d)
-        dirnames[:] = kept_dirs
-        for fname in sorted(filenames):
-            fpath = cur_path / fname
-            if (fpath == root / '.git' or fname in SKIP_FILES) and not fpath.is_symlink():
-                continue  # Linked worktree control file or local installer metadata, never repository content.
-            _audit_single_file(fpath, fpath.relative_to(root).as_posix())
+    _walk_dir(str(root), '')
 
-    # Audit any Git-tracked files that were skipped during os.walk (e.g. inside __pycache__)
+    # Audit any Git-tracked files that were skipped during walk (e.g. inside __pycache__)
     for rel in sorted(tracked_paths - all_rel_paths):
         fpath = root / rel
         if fpath.exists() or fpath.is_symlink():
-            _audit_single_file(fpath, rel)
+            _audit_single_file(str(fpath), rel, is_link=fpath.is_symlink(), stat_fn=fpath.stat)
 
-    _check_child_skill_quality(child_skills, all_rel_paths, validated_texts, rejected_paths, errors)
+    _check_child_skill_quality(child_skills, child_skill_files, validated_texts, rejected_paths, errors)
     R.check_plugin_manifests_and_skill_spec(all_rel_paths, validated_texts, errors)
 
     sensitive_changes = []
