@@ -20,6 +20,12 @@ def _unique(pairs):
     return result
 
 
+_IMPACT_RULES = json.loads(
+    (Path(__file__).resolve().parents[1] / 'references/version-impact.json').read_text(encoding='utf-8'),
+    object_pairs_hook=_unique,
+)
+
+
 def _strings(values):
     return isinstance(values, list) and all(isinstance(v, str) and v.strip() for v in values)
 
@@ -134,8 +140,7 @@ def bind(bindings, checks, sources, stamps, native, errors):
 
 def regression_plan(rows, stamps, by_id):
     """Group by the exact version pair. A missing delta requires review, never an inferred pass."""
-    rules = json.loads((Path(__file__).resolve().parents[1] / 'references/version-impact.json').read_text(encoding='utf-8'),
-                       object_pairs_hook=_unique)
+    rules = _IMPACT_RULES
     groups = {}
     for row in rows:
         if row['scope'] != 'current' or row['baselineStatus'] != 'upgrade-available':

@@ -24,19 +24,24 @@ def _git(repo: Path, *args: str) -> str:
 
 
 def _init_git_repo(repo: Path) -> None:
-    _git(repo, 'init')
-    _git(repo, 'config', 'user.name', 'Tester')
-    _git(repo, 'config', 'user.email', 'tester@example.org')
+    _git(repo, 'init', '-q')
+    with open(repo / '.git/config', 'a', encoding='utf-8') as fh:
+        fh.write('[user]\n\tname = Tester\n\temail = tester@example.org\n')
 
 
 def _git_commit_all(repo: Path, message: str) -> str:
     _git(repo, 'add', '.')
-    _git(repo, 'commit', '-m', message)
+    _git(repo, 'commit', '-q', '-m', message)
+    head_txt = (repo / '.git/HEAD').read_text(encoding='utf-8').strip()
+    if head_txt.startswith('ref: '):
+        ref_path = repo / '.git' / head_txt[5:].strip()
+        if ref_path.is_file():
+            return ref_path.read_text(encoding='utf-8').strip()
     return _git(repo, 'rev-parse', 'HEAD')
 
 
 def _copy_skills_fixture(tmp_root: Path) -> None:
-    shutil.copytree(REPO_ROOT / 'skills', tmp_root / 'skills')
+    shutil.copytree(REPO_ROOT / 'skills', tmp_root / 'skills', ignore=shutil.ignore_patterns('__pycache__'))
     shutil.copy2(REPO_ROOT / 'README.md', tmp_root / 'README.md')
     (tmp_root / 'LICENSE').write_text('MIT\n', encoding='utf-8')
 

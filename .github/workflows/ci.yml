@@ -50,15 +50,34 @@ jobs:
 
       - name: Run all offline unit test suites
         run: |
-          python3 scripts/test_repo_and_bot.py -v
-          python3 scripts/test_check_upstream_releases.py -v
-          python3 scripts/test_check_halo_core_releases.py -v
-          python3 scripts/test_notify_upstream_changes.py -v
-          python3 scripts/test_security_and_quality_audit.py -v
-          python3 scripts/test_automation_tools.py -v
-          python3 skills/halo-plugin-adaptation-contract/scripts/test_check_halo_contracts.py -v
-          python3 skills/halo-theme-plugin-contract/scripts/test_scan_theme_stamps.py -v
-          python3 skills/halo-plugin-skill-creator/scripts/test_scaffold_plugin_skill.py -v
+          python3 - <<'PY'
+          import concurrent.futures, os, subprocess, sys
+          suites = [
+              "scripts/test_repo_and_bot.py",
+              "scripts/test_check_upstream_releases.py",
+              "scripts/test_check_halo_core_releases.py",
+              "scripts/test_notify_upstream_changes.py",
+              "scripts/test_security_and_quality_audit.py",
+              "scripts/test_automation_tools.py",
+              "skills/halo-plugin-adaptation-contract/scripts/test_check_halo_contracts.py",
+              "skills/halo-theme-plugin-contract/scripts/test_scan_theme_stamps.py",
+              "skills/halo-plugin-skill-creator/scripts/test_scaffold_plugin_skill.py",
+          ]
+          def _run(path):
+              proc = subprocess.run([sys.executable, path, "-v"], capture_output=True, text=True)
+              return path, proc.returncode, proc.stdout, proc.stderr
+          failed = False
+          with concurrent.futures.ThreadPoolExecutor(max_workers=min(len(suites), os.cpu_count() or 4)) as pool:
+              for path, rc, out, err in pool.map(_run, suites):
+                  print(f"=== {path} (rc={rc}) ===", flush=True)
+                  if out:
+                      print(out, end="", flush=True)
+                  if err:
+                      print(err, end="", file=sys.stderr, flush=True)
+                  if rc != 0:
+                      failed = True
+          raise SystemExit(1 if failed else 0)
+          PY
 
       - name: Publish Job Summary
         if: always()

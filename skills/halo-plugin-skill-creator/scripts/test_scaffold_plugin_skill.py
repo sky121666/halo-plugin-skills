@@ -1,6 +1,7 @@
 """Offline unit tests for scaffold-plugin-skill.py + check-halo-contracts.py integration."""
 import argparse
 import importlib.util
+import os
 import shutil
 import tempfile
 import unittest
@@ -20,15 +21,77 @@ checker = importlib.util.module_from_spec(check_spec)
 check_spec.loader.exec_module(checker)
 
 
+def _snapshot_tree(root: Path) -> dict[str, bytes]:
+    snap = {}
+    stack = [(str(root), '')]
+    while stack:
+        cur, pref = stack.pop()
+        with os.scandir(cur) as it:
+            for entry in it:
+                rel = f'{pref}/{entry.name}' if pref else entry.name
+                if entry.is_dir(follow_symlinks=False):
+                    stack.append((entry.path, rel))
+                else:
+                    with open(entry.path, 'rb') as fh:
+                        snap[rel] = fh.read()
+    return snap
+
+
+def _restore_tree(root: Path, snapshot: dict[str, bytes]) -> None:
+    seen = set()
+
+    def _clean(cur: str, pref: str):
+        with os.scandir(cur) as it:
+            entries = list(it)
+        for entry in entries:
+            rel = f'{pref}/{entry.name}' if pref else entry.name
+            if entry.is_symlink():
+                os.unlink(entry.path)
+            elif entry.is_dir(follow_symlinks=False):
+                _clean(entry.path, rel)
+                try:
+                    os.rmdir(entry.path)
+                except OSError:
+                    pass
+            else:
+                expected = snapshot.get(rel)
+                if expected is None:
+                    os.unlink(entry.path)
+                else:
+                    seen.add(rel)
+                    with open(entry.path, 'rb') as fh:
+                        if fh.read() != expected:
+                            with open(entry.path, 'wb') as out:
+                                out.write(expected)
+
+    _clean(str(root), '')
+    for rel in snapshot.keys() - seen:
+        dest = root / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(snapshot[rel])
+
+
 class ScaffoldPluginSkillTests(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.repo = Path(self.tmp.name)
-        self.skills = self.repo / 'skills'
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls._repo = Path(cls._tmp.name)
+        cls._skills = cls._repo / 'skills'
         origin_repo = Path(__file__).resolve().parents[3]
-        shutil.copy2(origin_repo / 'README.md', self.repo / 'README.md')
-        shutil.copytree(origin_repo / 'skills', self.skills, ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.copy2(origin_repo / 'README.md', cls._repo / 'README.md')
+        shutil.copytree(origin_repo / 'skills', cls._skills, ignore=shutil.ignore_patterns('__pycache__'))
+        cls._snapshot = _snapshot_tree(cls._repo)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def setUp(self):
+        self.repo = self._repo
+        self.skills = self._skills
+
+    def tearDown(self):
+        _restore_tree(self._repo, self._snapshot)
 
     def make_args(self, **overrides):
         defaults = dict(

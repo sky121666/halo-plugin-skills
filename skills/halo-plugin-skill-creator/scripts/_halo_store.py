@@ -19,6 +19,10 @@ _LABEL_TOKEN_RE = re.compile(
 )
 _JAR_STEM_RE = re.compile(r'^([A-Za-z0-9_-]{1,120})-v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]{1,64})?)$', re.I)
 _JAR_CHAR_SET = frozenset('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-')
+_APP_RELEASE_SLUG_RE = re.compile(r'^app-release-[A-Za-z0-9]+$')
+_VERSION_LABEL_PREFIX_RE = re.compile(r'^(?:版本号|版本名称|版本)\s*[:：]\s*(.+)$')
+_HEADER_VER_PREFIX_RE = re.compile(r'^版本号\s*[:：]\s*(.+)$')
+_JAR_ATTR_KEYS = frozenset(('href', 'aria-label', 'title', 'download'))
 
 
 def parse_stable_semver(raw):
@@ -101,7 +105,7 @@ def extract_title_text(raw_html: str):
 def flatten_html_text(raw_html: str) -> str:
     """Linear-time bounded tag stripper (cannot scan quadratically on unclosed `<`)."""
     stripped = _HTML_TAG_BOUNDED_RE.sub(' ', str(raw_html or ''))
-    return html.unescape(re.sub(r'\s+', ' ', stripped))
+    return html.unescape(' '.join(stripped.split()))
 
 
 class ReleaseLinkParser(HTMLParser):
@@ -147,7 +151,7 @@ class ReleaseLinkParser(HTMLParser):
             if prefix in href:
                 tail = href.split(prefix, 1)[1]
                 slug = tail.split('/', 1)[0].split('?', 1)[0].split('#', 1)[0]
-                if re.fullmatch(r'app-release-[A-Za-z0-9]+', slug):
+                if _APP_RELEASE_SLUG_RE.fullmatch(slug):
                     return slug
             if '/store/apps/' in href:
                 return None
@@ -165,7 +169,7 @@ class ReleaseLinkParser(HTMLParser):
         cleaned = ' '.join(raw_text.split()).strip()
         if not cleaned:
             return None, None
-        m = re.match(r'^(?:版本号|版本名称|版本)\s*[:：]\s*(.+)$', cleaned)
+        m = _VERSION_LABEL_PREFIX_RE.match(cleaned)
         candidate = (m.group(1).strip() if m else cleaned).rstrip(_TRAILING_PUNCT)
         return classify_version_token(candidate)
 
@@ -230,42 +234,65 @@ class _ReleaseDetailSectionParser(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         t = tag.lower()
-        am = dict(attrs)
-        cls = am.get('class') or ''
+        if not attrs:
+            if self._md_depth > 0 and t == self._md_tag:
+                self._md_depth += 1
+            if self._section_depth > 0:
+                if t == 'section':
+                    self._section_depth += 1
+                elif t == 'header':
+                    self._header_depth += 1
+            return
+
+        cls = ''
+        aria_raw = ''
+        href_raw = ''
+        jar_vals = []
+        md_zero = self._md_depth == 0
+        for k, v in attrs:
+            if not v:
+                continue
+            if k == 'class':
+                cls = v
+            elif k == 'aria-label':
+                aria_raw = v
+                if md_zero and ('.jar' in v or '.JAR' in v or '.jar' in v.lower()):
+                    jar_vals.append(v)
+            elif k == 'href':
+                href_raw = v
+                if md_zero and ('.jar' in v or '.JAR' in v or '.jar' in v.lower()):
+                    jar_vals.append(v)
+            elif md_zero and k in _JAR_ATTR_KEYS and ('.jar' in v or '.JAR' in v or '.jar' in v.lower()):
+                jar_vals.append(v)
+
         if self._md_depth > 0:
             if t == self._md_tag:
                 self._md_depth += 1
-        elif 'markdown-body' in cls.split():
+        elif cls and 'markdown-body' in cls.split():
             self._md_tag = t
             self._md_depth = 1
 
         if self._section_depth == 0:
-            if not self.found and t == 'section' and (am.get('aria-label') or '').strip() == '应用版本详情':
+            if not self.found and t == 'section' and aria_raw.strip() == '应用版本详情':
                 self._section_depth = 1
                 self.found = True
                 return
-            if self._md_depth == 0:
-                for k in ('href', 'aria-label', 'title', 'download'):
-                    v = am.get(k)
-                    if v and '.jar' in v.lower():
-                        self.page_attr_parts.append(v)
+            if self._md_depth == 0 and jar_vals:
+                self.page_attr_parts.extend(jar_vals)
             return
 
         if t == 'section':
             self._section_depth += 1
         elif t == 'header':
             self._header_depth += 1
-        if self._md_depth == 0:
-            for k in ('href', 'aria-label', 'title', 'download'):
-                v = am.get(k)
-                if v and '.jar' in v.lower():
-                    self.attr_parts.append(v)
-        if t == 'a' and self._header_depth > 0 and self._md_depth == 0 and not self.has_explicit_version:
-            aria = ' '.join((am.get('aria-label') or '').split()).strip()
+        if self._md_depth == 0 and jar_vals:
+            self.attr_parts.extend(jar_vals)
+        if t == 'a' and self._header_depth > 0 and self._md_depth == 0 and not self.has_explicit_version and aria_raw:
+            aria = ' '.join(aria_raw.split())
             if aria.startswith('版本号'):
-                m_slug = RELEASE_SLUG_RE.search(am.get('href') or '')
+                m_slug = RELEASE_SLUG_RE.search(href_raw)
                 if self.release_slug is None or (m_slug and m_slug.group(1) == self.release_slug):
-                    m = re.match(r'^版本号\s*[:：]\s*(.+)$', aria)
+                    m = _HEADER_VER_PREFIX_RE.match(aria)
                     if m:
                         self.has_explicit_version = True
                         self.explicit_version_raw = m.group(1).strip()

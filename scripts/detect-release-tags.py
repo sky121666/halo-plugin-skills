@@ -17,6 +17,7 @@ CORE_SOURCE_PATH = 'skills/halo-core-adaptation-contract/SOURCE.md'
 SAFE_GIT_REF_RE = re.compile(r'^[A-Za-z0-9._/^~@{}-]{1,128}$')
 PID_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 SEMVER_RE = re.compile(r'^\d+\.\d+\.\d+$')
+FIELD_LINE_RE = re.compile(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', re.M)
 ZERO_SHA = '0' * 40
 
 
@@ -31,7 +32,9 @@ def _load_bumper():
 
 _BUMPER = _load_bumper()
 _git_show = _BUMPER._git_show_text
+_git_read_blobs = _BUMPER._git_read_blobs
 _inspect_package_version_at_ref = _BUMPER._inspect_package_version_at_ref
+_MANIFEST_RELS = (*_BUMPER.PLUGIN_MANIFEST_PATHS, _BUMPER.MARKETPLACE_PATH)
 
 
 def _validate_ref(ref: str, label: str) -> str:
@@ -42,7 +45,7 @@ def _validate_ref(ref: str, label: str) -> str:
 
 
 def _parse_fields(text: str) -> dict:
-    return dict(re.findall(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', text or '', re.M))
+    return dict(FIELD_LINE_RE.findall(text or ''))
 
 
 def _resolve_base_ref(repo_root: Path, before: str, after: str):
@@ -87,7 +90,7 @@ def detect_release_tags(
             timeout=15,
         )
 
-    candidates = []
+    matched_rel = []
     for line in sorted(set(raw_paths.splitlines())):
         rel = line.strip()
         m = SOURCE_PATH_RE.fullmatch(rel)
@@ -96,8 +99,23 @@ def detect_release_tags(
             continue
         if m and m.group(1) in NON_PLUGIN_SKILLS:
             continue
-        skill = m.group(1) if m else 'halo-core-adaptation-contract'
-        new_text = _git_show(root, after_ref, rel)
+        matched_rel.append((rel, m.group(1) if m else 'halo-core-adaptation-contract', is_core))
+
+    blob_specs = []
+    for rel, _, _ in matched_rel:
+        blob_specs.append(f'{after_ref}:{rel}')
+        if base_ref:
+            blob_specs.append(f'{base_ref}:{rel}')
+    if include_package_tag:
+        for rel in _MANIFEST_RELS:
+            blob_specs.append(f'{after_ref}:{rel}')
+            if base_ref:
+                blob_specs.append(f'{base_ref}:{rel}')
+    blobs = _git_read_blobs(root, blob_specs) if blob_specs else {}
+
+    pending_records = []
+    for rel, skill, is_core in matched_rel:
+        new_text = blobs.get(f'{after_ref}:{rel}')
         if new_text is None:
             continue
         new_fields = _parse_fields(new_text)
@@ -115,59 +133,54 @@ def detect_release_tags(
 
         old_ver = None
         if base_ref:
-            old_text = _git_show(root, base_ref, rel)
+            old_text = blobs.get(f'{base_ref}:{rel}')
             if old_text is not None:
                 old_ver = _parse_fields(old_text).get('version', '').strip() or None
                 if old_ver == ver:
                     continue
 
-        tag = f'{pid}@{ver}'
-        existing = subprocess.check_output(
-            ['git', 'tag', '-l', '--', tag],
-            cwd=root,
-            text=True,
-            timeout=15,
-        ).strip()
-        already_exists = bool(existing)
         record = {
             'skill': skill,
             'pluginId': pid,
             'oldVersion': old_ver,
             'version': ver,
-            'tag': tag,
-            'alreadyExists': already_exists,
+            'tag': f'{pid}@{ver}',
         }
         if is_core:
             record['product'] = pid
             record['edition'] = new_fields.get('edition', '')
-        candidates.append(record)
+        pending_records.append(record)
 
+    pkg_info = None
     if include_package_tag:
-        pkg_ver, pkg_errors = _inspect_package_version_at_ref(root, after_ref)
+        pkg_ver, pkg_errors = _inspect_package_version_at_ref(root, after_ref, preloaded_blobs=blobs)
         if pkg_errors:
             raise ValueError('; '.join(pkg_errors))
         if pkg_ver:
             old_pkg_ver = None
             if base_ref:
-                old_pkg_ver, _ = _inspect_package_version_at_ref(root, base_ref)
-            pkg_tag = f'v{pkg_ver}'
-            existing_pkg = subprocess.check_output(
-                ['git', 'tag', '-l', '--', pkg_tag],
-                cwd=root,
-                text=True,
-                timeout=15,
-            ).strip()
-            pkg_exists = bool(existing_pkg)
-            if not pkg_exists or old_pkg_ver != pkg_ver:
-                candidates.append({
-                    'kind': 'package',
-                    'skill': 'halo-plugin-skills',
-                    'pluginId': 'halo-plugin-skills',
-                    'oldVersion': old_pkg_ver,
-                    'version': pkg_ver,
-                    'tag': pkg_tag,
-                    'alreadyExists': pkg_exists,
-                })
+                old_pkg_ver, _ = _inspect_package_version_at_ref(root, base_ref, preloaded_blobs=blobs)
+            pkg_info = (pkg_ver, old_pkg_ver, f'v{pkg_ver}')
+
+    existing_tags = set()
+    if pending_records or pkg_info is not None:
+        raw_tags = subprocess.check_output(['git', 'tag', '-l'], cwd=root, text=True, timeout=15)
+        existing_tags = {t.strip() for t in raw_tags.splitlines() if t.strip()}
+
+    candidates = [{**rec, 'alreadyExists': rec['tag'] in existing_tags} for rec in pending_records]
+    if pkg_info is not None:
+        pkg_ver, old_pkg_ver, pkg_tag = pkg_info
+        pkg_exists = pkg_tag in existing_tags
+        if not pkg_exists or old_pkg_ver != pkg_ver:
+            candidates.append({
+                'kind': 'package',
+                'skill': 'halo-plugin-skills',
+                'pluginId': 'halo-plugin-skills',
+                'oldVersion': old_pkg_ver,
+                'version': pkg_ver,
+                'tag': pkg_tag,
+                'alreadyExists': pkg_exists,
+            })
 
     created = []
     if apply:

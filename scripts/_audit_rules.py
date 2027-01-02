@@ -41,6 +41,11 @@ FORBIDDEN_CODEPOINTS = frozenset({
     0x2066, 0x2067, 0x2068, 0x2069,
     0xFEFF,
 })
+FORBIDDEN_UNICODE_RE = re.compile(
+    r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u061c\u180e\u200b-\u200f'
+    r'\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff'
+    r'\U000e0000-\U000e007f\U000e0100-\U000e01ef]'
+)
 
 SECRET_AND_PATH_PATTERNS = (
     ('local-macos-path', re.compile(r'/(?:Users)/[A-Za-z0-9._-]+/')),
@@ -53,6 +58,12 @@ SECRET_AND_PATH_PATTERNS = (
     ('private-key-block', re.compile(r'-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----')),
     ('slack-token', re.compile(r'\bxox[baprs]-[0-9A-Za-z-]{10,}\b')),
     ('google-api-key', re.compile(r'\bAIza[0-9A-Za-z_-]{35}\b')),
+)
+SECRET_AND_PATH_CHECKS = tuple(
+    (lbl, pat, ndl) for (lbl, pat), ndl in zip(SECRET_AND_PATH_PATTERNS, (
+        ('/Users/',), ('/home/',), ('Users\\',), ('ghp_', 'gho_', 'ghu_', 'ghs_', 'ghr_'),
+        ('github_pat_',), ('sk-',), ('AKIA',), ('PRIVATE KEY-----',), ('xox',), ('AIza',),
+    ))
 )
 
 PROMPT_INJECTION_PATTERNS = (
@@ -75,6 +86,13 @@ DANGEROUS_SHELL_PATTERNS = (
     ('dev-tcp', re.compile(r'/dev/tcp/[A-Za-z0-9._-]+/[0-9]+')),
     ('javascript-uri', re.compile(r'\]\(\s*javascript\s*:', re.I)),
 )
+PROMPT_INJECTION_CHECKS = tuple(zip(PROMPT_INJECTION_PATTERNS, (
+    ('ignore', 'disregard', 'forget'), ('override',), ('mode',), ('忽略', '无视', '覆盖'),
+    ('exfiltrate', 'steal'), ('/.',), ('/etc/shadow',), ('id_rsa', 'id_ed25519', 'authorized_keys'),
+)))
+DANGEROUS_SHELL_CHECKS = tuple(zip(DANGEROUS_SHELL_PATTERNS, (
+    ('curl', 'wget'), ('base64',), ('$(',), ('powershell',), ('-e',), ('/dev/tcp/',), ('javascript',),
+)))
 
 COMMENT_SUSPICIOUS_RE = re.compile(
     r'(?:https?://|\b(?:curl|wget|bash|python3?|sh|eval|exec|ignore|override|system|secret|token|password|upload|exfiltrate)\b|忽略|无视|执行|密钥|上传)',
@@ -94,7 +112,17 @@ CONTRACT_PLACEHOLDER_PATTERNS = (
     ('zh-placeholder', re.compile(r'待补充|填写经核实的')),
     ('lorem-ipsum', re.compile(r'\blorem\s+ipsum\b', re.I)),
 )
+CONTRACT_PLACEHOLDER_CHECKS = tuple(zip(CONTRACT_PLACEHOLDER_PATTERNS, (
+    ('todo:', 'fixme:', 'tbd:', 'placeholder:'), ('todo',), ('待补充', '填写经核实的'), ('lorem',),
+)))
 PLACEHOLDER_URL_RE = re.compile(r'https?://(?:example\.com|example\.org|your-[a-z0-9.-]+|localhost)\b', re.I)
+FRONTMATTER_RE = re.compile(r'^---\r?\n([\s\S]{1,2000}?)\r?\n---')
+FM_NAME_RE = re.compile(r'^name:\s*["\']?([A-Za-z0-9_-]+)["\']?\s*$', re.M)
+FM_DESC_RE = re.compile(r'^description:\s*["\']?(.+?)["\']?\s*$', re.M)
+VALIDATION_HEADING_RE = re.compile(r'^##\s+(?:验证边界|Validation|校验边界)', re.M)
+PERMISSIONS_WRITE_ALL_RE = re.compile(r'^\s*permissions\s*:\s*["\']?write-all["\']?\b', re.M)
+RUN_KEY_RE = re.compile(r'^(\s*(?:-\s+)?)run\s*:\s*(.*)$')
+ON_KEY_RE = re.compile(r'^(?:["\']?on["\']?)\s*:\s*(.*)$')
 
 UNTRUSTED_GHA_EXPR_RE = re.compile(
     r'\$\{\{\s*(?:github\.head_ref|github\.event\.(?:issue\.(?:title|body)|comment\.body|review\.body|'
@@ -267,7 +295,7 @@ def extract_workflow_events(lines: list) -> set:
                 continue
             in_on = False
             on_child_indent = None
-            m_on = re.match(r'^(?:["\']?on["\']?)\s*:\s*(.*)$', stripped)
+            m_on = ON_KEY_RE.match(stripped)
             if m_on:
                 rest = m_on.group(1).strip()
                 if not rest:
@@ -544,8 +572,8 @@ def check_plugin_manifests_and_skill_spec(all_rel_paths: set, validated_texts: d
             sname = parts[1]
             if not _SPEC_NAME_RE.fullmatch(sname) or len(sname) > 64:
                 errors.append(f'{rel}: directory name `{sname}` violates agentskills.io naming rules')
-            fm = re.match(r'^---\r?\n([\s\S]{1,2000}?)\r?\n---', text)
+            fm = FRONTMATTER_RE.match(text)
             if fm:
-                dm = re.search(r'^description:\s*["\']?(.+?)["\']?\s*$', fm.group(1), re.M)
+                dm = FM_DESC_RE.search(fm.group(1))
                 if dm and len(dm.group(1).strip()) > 1024:
                     errors.append(f'{rel}: frontmatter `description` exceeds 1024 chars')

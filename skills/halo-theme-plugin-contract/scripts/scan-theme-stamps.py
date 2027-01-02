@@ -31,6 +31,11 @@ BLOCK_STAMP_RE = re.compile(r'(?<!<!--)/\*\s*@halo-contract\s+([\s\S]*?)\*/(?!->
 PLAIN_HTML_STAMP_RE = re.compile(r'<!--(?!/\*)\s*@halo-contract\s+([\s\S]*?)-->')
 KV_RE = re.compile(r'([A-Za-z][A-Za-z0-9_-]*)=([^\s*/]+)')
 SEMVER_RE = re.compile(r'^(\d+)\.(\d+)\.(\d+)$')
+FIELD_LINE_RE = re.compile(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', re.M)
+PLUGIN_HINT_RE = re.compile(r"""pluginFinder\.available\(\s*['"]([\w.-]+)['"]\s*\)|/plugins/([\w.-]+)/assets/""")
+NCM_CARD_RE = re.compile(r'\bdata-(?:ncm|music)-card\b')
+NATIVE_CONTRACT_RE = re.compile(r'<!--\s*(plugin-contract\s*:.*?)-->', re.S)
+EXCLUDED_SKILLS = frozenset({'halo-plugin-adaptation-contract', 'halo-plugin-dev', 'halo-plugin-skill-creator'})
 
 
 def parse_semver(ver):
@@ -41,22 +46,35 @@ def parse_semver(ver):
 def load_skill_baselines(skills_root):
     by_id = {}
     alias_to_id = {}
-    for src in sorted(skills_root.glob('halo-plugin-*/SOURCE.md')):
-        skill_dir = src.parent
-        if skill_dir.name in {'halo-plugin-adaptation-contract', 'halo-plugin-dev', 'halo-plugin-skill-creator'}:
+    try:
+        with os.scandir(skills_root) as it:
+            entries = sorted(it, key=lambda e: e.name)
+    except OSError:
+        return by_id, alias_to_id
+    for entry in entries:
+        sname = entry.name
+        if not sname.startswith('halo-plugin-') or sname in EXCLUDED_SKILLS or not entry.is_dir():
             continue
-        text = src.read_text(encoding='utf-8', errors='replace')
-        data = dict(re.findall(r'^([A-Za-z][A-Za-z0-9]*):[ \t]*([^\r\n]*?)[ \t]*$', text, re.M))
+        src_path = os.path.join(entry.path, 'SOURCE.md')
+        try:
+            with open(src_path, 'rb') as fh:
+                text = fh.read().decode('utf-8', errors='replace')
+        except OSError:
+            continue
+        data = dict(FIELD_LINE_RE.findall(text))
         pid = data.get('haloPluginId')
         if not pid:
             continue
         surfaces = [s.strip() for s in data.get('surfaces', '').split(',') if s.strip()]
         history_versions = []
-        hist_dir = skill_dir / 'references' / 'history'
-        if hist_dir.is_dir():
-            history_versions = sorted(p.name for p in hist_dir.iterdir() if p.is_dir())
+        hist_dir = os.path.join(entry.path, 'references', 'history')
+        try:
+            with os.scandir(hist_dir) as hit:
+                history_versions = sorted(h.name for h in hit if h.is_dir(follow_symlinks=False))
+        except OSError:
+            pass
         record = {
-            'skill': skill_dir.name,
+            'skill': sname,
             'pluginId': pid,
             'baselineVersion': data.get('version', ''),
             'observedLatest': data.get('latestVersion', ''),
@@ -73,6 +91,8 @@ def load_skill_baselines(skills_root):
 
 
 def extract_stamps(text, rel_path):
+    if '@halo-contract' not in text:
+        return []
     found = []
     for style, pattern in (
         ('thymeleaf', THYMELEAF_STAMP_RE),
@@ -95,8 +115,10 @@ def extract_stamps(text, rel_path):
 
 def inspect_source(text, path, aliases, observed, native, errors):
     # A literal reference is a hint, never evidence of a version or a successful test.
-    plugins = re.findall(r"""pluginFinder\.available\(\s*['"]([\w.-]+)['"]\s*\)|/plugins/([\w.-]+)/assets/""", text)
-    ids = {a or b for a, b in plugins}
+    ids = set()
+    if 'pluginFinder.available' in text or '/plugins/' in text:
+        for a, b in PLUGIN_HINT_RE.findall(text):
+            ids.add(a or b)
     if '<halo:comment' in text:
         ids.add('PluginCommentWidget')
     if '--halo-hyperlink-card-' in text:
@@ -106,13 +128,13 @@ def inspect_source(text, path, aliases, observed, native, errors):
     for name in ('vote', 'lottery'):
         if f'{name}-card' in text or f'{name}-block' in text:
             ids.add(name)
-    if re.search(r'\bdata-(?:ncm|music)-card\b', text):
+    if 'data-' in text and NCM_CARD_RE.search(text):
         ids.add('plugin-ncm')
     for pid in sorted(ids):
         observed.setdefault(aliases.get(pid, pid), set()).add(path)
-    if not path.endswith(('.html', '.htm')):
+    if not path.endswith(('.html', '.htm')) or 'plugin-contract' not in text:
         return
-    for match in re.finditer(r'<!--\s*(plugin-contract\s*:.*?)-->', text, re.S):
+    for match in NATIVE_CONTRACT_RE.finditer(text):
         fields = dict((k.strip(), v.strip()) for k, _, v in
                       (part.partition(':') for part in match[1].split(';')))
         pid = fields.get('plugin-contract')
@@ -184,7 +206,7 @@ def coverage_report(matrix, stamps, observed, native, by_id, errors):
                 sourceHints={pid: sorted(paths) for pid, paths in sorted(observed.items())})
 
 
-def scan_theme(theme_dir, skills_root, theme_revision=None):
+def scan_theme(theme_dir, skills_root, theme_revision=None, *, _baselines=None):
     errors, warnings, stamps, upgrades = [], [], [], []
     if not theme_dir.is_dir():
         return {
@@ -195,7 +217,10 @@ def scan_theme(theme_dir, skills_root, theme_revision=None):
             'stamps': [],
             'upgrades': [],
         }
-    by_id, alias_to_id = load_skill_baselines(skills_root) if skills_root.is_dir() else ({}, {})
+    if _baselines is not None:
+        by_id, alias_to_id = _baselines
+    else:
+        by_id, alias_to_id = load_skill_baselines(skills_root) if skills_root.is_dir() else ({}, {})
     alias_to_id = matrix_reader.theme_aliases(theme_dir, alias_to_id, errors)
     matrix = matrix_reader.load(theme_dir, by_id, alias_to_id, errors, theme_revision)
     bindings, checks = surface_reader.load(theme_dir, matrix, alias_to_id, by_id, errors)
@@ -207,22 +232,41 @@ def scan_theme(theme_dir, skills_root, theme_revision=None):
     observed, native = {}, []
     scanned_files = 0
 
-    for root, dirs, files in os.walk(theme_dir):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith('.'))
-        for fname in sorted(files):
-            ext = Path(fname).suffix.lower()
+    def _iter_theme_files(dir_str, rel_prefix):
+        try:
+            with os.scandir(dir_str) as it:
+                entries = sorted(it, key=lambda e: e.name)
+        except OSError:
+            return
+        subdirs = []
+        for entry in entries:
+            name = entry.name
+            is_link = entry.is_symlink()
+            if not is_link and entry.is_dir(follow_symlinks=False):
+                if name not in SKIP_DIRS and not name.startswith('.'):
+                    subdirs.append((entry.path, f'{rel_prefix}/{name}' if rel_prefix else name))
+                continue
+            if is_link or '.test.' in name:
+                continue
+            dot = name.rfind('.')
+            ext = name[dot:].lower() if dot > 0 else ''
             if ext not in SCAN_EXTENSIONS:
                 continue
-            fpath = Path(root) / fname
-            rel_path = fpath.relative_to(theme_dir).as_posix()
-            if fpath.is_symlink() or rel_path.startswith(('templates/assets/', 'scripts/', 'tests/')) or '.test.' in fname:
+            rel_path = f'{rel_prefix}/{name}' if rel_prefix else name
+            if rel_path.startswith(('templates/assets/', 'scripts/', 'tests/')):
                 continue
-            scanned_files += 1
-            text = fpath.read_text(encoding='utf-8', errors='replace')
-            if rel_path in wanted:
-                sources[rel_path] = text
-            inspect_source(text, rel_path, alias_to_id, observed, native, errors)
-            for item in extract_stamps(text, rel_path):
+            yield entry.path, rel_path, ext
+        for sub_path, sub_rel in subdirs:
+            yield from _iter_theme_files(sub_path, sub_rel)
+
+    for fpath_str, rel_path, ext in _iter_theme_files(str(theme_dir), ''):
+        scanned_files += 1
+        with open(fpath_str, 'rb') as fh:
+            text = fh.read().decode('utf-8', errors='replace')
+        if rel_path in wanted:
+            sources[rel_path] = text
+        inspect_source(text, rel_path, alias_to_id, observed, native, errors)
+        for item in extract_stamps(text, rel_path):
                 kv = item['fields']
                 loc = f"{rel_path}:{item['line']}"
                 if ext in {'.html', '.htm'} and item['commentStyle'] == 'html-comment':
@@ -358,11 +402,12 @@ def scan_theme(theme_dir, skills_root, theme_revision=None):
 def scan_themes(themes, skills_root):
     """Project only portable theme names and observed interfaces into the reverse index."""
     reports, impact = {}, {}
+    baselines = load_skill_baselines(skills_root) if skills_root.is_dir() else ({}, {})
     for theme in themes:
         name = theme.name
         if name in reports:
             raise ValueError(f'duplicate theme directory name: {name}')
-        report = scan_theme(theme, skills_root)
+        report = scan_theme(theme, skills_root, _baselines=baselines)
         reports[name] = report
         for pid in report.get('coverage', {}).get('observedPlugins', []):
             rows = [r for r in report['matrix'] if r['plugin'] == pid and r['scope'] == 'current']
@@ -381,7 +426,7 @@ def scan_themes(themes, skills_root):
     return {'themes': reports, 'impactByPlugin': impact}
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--theme-dir', type=Path, required=True, action='append', help='Theme root (repeat for reverse index)')
     parser.add_argument('--skills-root', type=Path, default=Path(__file__).resolve().parents[2],
@@ -391,7 +436,7 @@ def main():
     parser.add_argument('--require-mapping', action='store_true', help='Require verified source bindings for every current scene')
     parser.add_argument('--require-checks', action='store_true', help='Require current bindings and matching supplemental checks')
     parser.add_argument('--regression-markdown', action='store_true', help='Print the version-specific checklist instead of JSON')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     themes = [d.resolve() for d in args.theme_dir]
     if len(themes) > 1 and args.theme_revision:
         parser.error('--theme-revision is only valid with a single theme')

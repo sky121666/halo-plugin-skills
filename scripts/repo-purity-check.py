@@ -12,12 +12,12 @@ SKIP_FILES = {'.magpie-plugin'}
 MAX_FILE_BYTES = 512 * 1024  # 512 KiB per file in a pure markdown/python skills repo
 
 FORBIDDEN_PATTERNS = [
-    ('local-macos-path', re.compile(r'/(?:Users)/[A-Za-z0-9._-]+/')),
-    ('local-linux-path', re.compile(r'/(?:home)/[A-Za-z0-9._-]+/')),
-    ('local-windows-path', re.compile(r'[A-Za-z]:\\{1,2}Users\\{1,2}[A-Za-z0-9._-]+')),
-    ('github-token', re.compile(r'\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b')),
-    ('github-pat', re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b')),
-    ('openai-key', re.compile(r'\bsk-[A-Za-z0-9_-]{24,}\b')),
+    ('local-macos-path', re.compile(r'/(?:Users)/[A-Za-z0-9._-]+/'), ('/Users/',)),
+    ('local-linux-path', re.compile(r'/(?:home)/[A-Za-z0-9._-]+/'), ('/home/',)),
+    ('local-windows-path', re.compile(r'[A-Za-z]:\\{1,2}Users\\{1,2}[A-Za-z0-9._-]+'), ('Users\\',)),
+    ('github-token', re.compile(r'\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b'), ('ghp_', 'gho_', 'ghu_', 'ghs_', 'ghr_')),
+    ('github-pat', re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'), ('github_pat_',)),
+    ('openai-key', re.compile(r'\bsk-[A-Za-z0-9_-]{24,}\b'), ('sk-',)),
 ]
 
 
@@ -47,50 +47,58 @@ def check_repo(repo_root: Path):
         except Exception as exc:
             errors.append(f'git ls-files failed: {exc}')
 
-    def _scan_file(path: Path, rel: str):
+    def _scan_file(path_str: str, rel: str, *, is_link: bool, stat_fn):
         nonlocal checked_files
         if rel in visited:
             return
         visited.add(rel)
-        if path.is_symlink():
+        if is_link:
             errors.append(f'{rel}: symlink is disallowed')
             return
         checked_files += 1
-        size = path.stat().st_size
+        size = stat_fn().st_size
         if size > MAX_FILE_BYTES:
             errors.append(f'{rel}: file size {size} exceeds {MAX_FILE_BYTES} bytes')
             return
         try:
-            text = path.read_text(encoding='utf-8')
+            with open(path_str, 'rb') as fh:
+                text = fh.read().decode('utf-8')
         except (OSError, UnicodeDecodeError):
             errors.append(f'{rel}: binary or non-UTF-8 file is not allowed in skills repository')
             return
-        for label, pattern in FORBIDDEN_PATTERNS:
-            if pattern.search(text):
+        for label, pattern, needles in FORBIDDEN_PATTERNS:
+            if any(n in text for n in needles) and pattern.search(text):
                 errors.append(f'{rel}: forbidden {label} pattern detected')
 
-    for cur_root, dirnames, filenames in os.walk(root, followlinks=False):
-        cur_path = Path(cur_root)
-        kept = []
-        for d in sorted(dirnames):
-            if d in SKIP_PARTS:
-                continue
-            dpath = cur_path / d
-            if dpath.is_symlink():
-                errors.append(f'{dpath.relative_to(root).as_posix()}: symlink directory is disallowed')
-                continue
-            kept.append(d)
-        dirnames[:] = kept
-        for fname in sorted(filenames):
-            fpath = cur_path / fname
-            if (fpath == root / '.git' or fname in SKIP_FILES) and not fpath.is_symlink():
-                continue  # Linked worktree control file or local installer metadata, never repository content.
-            _scan_file(fpath, fpath.relative_to(root).as_posix())
+    def _walk_dir(dir_str: str, rel_prefix: str):
+        with os.scandir(dir_str) as it:
+            entries = sorted(it, key=lambda e: e.name)
+        subdirs = []
+        for entry in entries:
+            name = entry.name
+            is_link = entry.is_symlink()
+            rel = f'{rel_prefix}/{name}' if rel_prefix else name
+            if not is_link and entry.is_dir(follow_symlinks=False):
+                if name in SKIP_PARTS:
+                    continue
+                subdirs.append((entry.path, rel))
+            elif is_link and os.path.isdir(entry.path):
+                if name in SKIP_PARTS:
+                    continue
+                errors.append(f'{rel}: symlink directory is disallowed')
+            else:
+                if not is_link and ((not rel_prefix and name == '.git') or name in SKIP_FILES):
+                    continue  # Linked worktree control file or local installer metadata, never repository content.
+                _scan_file(entry.path, rel, is_link=is_link, stat_fn=lambda e=entry: e.stat(follow_symlinks=False))
+        for sub_path, sub_rel in subdirs:
+            _walk_dir(sub_path, sub_rel)
+
+    _walk_dir(str(root), '')
 
     for rel in sorted(tracked - visited):
         fpath = root / rel
         if fpath.exists() or fpath.is_symlink():
-            _scan_file(fpath, rel)
+            _scan_file(str(fpath), rel, is_link=fpath.is_symlink(), stat_fn=fpath.stat)
 
     return {
         'status': 'blocked' if errors else 'passed',
